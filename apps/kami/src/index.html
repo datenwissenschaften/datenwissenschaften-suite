@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob:">
+  <title>Vellum</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-7l-2-2.5H5a2 2 0 0 0-2 2Z"/></symbol>
+      <symbol id="i-outline" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6H7z"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    </defs>
+  </svg>
+
+  <header id="topbar">
+    <div class="group">
+      <span class="brand" title="Vellum">V</span>
+      <button id="btn-open" class="icon" title="Open (Ctrl+O)"><svg><use href="#i-open"/></svg></button>
+      <button id="btn-outline" class="icon" title="Contents" hidden><svg><use href="#i-outline"/></svg></button>
+    </div>
+    <div id="doc-title" class="title"><span id="title-text"></span><span id="dirty-dot" title="Unsaved changes" hidden></span></div>
+    <div class="group doc-only">
+      <div class="pager">
+        <input id="page-input" type="text" inputmode="numeric" autocomplete="off" aria-label="Page">
+        <span id="page-count">/ 0</span>
+      </div>
+      <span class="sep"></span>
+      <button id="btn-zoom-out" class="icon" title="Zoom out (Ctrl+−)"><svg><use href="#i-minus"/></svg></button>
+      <button id="btn-zoom" class="zoom" title="Fit width (Ctrl+0)">100%</button>
+      <button id="btn-zoom-in" class="icon" title="Zoom in (Ctrl++)"><svg><use href="#i-plus"/></svg></button>
+      <span class="sep"></span>
+      <button id="btn-find" class="icon" title="Find (Ctrl+F)"><svg><use href="#i-search"/></svg></button>
+      <button id="btn-print" class="icon" title="Print (Ctrl+P)"><svg><use href="#i-print"/></svg></button>
+      <button id="btn-save" class="icon" title="Save (Ctrl+S) · Save as (Ctrl+Shift+S)"><svg><use href="#i-save"/></svg></button>
+    </div>
+    <div class="group">
+      <button id="btn-theme" class="icon" title="Light / dark"><svg><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <aside id="outline" hidden><nav id="outline-tree"></nav></aside>
+    <div id="viewport">
+      <div id="viewerContainer" tabindex="0">
+        <div id="viewer" class="pdfViewer"></div>
+      </div>
+    </div>
+
+    <section id="empty">
+      <div class="card">
+        <div class="mark">V</div>
+        <h1>Vellum</h1>
+        <p class="muted">Drop a PDF here, or</p>
+        <button id="btn-open-big" class="primary">Open a PDF <kbd>Ctrl O</kbd></button>
+        <ul id="recent"></ul>
+      </div>
+    </section>
+
+    <div id="findbar" hidden>
+      <svg class="lead"><use href="#i-search"/></svg>
+      <input id="find-input" type="text" placeholder="Find in document" autocomplete="off" spellcheck="false">
+      <span id="find-count"></span>
+      <button id="find-prev" class="icon small" title="Previous (Shift+Enter)"><svg><use href="#i-up"/></svg></button>
+      <button id="find-next" class="icon small" title="Next (Enter)"><svg><use href="#i-down"/></svg></button>
+      <button id="find-close" class="icon small" title="Close (Esc)"><svg><use href="#i-x"/></svg></button>
+    </div>
+
+    <div id="dropzone" hidden><div>Drop to open</div></div>
+    <div id="loading" hidden><div class="spinner"></div></div>
+  </main>
+
+  <dialog id="password-dialog">
+    <form method="dialog">
+      <h2>Password required</h2>
+      <p id="password-reason" class="muted">This document is protected.</p>
+      <input id="password-input" type="password" autocomplete="off">
+      <div class="actions">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary">Open</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" hidden></div>
+  <div id="print-root"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
