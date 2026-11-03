@@ -11,8 +11,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && electron .",
-    "dist": "node scripts/build.mjs && electron-builder --win",
-    "install-app": "node scripts/build.mjs && electron-builder --win && node scripts/install.mjs"
+    "dist": "node scripts/build.mjs && electron-builder --win"
   },
   "build": {
     "appId": "com.datenwissenschaften.vellum",
