@@ -148,6 +148,15 @@ async function openFile(file) {
 }
 
 eventBus.on('pagesinit', () => { viewer.currentScaleValue = localStorage.getItem('zoom') || 'auto'; });
+// Fit-to-width/page zooms follow the window size (it can start minimized or get re-tiled).
+let lastWidth = 0;
+new ResizeObserver(() => {
+  const w = container.clientWidth;
+  if (!state.doc || !w || w === lastWidth) return;
+  lastWidth = w;
+  const preset = viewer.currentScaleValue;
+  if (['auto', 'page-width', 'page-fit'].includes(preset)) viewer.currentScaleValue = preset;
+}).observe(container);
 eventBus.on('pagechanging', ({ pageNumber }) => {
   if (document.activeElement !== $('page-input')) $('page-input').value = pageNumber;
 });
@@ -184,59 +193,185 @@ async function save(as = false) {
   }
 }
 
-async function print() {
+// Our own print dialog: a preview of the pages with the filled-in values, printer, copies and
+// page selection, then a silent print to the chosen printer (Electron has no print preview).
+const printUi = { pages: [], urls: [], token: 0, printing: false };
+
+function parseRange(text, max) {
+  const pages = new Set();
+  for (const part of text.split(',').map((s) => s.trim()).filter(Boolean)) {
+    const m = part.match(/^(\d+)\s*(?:-\s*(\d+))?$/);
+    if (!m) return null;
+    let a = Number(m[1]);
+    let b = m[2] ? Number(m[2]) : a;
+    if (a > b) [a, b] = [b, a];
+    if (a < 1 || b > max) return null;
+    for (let i = a; i <= b; i++) pages.add(i);
+  }
+  return pages.size ? pages : null;
+}
+
+function selectedPages() {
+  const n = state.doc.numPages;
+  const mode = $('print-pages').value;
+  if (mode === 'current') return new Set([viewer.currentPageNumber]);
+  if (mode === 'range') return parseRange($('print-range').value, n);
+  return new Set(Array.from({ length: n }, (_, i) => i + 1));
+}
+
+function printCopies() {
+  return Math.min(99, Math.max(1, parseInt($('print-copies').value, 10) || 1));
+}
+
+function updatePrintSelection() {
+  const mode = $('print-pages').value;
+  $('print-range').hidden = mode !== 'range';
+  const sel = selectedPages();
+  $('print-range').classList.toggle('invalid', mode === 'range' && !sel && $('print-range').value.trim() !== '');
+  for (const p of printUi.pages) p.el.classList.toggle('excluded', !sel?.has(p.n));
+  const count = sel ? sel.size : 0;
+  const copies = printCopies();
+  $('print-summary').textContent = count
+    ? `${count} ${count === 1 ? 'page' : 'pages'}${copies > 1 ? ` × ${copies} copies` : ''}`
+    : 'No pages selected';
+  $('print-go').disabled = !count || !$('print-printer').value;
+}
+
+async function renderPrintPages(token) {
   const { doc } = state;
-  if (!doc) return;
+  const storage = doc.annotationStorage.print;
+  for (const entry of printUi.pages) {
+    if (token !== printUi.token) return;
+    const page = await doc.getPage(entry.n);
+    const viewport = page.getViewport({ scale: 200 / 72 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    await page.render({
+      canvas,
+      viewport,
+      intent: 'print',
+      annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE,
+      printAnnotationStorage: storage,
+    }).promise;
+    const blob = await new Promise((r) => canvas.toBlob(r));
+    page.cleanup();
+    if (token !== printUi.token) return;
+    entry.url = URL.createObjectURL(blob);
+    printUi.urls.push(entry.url);
+    entry.size = page.getViewport({ scale: 1 });
+    entry.img.src = entry.url;
+    entry.el.classList.remove('loading');
+    entry.resolve();
+  }
+}
+
+function releasePrint() {
+  printUi.token++;
+  printUi.urls.forEach((u) => URL.revokeObjectURL(u));
+  printUi.urls = [];
+  printUi.pages = [];
+  $('print-preview').replaceChildren();
+  $('print-root').replaceChildren();
+}
+
+async function openPrint() {
+  const { doc } = state;
+  const dlg = $('print-dialog');
+  if (!doc || dlg.open || printUi.printing) return;
   if (doc.isPureXfa) {
     toast('Printing this kind of form (XFA) is not supported, use Adobe Reader.', true);
     return;
   }
-  showLoading(true);
-  const root = $('print-root');
-  const urls = [];
+  releasePrint();
+  const token = printUi.token;
+  const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+  const preview = $('print-preview');
+  preview.style.setProperty('--ratio', `${first.width} / ${first.height}`);
+  for (let n = 1; n <= doc.numPages; n++) {
+    const el = document.createElement('figure');
+    el.className = 'sheet loading';
+    const img = new Image();
+    img.alt = '';
+    const cap = document.createElement('figcaption');
+    cap.textContent = n;
+    el.append(img, cap);
+    preview.append(el);
+    const entry = { n, el, img, url: null };
+    entry.ready = new Promise((r) => { entry.resolve = r; });
+    printUi.pages.push(entry);
+  }
+
+  const printers = await api.printers();
+  const select = $('print-printer');
+  select.replaceChildren(...printers.map((p) => new Option(p.displayName || p.name, p.name)));
+  const last = localStorage.getItem('printer');
+  select.value = (printers.find((p) => p.name === last) || printers.find((p) => p.isDefault) || printers[0])?.name || '';
+  $('print-copies').value = '1';
+  $('print-pages').value = 'all';
+  $('print-range').value = '';
+  $('print-go').textContent = 'Print';
+  updatePrintSelection();
+  dlg.showModal();
+  $('print-go').focus();
+  renderPrintPages(token).catch((err) => toast(`Couldn't prepare the pages: ${err.message}`, true));
+}
+
+async function doPrint(systemDialog = false) {
+  const sel = selectedPages();
+  if (!sel || printUi.printing) return;
+  const chosen = printUi.pages.filter((p) => sel.has(p.n));
+  printUi.printing = true;
+  $('print-go').textContent = 'Preparing…';
+  $('print-go').disabled = true;
   try {
-    // Render every page with the filled-in form values at print resolution.
-    const storage = doc.annotationStorage.print;
-    const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+    await Promise.all(chosen.map((p) => p.ready));
+    const root = $('print-root');
+    root.replaceChildren();
     const pageStyle = document.createElement('style');
-    pageStyle.textContent = `@page { size: ${first.width}pt ${first.height}pt; margin: 0 }`;
+    pageStyle.textContent = `@page { size: ${chosen[0].size.width}pt ${chosen[0].size.height}pt; margin: 0 }`;
     root.append(pageStyle);
-    for (let i = 1; i <= doc.numPages; i++) {
-      const page = await doc.getPage(i);
-      const viewport = page.getViewport({ scale: 200 / 72 });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      await page.render({
-        canvas,
-        viewport,
-        intent: 'print',
-        annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE,
-        printAnnotationStorage: storage,
-      }).promise;
-      const blob = await new Promise((r) => canvas.toBlob(r));
-      const url = URL.createObjectURL(blob);
-      urls.push(url);
+    for (const p of chosen) {
       const img = new Image();
-      img.src = url;
+      img.src = p.url;
       await img.decode();
       const sheet = document.createElement('div');
       sheet.className = 'print-page';
       sheet.append(img);
       root.append(sheet);
-      page.cleanup();
     }
-    showLoading(false);
-    const { ok, reason } = await api.print();
-    if (!ok && reason && reason !== 'Print job canceled' && reason !== 'cancelled') toast(`Printing failed: ${reason}`, true);
+    const deviceName = $('print-printer').value;
+    const printerLabel = $('print-printer').selectedOptions[0]?.textContent || deviceName;
+    localStorage.setItem('printer', deviceName);
+    $('print-dialog').close();
+    const { ok, reason } = await api.print(systemDialog ? {} : { silent: true, deviceName, copies: printCopies() });
+    if (ok && !systemDialog) toast(`Sent to ${printerLabel}`);
+    else if (!ok && reason && !/cancel/i.test(reason)) toast(`Printing failed: ${reason}`, true);
   } catch (err) {
     toast(`Printing failed: ${err.message}`, true);
   } finally {
-    showLoading(false);
-    root.replaceChildren();
-    urls.forEach((u) => URL.revokeObjectURL(u));
+    printUi.printing = false;
+    if (!$('print-dialog').open) releasePrint();
   }
 }
+
+$('print-dialog').addEventListener('close', () => { if (!printUi.printing) releasePrint(); });
+$('print-cancel').addEventListener('click', () => $('print-dialog').close());
+$('print-go').addEventListener('click', () => doPrint(false));
+$('print-system').addEventListener('click', () => doPrint(true));
+for (const id of ['print-pages', 'print-range', 'print-copies', 'print-printer']) {
+  $(id).addEventListener('input', updatePrintSelection);
+}
+$('print-pages').addEventListener('change', () => {
+  updatePrintSelection();
+  if ($('print-pages').value === 'range') $('print-range').focus();
+});
+$('print-dialog').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !$('print-go').disabled && !['BUTTON', 'SELECT'].includes(e.target.tagName)) {
+    e.preventDefault();
+    doPrint(false);
+  }
+});
 
 api.onSaveAndClose(async () => { if (await save()) api.closeWindow(); });
 
@@ -404,7 +539,7 @@ $('btn-open').addEventListener('click', () => api.openDialog());
 $('btn-open-big').addEventListener('click', () => api.openDialog());
 $('btn-outline').addEventListener('click', toggleOutline);
 $('btn-find').addEventListener('click', () => ($('findbar').hidden ? openFind() : closeFind()));
-$('btn-print').addEventListener('click', print);
+$('btn-print').addEventListener('click', openPrint);
 $('btn-save').addEventListener('click', (e) => save(e.shiftKey));
 api.onOpen((file) => openFile(file));
 
@@ -439,7 +574,7 @@ window.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if (ctrl && k === 'o') { e.preventDefault(); api.openDialog(); }
   else if (ctrl && k === 's') { e.preventDefault(); save(e.shiftKey); }
-  else if (ctrl && k === 'p') { e.preventDefault(); print(); }
+  else if (ctrl && k === 'p') { e.preventDefault(); openPrint(); }
   else if (ctrl && k === 'f') { e.preventDefault(); openFind(); }
   else if (ctrl && k === 'w') { e.preventDefault(); api.closeWindow(); }
   else if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); zoomBy(1); }

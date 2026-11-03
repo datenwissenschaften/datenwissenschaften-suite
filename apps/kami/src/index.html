@@ -95,6 +95,36 @@
     </form>
   </dialog>
 
+  <dialog id="print-dialog">
+    <div class="print-layout">
+      <div id="print-preview"></div>
+      <aside class="print-side">
+        <h2>Print</h2>
+        <label>Printer
+          <select id="print-printer"></select>
+        </label>
+        <label>Pages
+          <select id="print-pages">
+            <option value="all">All pages</option>
+            <option value="current">Current page</option>
+            <option value="range">Custom…</option>
+          </select>
+          <input id="print-range" type="text" placeholder="e.g. 1-3, 5" autocomplete="off" spellcheck="false" hidden>
+        </label>
+        <label>Copies
+          <input id="print-copies" type="number" min="1" max="99" value="1">
+        </label>
+        <div class="grow"></div>
+        <p id="print-summary" class="muted"></p>
+        <button id="print-system" type="button" class="link">More settings in the Windows dialog…</button>
+        <div class="actions">
+          <button id="print-cancel" type="button">Cancel</button>
+          <button id="print-go" type="button" class="primary">Print</button>
+        </div>
+      </aside>
+    </div>
+  </dialog>
+
   <div id="toast" hidden></div>
   <div id="print-root"></div>
   <script type="module" src="app.js"></script>

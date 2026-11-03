@@ -3,6 +3,7 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, s
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { execFile } = require('child_process');
 
 const DIST = path.join(__dirname, '..', 'dist');
 const STATE_FILE = path.join(app.getPath('userData'), 'state.json');
@@ -204,8 +205,23 @@ ipcMain.on('set-overlay', (e, colors) => {
   w.setTitleBarOverlay({ ...colors, height: 44 });
   w.setBackgroundColor(colors.color);
 });
-ipcMain.handle('print', (e) => new Promise((resolve) => {
-  e.sender.print({ printBackground: true }, (ok, reason) => resolve({ ok, reason }));
+// Electron does not say which printer is the default, so read it where Windows keeps it.
+function defaultPrinter() {
+  return new Promise((resolve) => {
+    execFile('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows', '/v', 'Device'],
+      { windowsHide: true }, (err, stdout) => resolve(err ? null : stdout.match(/REG_SZ\s+([^,\r\n]+)/)?.[1] ?? null));
+  });
+}
+
+ipcMain.handle('printers', async (e) => {
+  const [printers, def] = await Promise.all([e.sender.getPrintersAsync(), defaultPrinter()]);
+  return printers.map(({ name, displayName }) => ({ name, displayName, isDefault: name === def }));
+});
+// Silent with a printer from Reader's own dialog, or the Windows dialog when no options are given.
+ipcMain.handle('print', (e, opts = {}) => new Promise((resolve) => {
+  const options = { printBackground: true };
+  if (opts.silent && opts.deviceName) Object.assign(options, { silent: true, deviceName: opts.deviceName, copies: opts.copies || 1 });
+  e.sender.print(options, (ok, reason) => resolve({ ok, reason }));
 }));
 
 // ---------------------------------------------------------------- app
