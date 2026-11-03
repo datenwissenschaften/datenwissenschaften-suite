@@ -1,8 +1,8 @@
-# Vellum
+# DatenwissenschaftenReader
 
 A quiet, minimal PDF reader for Windows that fills forms. Mozilla's
 [pdf.js](https://github.com/mozilla/pdf.js) does the rendering, form filling and saving.
-Vellum is a small Electron shell around it.
+DatenwissenschaftenReader is a small Electron shell around it.
 
 - Fill in forms (text, checkboxes, dropdowns, the form's own calculations) and save them back
 - Find in document, contents sidebar for PDFs with bookmarks, password-protected PDFs
@@ -33,11 +33,11 @@ Not supported: XFA forms (old Adobe-only forms that show "Please wait…"), anno
 npm install
 npm start -- C:\path\to\file.pdf   # run from source
 npm run dist                       # installer in release\
-& "release\Vellum Setup 1.0.0.exe" /S   # per-user install to %LOCALAPPDATA%\Programs\Vellum
+& "release\DatenwissenschaftenReader Setup 1.0.0.exe" /S   # per-user install to %LOCALAPPDATA%\Programs\DatenwissenschaftenReader
 ```
 
-The installer registers Vellum for `.pdf`. Windows only lets you change the default app yourself:
-Settings → Apps → Default apps → search ".pdf" → Vellum.
+The installer registers DatenwissenschaftenReader for `.pdf`. Windows only lets you change the default app yourself:
+Settings → Apps → Default apps → search ".pdf" → DatenwissenschaftenReader.
 
 Layout: `main/` is the Electron main process (windows, dialogs, file IO). `src/` is the
 renderer (`app.js` drives pdf.js's `PDFViewer`). `scripts/build.mjs` bundles it with esbuild

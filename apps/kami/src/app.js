@@ -3,7 +3,7 @@ import {
   EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFScriptingManager, PDFViewer,
 } from 'pdfjs-dist/web/pdf_viewer.mjs';
 
-const api = window.vellum;
+const api = window.reader;
 const $ = (id) => document.getElementById(id);
 const ASSETS = new URL('./pdfjs/', location.href).href;
 const THEMES = {
@@ -44,8 +44,8 @@ function updateTitle() {
   const name = state.file ? basename(state.file) : '';
   $('title-text').textContent = name;
   $('dirty-dot').hidden = !state.dirty;
-  document.title = name ? `${name} — Vellum` : 'Vellum'; // also names the print job
-  api.setTitle(name ? `${state.dirty ? '• ' : ''}${name} — Vellum` : 'Vellum');
+  document.title = name ? `${name} — Reader` : 'Reader'; // also names the print job
+  api.setTitle(name ? `${state.dirty ? '• ' : ''}${name} — Reader` : 'Reader');
   document.body.classList.toggle('has-doc', !!state.doc);
 }
 

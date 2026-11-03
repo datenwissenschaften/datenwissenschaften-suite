@@ -1,4 +1,4 @@
-// Vellum main process: windows, files, dialogs. All PDF work happens in the renderer (pdf.js).
+// DatenwissenschaftenReader main process: windows, files, dialogs. All PDF work happens in the renderer (pdf.js).
 const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +16,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'vellum', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  { scheme: 'dwreader', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
 // ---------------------------------------------------------------- state (window size, recent files)
@@ -75,7 +75,7 @@ function createWindow(file = null) {
     minWidth: 520,
     minHeight: 400,
     show: false,
-    title: 'Vellum',
+    title: 'Reader',
     icon: path.join(__dirname, '..', 'dist', 'icon.png'),
     backgroundColor: overlayColors().color,
     titleBarStyle: 'hidden',
@@ -110,7 +110,7 @@ function createWindow(file = null) {
       defaultId: 0,
       cancelId: 2,
       noLink: true,
-      title: 'Vellum',
+      title: 'Reader',
       message: `Save your changes to ${path.basename(entry.file || 'this document')}?`,
       detail: 'Filled-in form fields are lost if you close without saving.',
     });
@@ -120,7 +120,7 @@ function createWindow(file = null) {
   win.on('closed', () => windows.delete(entry.id));
   entry.id = win.webContents.id;
 
-  win.loadURL(file ? `vellum://app/index.html?file=${encodeURIComponent(file)}` : 'vellum://app/index.html');
+  win.loadURL(file ? `dwreader://app/index.html?file=${encodeURIComponent(file)}` : 'dwreader://app/index.html');
   return win;
 }
 
@@ -175,7 +175,7 @@ ipcMain.handle('read-file', async (e, file) => {
 ipcMain.handle('save-file', async (e, { file, data }) => {
   const entry = entryOf(e);
   // Write next to the target, then swap, so a failed save never leaves a half-written PDF.
-  const tmp = `${file}.vellum-${process.pid}.tmp`;
+  const tmp = `${file}.dwreader-${process.pid}.tmp`;
   await fs.promises.writeFile(tmp, Buffer.from(data));
   await fs.promises.rename(tmp, file).catch(async (err) => {
     await fs.promises.unlink(tmp).catch(() => {});
@@ -205,7 +205,7 @@ ipcMain.on('set-overlay', (e, colors) => {
   w.setBackgroundColor(colors.color);
 });
 ipcMain.handle('print', (e) => new Promise((resolve) => {
-  e.sender.print({ printBackground: true, margins: { marginType: 'none' } }, (ok, reason) => resolve({ ok, reason }));
+  e.sender.print({ printBackground: true }, (ok, reason) => resolve({ ok, reason }));
 }));
 
 // ---------------------------------------------------------------- app
@@ -217,7 +217,7 @@ app.on('second-instance', (_e, argv) => {
 });
 
 app.whenReady().then(() => {
-  protocol.handle('vellum', (req) => {
+  protocol.handle('dwreader', (req) => {
     const { pathname } = new URL(req.url);
     const file = path.normalize(path.join(DIST, decodeURIComponent(pathname)));
     if (!file.startsWith(DIST)) return new Response('Not found', { status: 404 });

@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-contextBridge.exposeInMainWorld('vellum', {
+contextBridge.exposeInMainWorld('reader', {
   openDialog: () => ipcRenderer.invoke('open-dialog'),
   openPath: (file) => ipcRenderer.invoke('open-path', file),
   readFile: (file) => ipcRenderer.invoke('read-file', file),

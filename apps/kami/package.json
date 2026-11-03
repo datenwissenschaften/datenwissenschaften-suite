@@ -1,6 +1,6 @@
 {
-  "name": "vellum",
-  "productName": "Vellum",
+  "name": "datenwissenschaften-reader",
+  "productName": "Reader",
   "version": "1.0.0",
   "description": "A quiet, minimal PDF reader that fills forms, built on pdf.js",
   "main": "main/main.js",
@@ -14,8 +14,8 @@
     "dist": "node scripts/build.mjs && electron-builder --win"
   },
   "build": {
-    "appId": "com.datenwissenschaften.vellum",
-    "productName": "Vellum",
+    "appId": "com.datenwissenschaften.reader",
+    "productName": "Reader",
     "files": [
       "main/**",
       "dist/**",
@@ -44,7 +44,8 @@
         "role": "Viewer",
         "icon": "build/icon.ico"
       }
-    ]
+    ],
+    "executableName": "DatenwissenschaftenReader"
   },
   "devDependencies": {
     "electron": "^45.2.1",
