@@ -5,10 +5,10 @@ import './styles.css';
 import { EditorView } from '@codemirror/view';
 import { EditorSelection } from '@codemirror/state';
 import { openSearchPanel } from '@codemirror/search';
-import { createState, isEditable, outline, MARKDOWN_EXT } from './editor/setup.js';
+import { createState, isEditable, outline, setSpellcheck, MARKDOWN_EXT } from './editor/setup.js';
 import { icon, fileIcon } from './icons.js';
+import { api } from './bridge.js';
 
-const api = window.api;
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, props = {}, ...children) => {
   const n = document.createElement(tag);
@@ -25,7 +25,6 @@ const basename = (p) => p.split(/[\\/]/).pop();
 const dirname = (p) => p.replace(/[\\/][^\\/]*$/, '');
 const sep = (p) => (p.includes('\\') ? '\\' : '/');
 const relative = (p) => (S.root && p.startsWith(S.root) ? p.slice(S.root.length + 1) : p);
-const fileUrl = (p) => 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/#/g, '%23');
 const debounce = (fn, ms) => {
   let t;
   return (...a) => {
@@ -66,10 +65,7 @@ function applyTheme() {
   document.documentElement.style.setProperty('--editor-font-size', `${S.settings.fontSize}px`);
   document.documentElement.style.setProperty('--editor-width', `${S.settings.editorWidth}px`);
   $('#btn-theme').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
-  requestAnimationFrame(() => {
-    const cs = getComputedStyle(document.documentElement);
-    api.setTitlebar({ color: cs.getPropertyValue('--titlebar').trim(), symbolColor: cs.getPropertyValue('--text-muted').trim(), height: 40 });
-  });
+  if (setSpellcheck(S.settings.spellcheck !== false) && view) view.dispatch({});
 }
 media.addEventListener('change', applyTheme);
 
@@ -196,13 +192,39 @@ async function confirmDiscard(tabs) {
 
 // ------------------------------------------------------------------ Folder
 
+/** Asks about unsaved tabs before they are closed. Returns false if the user cancels. */
+async function settleDirtyTabs() {
+  const dirty = S.tabs.filter((t) => t.dirty);
+  if (!dirty.length) return true;
+  const choice = await confirmDiscard(dirty);
+  if (!choice || choice === 'cancel') return false;
+  if (choice === 'save') await saveAll();
+  return true;
+}
+
+/** Opens a project file, a folder or a Markdown file. */
+async function openPath(p) {
+  try {
+    const t = await api.classify(p);
+    if (t.kind === 'markdown') return openLooseFile(t.path);
+    if (t.kind === 'unsupported') return toast(`Writer opens folders, .dwriter projects and Markdown files, not ${basename(p)}.`, 'error');
+    if (S.root === t.root) return;
+    if (!(await settleDirtyTabs())) return;
+    loadFolder(await api.openFolder(t.root));
+  } catch (e) {
+    toast(cleanError(e), 'error');
+  }
+}
+
+/** A Markdown file outside the open folder: it becomes a tab of its own. */
+async function openLooseFile(p) {
+  const path = S.root && p.toLowerCase().startsWith(S.root.toLowerCase() + sep(S.root)) ? p : await api.openMarkdown(p);
+  await openFile(path);
+  if (!S.root) api.setTitle(`${basename(path)} — Writer`);
+}
+
 async function loadFolder(result) {
   if (!result) return;
-  if (S.tabs.some((t) => t.dirty)) {
-    const choice = await confirmDiscard(S.tabs.filter((t) => t.dirty));
-    if (!choice || choice === 'cancel') return;
-    if (choice === 'save') await saveAll();
-  }
   S.tabs = [];
   S.active = null;
   S.root = result.root;
@@ -224,9 +246,9 @@ async function loadFolder(result) {
   renderTabs();
   showEditorOrEmpty();
 
-  // Re-open what was open last time.
-  let last = [];
-  try { last = JSON.parse(localStorage.getItem(`tabs:${S.root}`) || '[]'); } catch {}
+  // Re-open what was open last time: from the project file, else from this machine.
+  let last = result.session || [];
+  if (!result.session) try { last = JSON.parse(localStorage.getItem(`tabs:${S.root}`) || '[]'); } catch {}
   for (const p of last.files || []) if (flatFiles().some((f) => f.path === p)) await openFile(p, { activate: false });
   const toActivate = S.tabs.find((t) => t.path === last.active) || S.tabs[0];
   if (toActivate) activateTab(toActivate);
@@ -238,8 +260,11 @@ async function loadFolder(result) {
 
 function persistTabs() {
   if (!S.root) return;
-  localStorage.setItem(`tabs:${S.root}`, JSON.stringify({ files: S.tabs.map((t) => t.path), active: S.active?.path }));
+  const session = { files: S.tabs.map((t) => t.path), active: S.active?.path || null };
+  localStorage.setItem(`tabs:${S.root}`, JSON.stringify(session));
+  saveSessionSoon(session);
 }
+const saveSessionSoon = debounce((s) => api.saveSession(s.files, s.active).catch(() => {}), 800);
 
 async function refreshTree() {
   if (!S.root) return;
@@ -284,7 +309,7 @@ function renderTree() {
           onclick: () => (isDir ? toggleDir(n.path) : openFile(n.path)),
           oncontextmenu: (e) => {
             e.preventDefault();
-            treeAction(n);
+            treeAction(n, e);
           },
         },
         el('span', { class: 'tree-chevron', html: isDir ? icon('chevron') : '' }),
@@ -331,9 +356,48 @@ async function newEntry(parentDir, isDir) {
   }
 }
 
-async function treeAction(n) {
+/** A small menu at the pointer. Resolves to the chosen item's id, or null. */
+function contextMenu(x, y, items) {
+  return new Promise((resolve) => {
+    const close = (id) => {
+      menu.remove();
+      document.removeEventListener('mousedown', outside, true);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', onBlur);
+      resolve(id);
+    };
+    const outside = (e) => !menu.contains(e.target) && close(null);
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(null); }
+    };
+    const onBlur = () => close(null);
+    const menu = el(
+      'div',
+      { class: 'ctx-menu', role: 'menu' },
+      items.map((it) => (it === '-' ? el('div', { class: 'ctx-sep' }) : el('button', { class: 'ctx-item', role: 'menuitem', onclick: () => close(it.id) }, el('span', {}, it.label), it.keys ? el('kbd', {}, it.keys) : null)))
+    );
+    document.body.append(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = `${Math.min(x, window.innerWidth - r.width - 6)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - r.height - 6)}px`;
+    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('blur', onBlur);
+  });
+}
+
+async function treeAction(n, e) {
   const isDir = n.type === 'dir';
-  const action = await api.treeMenu(isDir);
+  const action = await contextMenu(e.clientX, e.clientY, [
+    { id: 'newFile', label: 'New File…' },
+    { id: 'newFolder', label: 'New Folder…' },
+    '-',
+    { id: 'rename', label: 'Rename…' },
+    { id: 'trash', label: 'Move to Recycle Bin' },
+    '-',
+    { id: 'reveal', label: 'Reveal in Explorer' },
+    ...(isDir ? [] : [{ id: 'external', label: 'Open with Default App' }]),
+  ]);
   const parent = isDir ? n.path : dirname(n.path);
   try {
     if (action === 'newFile') return newEntry(parent, false);
@@ -375,7 +439,7 @@ async function treeAction(n) {
 }
 
 function cleanError(e) {
-  return String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  return String(e?.message || e);
 }
 
 // -------------------------------------------------------------------- Tabs
@@ -423,6 +487,11 @@ async function openFile(p, { activate = true, line } = {}) {
 
 function makeState(tab, text) {
   return createState(tab.path, text, { onChange: (u) => onEditorUpdate(tab, u) });
+}
+
+function updateWindowTitle() {
+  if (S.root) api.setTitle(`${S.name} — Writer`);
+  else api.setTitle(S.active ? `${S.active.name} — Writer` : 'Writer');
 }
 
 function activateTab(tab) {
@@ -512,7 +581,8 @@ function showEditorOrEmpty() {
   const hasTab = !!S.active;
   $('#editor').hidden = !hasTab;
   $('#empty').hidden = hasTab || !S.root;
-  $('#welcome').hidden = !!S.root;
+  $('#welcome').hidden = !!S.root || hasTab;
+  if (!S.root) updateWindowTitle();
 }
 
 const refreshSideViews = debounce(() => {
@@ -685,10 +755,10 @@ function renderBuildStatus() {
     b.innerHTML = `${icon('terminal')} Build log`;
     b.className = 'st-item st-button';
   }
-  b.hidden = !S.root;
+  b.hidden = !S.root && !S.active;
   $('#btn-build').innerHTML = S.building ? `${icon('stop')}<span>Stop</span>` : `${icon('play')}<span>Build</span>`;
   $('#btn-build').classList.toggle('is-running', S.building);
-  $('#btn-build').hidden = !S.root;
+  $('#btn-build').hidden = !S.root && !S.active;
 }
 
 // ------------------------------------------------------------ Project info
@@ -699,12 +769,13 @@ function renderProjectInfo() {
   if (!p) return host.replaceChildren();
   const row = (label, value, cls = '') => el('div', { class: `pi-row ${cls}` }, el('span', { class: 'pi-label' }, label), el('span', { class: 'pi-value' }, value));
   const names = (list) => list.map((f) => basename(f)).join(', ');
-  host.replaceChildren(
+  host.replaceChildren(...[
+    p.projectFile ? row('project', basename(p.projectFile)) : null,
     row('pandoc', p.pandoc ? p.pandoc.replace(/^pandoc\s*/, '') : 'not found', p.pandoc ? '' : 'is-warn'),
     row('build', p.build ? p.build.label : 'pandoc → output/*.pdf'),
     p.filters.length ? row('filters', names(p.filters)) : null,
     p.templates.length ? row('templates', names(p.templates)) : null
-  );
+  ].filter(Boolean));
   host.onclick = () => openSettings();
   host.title = 'Click to configure the build';
 }
@@ -716,7 +787,7 @@ async function runBuild() {
     api.cancelBuild();
     return;
   }
-  if (!S.root) return;
+  if (!S.root && !S.active) return;
   await saveAll();
   S.building = true;
   $('#bp-log').textContent = '';
@@ -813,7 +884,7 @@ function reloadPreview() {
     );
     return;
   }
-  const url = `${fileUrl(p)}?v=${Date.now()}`;
+  const url = `${api.fileSrc(p)}?v=${Date.now()}`;
   if (IMAGE_EXT.test(p)) {
     body.replaceChildren(el('div', { class: 'pv-image' }, el('img', { src: url, alt: basename(p) })));
   } else {
@@ -937,7 +1008,7 @@ function openSettings() {
     );
   };
 
-  const custom = S.root ? S.settings.projects?.[S.root]?.buildCommand || '' : '';
+  const custom = S.project?.build?.kind === 'custom' ? S.project.build.command : '';
   const detected = S.project?.build && S.project.build.kind !== 'custom' ? S.project.build.label : 'pandoc {file} -o output/{name}.pdf';
   const cmdInput = el('input', { class: 'input mono', value: custom, placeholder: `Detected: ${detected}`, spellcheck: 'false' });
 
@@ -959,7 +1030,8 @@ function openSettings() {
           { class: 'field' },
           el('label', {}, `Build command for ${S.name}`),
           cmdInput,
-          el('p', { class: 'hint' }, 'Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.')
+          el('p', { class: 'hint' }, 'Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.'),
+          el('p', { class: 'hint' }, S.project?.projectFile ? `Saved in ${basename(S.project.projectFile)}.` : 'Saved in Writer\'s settings on this machine. Create a project (New Project…) to keep it with the folder.')
         )
       : null
   );
@@ -985,11 +1057,19 @@ function renderWelcome() {
     el(
       'div',
       { class: 'welcome-inner' },
-      el('div', { class: 'logo', html: icon('feather') }),
-      el('h1', {}, 'Pandown'),
+      el('img', { class: 'logo', src: 'icon.png', alt: '' }),
+      el('h1', {}, 'Writer'),
       el('p', { class: 'muted' }, 'Write Markdown. Build with pandoc.'),
-      el('button', { class: 'btn btn-primary btn-lg', onclick: pickFolder, html: `${icon('folderOpen')}<span>Open Folder…</span>` }),
-      el('div', { class: 'kbd-hint' }, el('kbd', {}, 'Ctrl'), ' + ', el('kbd', {}, 'O')),
+      el('div', { class: 'welcome-actions' },
+        el('button', { class: 'btn btn-primary btn-lg', onclick: pickProject, html: `${icon('folderOpen')}<span>Open Project…</span>` }),
+        el('button', { class: 'btn btn-lg', onclick: newProject, html: `${icon('folderPlus')}<span>New Project…</span>` })
+      ),
+      el('div', { class: 'welcome-links' },
+        el('button', { class: 'link-btn', onclick: pickFolder }, 'Open Folder…'),
+        el('kbd', {}, 'Ctrl O'),
+        el('span', { class: 'dot' }, '·'),
+        el('button', { class: 'link-btn', onclick: pickMarkdown }, 'Open Markdown File…')
+      ),
       recent.length
         ? el(
             'div',
@@ -998,7 +1078,7 @@ function renderWelcome() {
             recent.map((r) =>
               el(
                 'button',
-                { class: 'recent-item', onclick: async () => loadFolder(await api.openFolder(r)) || null },
+                { class: 'recent-item', onclick: () => openPath(r) },
                 el('span', { class: 'recent-icon', html: icon('folder') }),
                 el('span', { class: 'recent-name' }, basename(r)),
                 el('span', { class: 'recent-path' }, dirname(r))
@@ -1012,7 +1092,7 @@ function renderWelcome() {
     el(
       'div',
       { class: 'empty-inner' },
-      el('div', { class: 'logo sm', html: icon('feather') }),
+      el('img', { class: 'logo sm', src: 'icon.png', alt: '' }),
       el('p', {}, 'Pick a file from the sidebar.'),
       el(
         'dl',
@@ -1033,13 +1113,59 @@ function renderWelcome() {
 }
 
 async function pickFolder() {
-  loadFolder(await api.pickFolder());
+  const dir = await api.pickFolder();
+  if (dir) openPath(dir);
+}
+
+async function pickProject() {
+  const file = await api.pickProject();
+  if (file) openPath(file);
+}
+
+async function newProject() {
+  try {
+    const file = await api.newProject();
+    if (file) {
+      await openPath(file);
+      toast(`Created ${basename(file)}`, 'success', 2200);
+    }
+  } catch (e) {
+    toast(cleanError(e), 'error');
+  }
+}
+
+async function pickMarkdown() {
+  for (const p of await api.pickMarkdown()) await openLooseFile(p);
+}
+
+function projectMenu(e) {
+  const r = e.currentTarget.getBoundingClientRect();
+  contextMenu(r.left, r.bottom + 4, [
+    { id: 'openProject', label: 'Open Project…' },
+    { id: 'newProject', label: 'New Project…' },
+    '-',
+    { id: 'openFolder', label: 'Open Folder…', keys: 'Ctrl O' },
+    { id: 'openFile', label: 'Open Markdown File…' },
+  ]).then((id) => {
+    if (id === 'openProject') pickProject();
+    if (id === 'newProject') newProject();
+    if (id === 'openFolder') pickFolder();
+    if (id === 'openFile') pickMarkdown();
+  });
 }
 
 // ----------------------------------------------------------------- Wiring
 
 function wire() {
   $('#btn-sidebar').innerHTML = icon('sidebar');
+  $('#btn-menu').innerHTML = icon('folderOpen');
+  $('#btn-menu').onclick = projectMenu;
+  $('#win-min').onclick = () => api.minimize();
+  $('#win-max').onclick = () => api.toggleMaximize();
+  $('#win-close').onclick = () => api.closeWindow();
+  const syncMaximized = async () => document.body.classList.toggle('is-maximized', await api.isMaximized());
+  api.onResized(syncMaximized);
+  syncMaximized();
   $('#btn-preview').innerHTML = icon('preview');
   $('#btn-settings').innerHTML = icon('settings');
   $('#btn-new-file').innerHTML = icon('plus');
@@ -1073,6 +1199,11 @@ function wire() {
     'keydown',
     (e) => {
       const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'F11') {
+        e.preventDefault();
+        api.toggleFullscreen();
+        return;
+      }
       if (!mod && e.key !== 'F5') return;
       if (document.querySelector('.modal-overlay') && !(mod && e.key.toLowerCase() === 's')) return;
       const k = e.key.toLowerCase();
@@ -1110,9 +1241,9 @@ function wire() {
     true
   );
 
-  window.addEventListener('pandown:open-link', (e) => {
+  window.addEventListener('writer:open-link', (e) => {
     const href = e.detail;
-    if (/^(https?|mailto):/i.test(href)) return window.open(href);
+    if (/^(https?|mailto):/i.test(href)) return api.openUrl(href).catch((err) => toast(cleanError(err), 'error'));
     if (!S.active) return;
     const [file] = href.split('#');
     if (!file) return;
@@ -1120,26 +1251,29 @@ function wire() {
     openFile(target);
   });
 
-  // Drop a folder onto the window to open it.
-  document.addEventListener('dragover', (e) => e.preventDefault());
-  document.addEventListener('drop', async (e) => {
-    const f = e.dataTransfer?.files?.[0];
-    const dropped = f && api.pathForFile(f);
-    if (!dropped || e.target.closest?.('.cm-editor')) return;
-    e.preventDefault();
-    const r = await api.openFolder(dropped);
-    if (r) loadFolder(r);
+  // Drop a folder, a project file or Markdown files onto the window to open them.
+  api.onDragDrop(async (p) => {
+    document.body.classList.toggle('is-dropping', p.type === 'enter' || p.type === 'over');
+    if (p.type !== 'drop') return;
+    for (const path of p.paths || []) await openPath(path);
+  });
+  api.onOpenPaths(async (paths) => {
+    for (const p of paths) await openPath(p);
   });
 
-  api.onCloseRequest(async () => {
-    persistTabs();
-    const dirty = S.tabs.filter((t) => t.dirty);
-    if (dirty.length) {
-      const choice = await confirmDiscard(dirty);
-      if (!choice || choice === 'cancel') return;
-      if (choice === 'save') await saveAll();
+  // Only text gets the browser's menu (spelling suggestions, cut, copy, paste).
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.target.closest?.('input, textarea, [contenteditable="true"]') && !String(window.getSelection())) e.preventDefault();
+  });
+
+  api.onCloseRequest(async (e) => {
+    e.preventDefault();
+    if (S.root) {
+      localStorage.setItem(`tabs:${S.root}`, JSON.stringify({ files: S.tabs.map((t) => t.path), active: S.active?.path || null }));
+      await api.saveSession(S.tabs.map((t) => t.path), S.active?.path || null).catch(() => {});
     }
-    api.confirmClose();
+    if (!(await settleDirtyTabs())) return;
+    await api.destroyWindow();
   });
 }
 
@@ -1151,9 +1285,9 @@ async function init() {
   applyLayout();
   renderStatus();
   showEditorOrEmpty();
-  const initial = await api.initialFolder();
-  if (initial) await loadFolder(initial);
   document.body.classList.add('is-ready');
+  requestAnimationFrame(() => api.show());
+  for (const p of await api.initialPaths()) await openPath(p);
 }
 
 init();

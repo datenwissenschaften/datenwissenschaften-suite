@@ -210,7 +210,17 @@ function commonExtensions(onChange) {
   ];
 }
 
-export function createState(path, content, { onChange, spellcheck = true } = {}) {
+// Spell check follows the setting live: the attribute is recomputed on every editor update.
+let spellcheckOn = true;
+
+/** Sets the spell check setting. Returns true if it changed. */
+export function setSpellcheck(on) {
+  const changed = spellcheckOn !== on;
+  spellcheckOn = on;
+  return changed;
+}
+
+export function createState(path, content, { onChange } = {}) {
   const ext = path.split('.').pop().toLowerCase();
   const base = commonExtensions(onChange);
 
@@ -225,7 +235,7 @@ export function createState(path, content, { onChange, spellcheck = true } = {})
         livePreview(),
         closeBrackets(),
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ spellcheck: String(spellcheck), class: 'cm-prose' }),
+        EditorView.contentAttributes.of(() => ({ spellcheck: String(spellcheckOn), class: 'cm-prose' })),
         placeholder('Start writing…'),
         keymap.of([...formattingKeymap, ...closeBracketsKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap]),
       ],

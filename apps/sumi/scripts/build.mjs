@@ -1,11 +1,11 @@
-// Bundles the renderer into dist/. `--watch` rebuilds on change.
+// Bundles the renderer into dist/, which Tauri serves. `--watch` rebuilds on change.
 import * as esbuild from 'esbuild';
 import { copyFile, mkdir } from 'node:fs/promises';
 
 const watch = process.argv.includes('--watch');
 await mkdir('dist', { recursive: true });
 await copyFile('src/index.html', 'dist/index.html');
-await copyFile('assets/icon.png', 'dist/icon.png').catch(() => {});
+await copyFile('src-tauri/icons/128x128@2x.png', 'dist/icon.png'); // in-app brand mark
 
 const ctx = await esbuild.context({
   entryPoints: { app: 'src/app.js' },

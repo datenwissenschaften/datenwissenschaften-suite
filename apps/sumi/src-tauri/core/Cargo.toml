@@ -1,0 +1,20 @@
+[package]
+name = "writer-core"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Writer's project, path and build rules, free of any UI"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+
+[dev-dependencies]
+cucumber = "0.21"
+futures = "0.3"
+tempfile = "3"
+
+[[test]]
+name = "acceptance"
+harness = false

@@ -8,6 +8,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import { Facet } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { styleTags, tags } from '@lezer/highlight';
+import { convertFileSrc } from '@tauri-apps/api/core';
 
 /** Absolute path of the document being edited, for resolving relative images. */
 export const documentPath = Facet.define({ combine: (v) => v[0] || '' });
@@ -92,8 +93,9 @@ class RuleWidget extends WidgetType {
   }
 }
 
+// Local images load through Tauri's asset protocol.
 function fileUrl(abs) {
-  return 'file:///' + encodeURI(abs.replace(/\\/g, '/')).replace(/#/g, '%23').replace(/\?/g, '%3F');
+  return convertFileSrc(abs.replace(/\//g, '\\'));
 }
 
 function resolvePath(base, rel) {
@@ -417,7 +419,7 @@ const interactions = EditorView.domEventHandlers({
     if (link && (e.ctrlKey || e.metaKey)) {
       const href = link.getAttribute('data-href') || link.closest('[data-href]')?.getAttribute('data-href');
       if (href) {
-        window.dispatchEvent(new CustomEvent('pandown:open-link', { detail: href }));
+        window.dispatchEvent(new CustomEvent('writer:open-link', { detail: href }));
         e.preventDefault();
         return true;
       }

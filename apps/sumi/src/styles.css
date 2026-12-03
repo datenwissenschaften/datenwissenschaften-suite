@@ -134,14 +134,23 @@ button { font: inherit; color: inherit; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-left: 8px;
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px)) + 6px);
+  padding-left: 10px;
   background: var(--titlebar);
   border-bottom: 1px solid var(--border);
-  -webkit-app-region: drag;
 }
-#titlebar button, #titlebar .tab { -webkit-app-region: no-drag; }
 .tb-left { display: flex; align-items: center; gap: 6px; flex: none; }
+.tb-logo { width: 20px; height: 20px; margin-right: 2px; flex: none; }
+
+/* Window buttons (the window has no system frame) */
+.caption { display: flex; align-self: stretch; flex: none; margin-left: 2px; }
+.cap-btn { width: 46px; border: 0; background: transparent; color: var(--text-muted); display: grid; place-items: center; }
+.cap-btn svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.cap-btn:hover { background: var(--hover); color: var(--text); }
+.cap-btn:active { background: var(--active); }
+.cap-close:hover { background: #c42b1c; color: #fff; }
+.cap-close:active { background: #b22a1b; color: #fff; }
+.cap-btn .when-max, body.is-maximized .cap-btn .when-normal { display: none; }
+body.is-maximized .cap-btn .when-max { display: block; }
 .tb-title { font-weight: 600; font-size: 12.5px; color: var(--text-soft); padding: 0 6px 0 2px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-actions { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
 
@@ -308,6 +317,20 @@ button { font: inherit; color: inherit; }
 
 .welcome, .empty { flex: 1; display: grid; place-items: center; overflow: auto; }
 .welcome-inner { text-align: center; width: min(460px, 90%); padding: 40px 0; }
+.welcome-actions { display: flex; justify-content: center; gap: 10px; }
+.welcome-links { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 16px; font-size: 12.5px; color: var(--text-faint); }
+.welcome-links kbd { font-size: 10.5px; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--accent-text); font: inherit; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+img.logo { display: block; background: none; box-shadow: none; border-radius: 0; filter: drop-shadow(0 8px 20px rgba(11, 13, 15, 0.25)); }
+
+/* Context menu (tree, project menu) */
+.ctx-menu { position: fixed; z-index: 70; min-width: 200px; padding: 4px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); box-shadow: var(--shadow); animation: pop 0.1s ease-out; }
+.ctx-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.ctx-item:hover, .ctx-item:focus-visible { background: var(--hover); outline: none; }
+.ctx-item kbd { font-size: 10.5px; color: var(--text-faint); }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+body.is-dropping #app { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .welcome h1 { margin: 14px 0 4px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--heading); }
 .welcome .muted { margin: 0 0 26px; font-size: 14px; }
 .logo { width: 64px; height: 64px; margin: 0 auto; border-radius: 18px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #60a5fa, #6366f1); box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3); }
