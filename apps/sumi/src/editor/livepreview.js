@@ -163,6 +163,95 @@ const INLINE_PATTERNS = [
   [/(?<![\w.])@[\w][\w:.#$%&\-+?<>~/]*/g, 'cm-lp-cite'],
 ];
 
+// ----------------------------------------------------------- Pandoc tables
+//
+// Lezer only parses pipe tables. Pandoc's simple, multiline and grid tables are
+// found line by line here, so their dash rows don't turn into rules or setext
+// headings and their indented rows don't turn into code blocks.
+
+const DASH_GROUPS = /^\s*-+(\s+-+)+\s*$/; // "-------  ------ ----": the column widths
+const DASH_LINE = /^\s*-{3,}\s*$/;
+const GRID_BORDER = /^\s*\+[-=:]+(\+[-=:]+)*\+\s*$/;
+const GRID_ROW = /^\s*[|+]/;
+const FENCE = /^\s*(`{3,}|~{3,})/;
+const SCAN_LIMIT = 400; // lines a multiline table may span
+const isBlank = (text) => !/\S/.test(text);
+const tableLineCache = new WeakMap();
+
+/** Line numbers of every pandoc simple, multiline and grid table in the document. */
+export function pandocTableLines(doc) {
+  const cached = tableLineCache.get(doc);
+  if (cached) return cached;
+  const lines = new Set();
+  const last = doc.lines;
+  const text = (n) => (n <= last ? doc.line(n).text : '');
+  const endsAt = (n) => n >= last || isBlank(text(n + 1));
+
+  const grid = (n) => {
+    if (!GRID_BORDER.test(text(n))) return 0;
+    let k = n + 1;
+    while (k <= last && GRID_ROW.test(text(k))) k++;
+    return k - 1 > n && GRID_BORDER.test(text(k - 1)) ? k - 1 : 0;
+  };
+  // Opens with a dash line, closes with one followed by a blank line; rows may be
+  // separated by blank lines. Needs the header's column-width row in between.
+  const multiline = (n) => {
+    if (!DASH_LINE.test(text(n)) || isBlank(text(n + 1))) return 0;
+    let widths = false;
+    for (let k = n + 1; k <= Math.min(last, n + SCAN_LIMIT); k++) {
+      const t = text(k);
+      if (DASH_GROUPS.test(t)) widths = true;
+      else if (DASH_LINE.test(t) && endsAt(k)) return widths ? k : 0;
+      else if (isBlank(t) && isBlank(text(k + 1))) return 0;
+    }
+    return 0;
+  };
+  // Headerless simple or multiline table: column widths above and below the rows.
+  const headerless = (n) => {
+    if (!DASH_GROUPS.test(text(n)) || isBlank(text(n + 1))) return 0;
+    for (let k = n + 1; k <= Math.min(last, n + SCAN_LIMIT); k++) {
+      const t = text(k);
+      if ((DASH_GROUPS.test(t) || DASH_LINE.test(t)) && endsAt(k)) return k;
+      if (isBlank(t) && isBlank(text(k + 1))) return 0;
+    }
+    return 0;
+  };
+  // One header line over the column widths, rows up to the next blank line.
+  const simple = (n) => {
+    if (isBlank(text(n)) || !DASH_GROUPS.test(text(n + 1))) return 0;
+    let k = n + 2;
+    while (k <= last && !isBlank(text(k))) k++;
+    return k - 1;
+  };
+
+  let n = 1;
+  if (/^---\s*$/.test(text(1))) {
+    n = 2;
+    while (n <= last && !/^(---|\.\.\.)\s*$/.test(text(n))) n++;
+    n++;
+  }
+  let fence = null;
+  for (; n <= last; n++) {
+    const open = FENCE.exec(text(n));
+    if (fence) {
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
+      continue;
+    }
+    if (open) {
+      fence = open[1];
+      continue;
+    }
+    if (n > 1 && !isBlank(text(n - 1))) continue; // a table follows a blank line
+    const end = grid(n) || multiline(n) || headerless(n) || simple(n);
+    if (end) {
+      for (let k = n; k <= end; k++) lines.add(k);
+      n = end;
+    }
+  }
+  tableLineCache.set(doc, lines);
+  return lines;
+}
+
 // ------------------------------------------------------------ Decorations
 
 function buildDecorations(view) {
@@ -200,14 +289,22 @@ function buildDecorations(view) {
 
   const verbatimLines = new Set();
   const tree = syntaxTree(state);
+  const tableLines = pandocTableLines(doc);
 
   for (const { from, to } of view.visibleRanges) {
+    eachLine(from, to, (l, n) => {
+      if (!tableLines.has(n)) return;
+      addLine(l.from, 'cm-lp-table');
+      verbatimLines.add(n);
+    });
     tree.iterate({
       from,
       to,
       enter(ref) {
         const { name } = ref;
         const node = ref.node;
+        // Pandoc tables stay verbatim: no rules, headings, code blocks or hidden marks.
+        if (name !== 'Document' && tableLines.has(doc.lineAt(ref.from).number)) return false;
 
         const heading = /^ATXHeading(\d)$/.exec(name) || /^SetextHeading(\d)$/.exec(name);
         if (heading) {
@@ -349,11 +446,12 @@ function buildDecorations(view) {
           }
 
           case 'Table':
+            // Cells stay verbatim, so hidden ** or backticks can't shift the columns.
             eachLine(ref.from, ref.to, (l) => {
               addLine(l.from, 'cm-lp-table');
               verbatimLines.add(l.number);
             });
-            return;
+            return false;
 
           case 'HTMLBlock':
           case 'CommentBlock':

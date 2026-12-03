@@ -566,7 +566,8 @@ kbd { font-family: var(--font-ui); font-size: 11px; padding: 1px 6px; border-rad
 .tok-mono { font-family: var(--font-mono); }
 
 /* Tables, HTML, frontmatter */
-.cm-prose .cm-lp-table { font-family: var(--font-mono); font-size: 0.85em; white-space: pre; color: var(--text-soft); }
+/* Monospace without ligatures keeps the columns aligned; wide rows wrap instead of being cut off. */
+.cm-prose .cm-lp-table { font-family: var(--font-mono); font-size: 0.85em; font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-soft); }
 .cm-prose .cm-lp-html { font-family: var(--font-mono); font-size: 0.85em; color: var(--text-muted); }
 .cm-prose .cm-lp-frontmatter { font-family: var(--font-mono); font-size: 0.82em; line-height: 1.65; color: var(--text-muted); background: var(--attr-bg); padding-left: 16px !important; }
 .cm-prose .cm-lp-frontmatter-first { border-radius: 8px 8px 0 0; padding-top: 6px !important; }
