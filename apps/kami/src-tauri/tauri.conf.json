@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Reader",
+  "mainBinaryName": "DatenwissenschaftenReader",
+  "version": "2.0.0",
+  "identifier": "com.datenwissenschaften.reader",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "node scripts/build.mjs",
+    "beforeDevCommand": "node scripts/build.mjs"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "Datenwissenschaften",
+    "copyright": "Martin Franke",
+    "shortDescription": "Reader",
+    "longDescription": "A quiet, minimal PDF and image reader that fills forms, built on pdf.js",
+    "icon": [
+      "../build/icon.png",
+      "../build/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "PDF Document",
+        "description": "PDF Document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "png",
+          "jpg",
+          "jpeg",
+          "jfif",
+          "gif",
+          "webp",
+          "avif",
+          "bmp",
+          "dib",
+          "ico",
+          "svg",
+          "tif",
+          "tiff"
+        ],
+        "name": "Reader.Image",
+        "description": "Image",
+        "role": "Viewer"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  }
+}

@@ -3,7 +3,6 @@
 
 :root {
   --bar-h: 44px;
-  --overlay-w: 138px; /* Windows caption buttons (title bar overlay) */
   --radius: 8px;
   --font: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 
@@ -21,6 +20,8 @@
   --popover: #ffffff;
   --popover-shadow: 0 8px 30px rgba(20, 15, 5, 0.14), 0 0 0 1px rgba(20, 15, 5, 0.06);
   --danger: #d4334a;
+  --check-a: #e9e7e2;
+  --check-b: #ffffff;
   color-scheme: light;
 }
 
@@ -39,6 +40,8 @@
   --popover: #222225;
   --popover-shadow: 0 10px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --danger: #ff6b81;
+  --check-a: #2a2a2e;
+  --check-b: #202023;
   color-scheme: dark;
 }
 
@@ -82,27 +85,31 @@ kbd {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 calc(var(--overlay-w) + 6px) 0 8px;
+  padding: 0 0 0 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
-  -webkit-app-region: drag;
   z-index: 10;
 }
 
-#topbar .group { display: flex; align-items: center; gap: 2px; }
-#topbar button, #topbar input { -webkit-app-region: no-drag; }
+#topbar .group { display: flex; align-items: center; gap: 2px; align-self: stretch; }
 
-.brand {
-  width: 28px;
-  height: 28px;
+/* window buttons, drawn like Windows 11's own */
+.caption { display: flex; align-self: stretch; margin-left: 6px; }
+.caption button {
+  width: 46px;
   display: grid;
   place-items: center;
-  margin-right: 4px;
-  border-radius: 7px;
-  font: 600 italic 17px Georgia, 'Times New Roman', serif;
-  color: var(--accent-fg);
-  background: linear-gradient(140deg, var(--accent), #b06cff);
+  color: var(--fg);
+  transition: background 0.1s;
 }
+.caption svg { width: 10px; height: 10px; stroke-width: 1; stroke-linecap: butt; }
+.caption button:hover { background: var(--hover); }
+.caption button:active { background: var(--active); }
+.caption button.close:hover { background: #c42b1c; color: #fff; }
+.caption button.close:active { background: #c84031; color: #fff; }
+body.fullscreen .caption { display: none; }
+
+.brand { width: 26px; height: 26px; margin: 0 6px 0 2px; }
 
 button.icon {
   width: 32px;
@@ -159,6 +166,7 @@ button.zoom {
 button.zoom:hover { background: var(--hover); color: var(--fg); }
 
 body:not(.has-doc) .doc-only, body:not(.has-doc) #btn-outline { display: none !important; }
+.is-image .pdf-only { display: none !important; }
 
 /* ------------------------------------------------------------ stage */
 
@@ -202,6 +210,34 @@ body:not(.has-doc) .doc-only, body:not(.has-doc) #btn-outline { display: none !i
   user-select: text;
 }
 body:not(.has-doc) #viewerContainer { visibility: hidden; }
+.is-image #viewerContainer { display: none; }
+
+/* images: centred, fitted to the window until zoomed, drag to pan */
+#imageview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  padding: 24px;
+  outline: none;
+}
+#imageview[hidden] { display: none; }
+#imageview.pannable { cursor: grab; }
+#imageview.panning { cursor: grabbing; }
+#image {
+  flex: none;
+  margin: auto;
+  box-shadow: var(--page-shadow);
+  /* a checkerboard behind transparent images */
+  background: repeating-conic-gradient(var(--check-a) 0% 25%, var(--check-b) 0% 50%) 0 0 / 16px 16px;
+  object-fit: contain; /* SVGs without a size of their own */
+  image-rendering: auto;
+}
+#image.pixelated { image-rendering: pixelated; }
+#imageview::-webkit-scrollbar { width: 12px; height: 12px; }
+#imageview::-webkit-scrollbar-track { background: transparent; }
+#imageview::-webkit-scrollbar-thumb { background: var(--active); border-radius: 8px; border: 3px solid var(--canvas); }
+#imageview::-webkit-scrollbar-corner { background: transparent; }
 
 .pdfViewer { padding: 20px 0 40px; }
 .pdfViewer .page {
@@ -236,18 +272,7 @@ body:not(.has-doc) #viewerContainer { visibility: hidden; }
 }
 .has-doc #empty { display: none; }
 .card { width: 380px; text-align: center; }
-.mark {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 18px;
-  display: grid;
-  place-items: center;
-  border-radius: 16px;
-  font: 600 italic 38px Georgia, 'Times New Roman', serif;
-  color: #fff;
-  background: linear-gradient(140deg, #6d4aff, #b06cff);
-  box-shadow: 0 10px 30px rgba(109, 74, 255, 0.3);
-}
+.mark { display: block; width: 76px; height: 76px; margin: 0 auto 16px; filter: drop-shadow(0 10px 24px rgba(255, 13, 53, 0.25)); }
 .card h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 .muted { color: var(--muted); margin: 0 0 18px; }
 
@@ -389,6 +414,8 @@ dialog input:focus { border-color: var(--accent); }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 dialog .actions button { height: 32px; padding: 0 14px; border-radius: 7px; }
 dialog .actions button:not(.primary):hover { background: var(--hover); }
+#close-dialog { width: 380px; }
+#close-dialog .muted { margin: 4px 0 0; }
 
 /* ------------------------------------------------------------ print dialog */
 
@@ -457,7 +484,7 @@ dialog .actions button:not(.primary):hover { background: var(--hover); }
 }
 .print-side select:focus, .print-side input:focus { border-color: var(--accent); }
 .print-side input.invalid { border-color: var(--danger); }
-.print-side input[hidden] { display: none; }
+.print-side input[hidden], .print-side label[hidden] { display: none; }
 .print-side .grow { flex: 1; }
 .print-side .muted { margin: 0; font-size: 12px; }
 .print-side .actions { margin-top: 0; }

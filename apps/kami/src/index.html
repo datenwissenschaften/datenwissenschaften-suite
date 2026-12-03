@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob:">
-  <title>DatenwissenschaftenReader</title>
+        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: ipc: http://ipc.localhost">
+  <title>Reader</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -23,32 +23,41 @@
       <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
       <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="c-min" viewBox="0 0 10 10"><path d="M0 5.5h10"/></symbol>
+      <symbol id="c-max" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></symbol>
+      <symbol id="c-restore" viewBox="0 0 10 10"><rect x="0.5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></symbol>
+      <symbol id="c-close" viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></symbol>
     </defs>
   </svg>
 
-  <header id="topbar">
-    <div class="group">
-      <span class="brand" title="DatenwissenschaftenReader">D</span>
+  <header id="topbar" data-tauri-drag-region>
+    <div class="group" data-tauri-drag-region>
+      <img class="brand" src="icon.png" alt="" title="Reader" data-tauri-drag-region>
       <button id="btn-open" class="icon" title="Open (Ctrl+O)"><svg><use href="#i-open"/></svg></button>
-      <button id="btn-outline" class="icon" title="Contents" hidden><svg><use href="#i-outline"/></svg></button>
+      <button id="btn-outline" class="icon pdf-only" title="Contents" hidden><svg><use href="#i-outline"/></svg></button>
     </div>
-    <div id="doc-title" class="title"><span id="title-text"></span><span id="dirty-dot" title="Unsaved changes" hidden></span></div>
-    <div class="group doc-only">
+    <div id="doc-title" class="title" data-tauri-drag-region><span id="title-text" data-tauri-drag-region></span><span id="dirty-dot" title="Unsaved changes" hidden></span></div>
+    <div class="group doc-only" data-tauri-drag-region>
       <div class="pager">
         <input id="page-input" type="text" inputmode="numeric" autocomplete="off" aria-label="Page">
-        <span id="page-count">/ 0</span>
+        <span id="page-count" data-tauri-drag-region>/ 0</span>
       </div>
       <span class="sep"></span>
       <button id="btn-zoom-out" class="icon" title="Zoom out (Ctrl+−)"><svg><use href="#i-minus"/></svg></button>
       <button id="btn-zoom" class="zoom" title="Fit width (Ctrl+0)">100%</button>
       <button id="btn-zoom-in" class="icon" title="Zoom in (Ctrl++)"><svg><use href="#i-plus"/></svg></button>
       <span class="sep"></span>
-      <button id="btn-find" class="icon" title="Find (Ctrl+F)"><svg><use href="#i-search"/></svg></button>
+      <button id="btn-find" class="icon pdf-only" title="Find (Ctrl+F)"><svg><use href="#i-search"/></svg></button>
       <button id="btn-print" class="icon" title="Print (Ctrl+P)"><svg><use href="#i-print"/></svg></button>
-      <button id="btn-save" class="icon" title="Save (Ctrl+S) · Save as (Ctrl+Shift+S)"><svg><use href="#i-save"/></svg></button>
+      <button id="btn-save" class="icon pdf-only" title="Save (Ctrl+S) · Save as (Ctrl+Shift+S)"><svg><use href="#i-save"/></svg></button>
     </div>
-    <div class="group">
+    <div class="group" data-tauri-drag-region>
       <button id="btn-theme" class="icon" title="Light / dark"><svg><use href="#i-moon"/></svg></button>
+    </div>
+    <div class="caption">
+      <button id="win-min" title="Minimize"><svg><use href="#c-min"/></svg></button>
+      <button id="win-max" title="Maximize"><svg><use href="#c-max"/></svg></button>
+      <button id="win-close" class="close" title="Close"><svg><use href="#c-close"/></svg></button>
     </div>
   </header>
 
@@ -58,14 +67,15 @@
       <div id="viewerContainer" tabindex="0">
         <div id="viewer" class="pdfViewer"></div>
       </div>
+      <div id="imageview" tabindex="0" hidden><img id="image" alt="" draggable="false"></div>
     </div>
 
     <section id="empty">
       <div class="card">
-        <div class="mark">D</div>
-        <h1>DatenwissenschaftenReader</h1>
-        <p class="muted">Drop a PDF here, or</p>
-        <button id="btn-open-big" class="primary">Open a PDF <kbd>Ctrl O</kbd></button>
+        <img class="mark" src="icon.png" alt="">
+        <h1>Reader</h1>
+        <p class="muted">Drop a PDF or an image here, or</p>
+        <button id="btn-open-big" class="primary">Open a file <kbd>Ctrl O</kbd></button>
         <ul id="recent"></ul>
       </div>
     </section>
@@ -95,6 +105,18 @@
     </form>
   </dialog>
 
+  <dialog id="close-dialog">
+    <form method="dialog">
+      <h2 id="close-title">Save your changes?</h2>
+      <p class="muted">Filled-in form fields are lost if you close without saving.</p>
+      <div class="actions">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="discard">Don't save</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="print-dialog">
     <div class="print-layout">
       <div id="print-preview"></div>
@@ -103,7 +125,7 @@
         <label>Printer
           <select id="print-printer"></select>
         </label>
-        <label>Pages
+        <label id="print-pages-label">Pages
           <select id="print-pages">
             <option value="all">All pages</option>
             <option value="current">Current page</option>
