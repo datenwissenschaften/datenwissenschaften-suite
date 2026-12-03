@@ -1,0 +1,30 @@
+{
+  // npm.cmd instead of npm, so the tasks work even when PowerShell's
+  // execution policy blocks npm.ps1.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Pandown: start",
+      "type": "process",
+      "command": "npm.cmd",
+      "args": ["run", "start"],
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Pandown: watch renderer",
+      "type": "process",
+      "command": "npm.cmd",
+      "args": ["run", "watch"],
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Pandown: build installer",
+      "type": "process",
+      "command": "npm.cmd",
+      "args": ["run", "dist"],
+      "problemMatcher": []
+    }
+  ]
+}

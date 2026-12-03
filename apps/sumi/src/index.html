@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; img-src * file: data: blob:; style-src 'self' 'unsafe-inline'; frame-src file:; object-src file:" />
+    <title>Pandown</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="titlebar">
+        <div class="tb-left">
+          <button id="btn-sidebar" class="icon-btn" title="Toggle sidebar (Ctrl+\)"></button>
+          <div id="project-name" class="tb-title">Pandown</div>
+        </div>
+        <div id="tabs" class="tabs"></div>
+        <div class="tb-actions">
+          <button id="btn-build" class="build-btn" title="Build (Ctrl+Shift+B)"></button>
+          <button id="btn-preview" class="icon-btn" title="Toggle PDF preview (Ctrl+Shift+V)"></button>
+          <button id="btn-theme" class="icon-btn" title="Toggle light / dark"></button>
+          <button id="btn-settings" class="icon-btn" title="Settings (Ctrl+,)"></button>
+        </div>
+      </header>
+
+      <div id="workspace">
+        <aside id="sidebar">
+          <div class="sb-switch" role="tablist">
+            <button data-panel="files" class="is-active"></button>
+            <button data-panel="outline"></button>
+          </div>
+          <div class="sb-head">
+            <span id="sb-folder" class="sb-folder"></span>
+            <span class="sb-head-actions">
+              <button id="btn-new-file" class="icon-btn sm" title="New file (Ctrl+N)"></button>
+              <button id="btn-new-folder" class="icon-btn sm" title="New folder"></button>
+              <button id="btn-refresh" class="icon-btn sm" title="Refresh"></button>
+            </span>
+          </div>
+          <nav id="tree" class="tree"></nav>
+          <nav id="outline" class="outline" hidden></nav>
+          <div id="project-info" class="project-info"></div>
+        </aside>
+        <div class="resizer" data-target="sidebar"></div>
+
+        <main id="center">
+          <div id="welcome" class="welcome"></div>
+          <div id="empty" class="empty" hidden></div>
+          <div id="editor" hidden></div>
+          <section id="build-panel" class="build-panel" hidden>
+            <div class="bp-head">
+              <span class="bp-title"></span>
+              <span class="bp-status" id="bp-status"></span>
+              <button id="bp-close" class="icon-btn sm" title="Close (Ctrl+J)"></button>
+            </div>
+            <pre id="bp-log"></pre>
+          </section>
+        </main>
+
+        <div class="resizer" data-target="preview" hidden></div>
+        <aside id="preview" class="preview" hidden>
+          <div class="pv-head">
+            <select id="pv-select" title="Choose output"></select>
+            <button id="pv-refresh" class="icon-btn sm" title="Reload"></button>
+            <button id="pv-external" class="icon-btn sm" title="Open in default viewer"></button>
+            <button id="pv-close" class="icon-btn sm" title="Close preview"></button>
+          </div>
+          <div id="pv-body" class="pv-body"></div>
+        </aside>
+      </div>
+
+      <footer id="statusbar">
+        <span id="st-file" class="st-item st-file"></span>
+        <span class="st-spacer"></span>
+        <button id="st-build" class="st-item st-button"></button>
+        <span id="st-words" class="st-item"></span>
+        <span id="st-pos" class="st-item"></span>
+        <span id="st-lang" class="st-item"></span>
+      </footer>
+    </div>
+    <div id="modal-root"></div>
+    <div id="toasts"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

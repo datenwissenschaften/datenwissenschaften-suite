@@ -1,0 +1,1159 @@
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import './styles.css';
+
+import { EditorView } from '@codemirror/view';
+import { EditorSelection } from '@codemirror/state';
+import { openSearchPanel } from '@codemirror/search';
+import { createState, isEditable, outline, MARKDOWN_EXT } from './editor/setup.js';
+import { icon, fileIcon } from './icons.js';
+
+const api = window.api;
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, props = {}, ...children) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'html') n.innerHTML = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) if (c != null) n.append(c);
+  return n;
+};
+const basename = (p) => p.split(/[\\/]/).pop();
+const dirname = (p) => p.replace(/[\\/][^\\/]*$/, '');
+const sep = (p) => (p.includes('\\') ? '\\' : '/');
+const relative = (p) => (S.root && p.startsWith(S.root) ? p.slice(S.root.length + 1) : p);
+const fileUrl = (p) => 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/#/g, '%23');
+const debounce = (fn, ms) => {
+  let t;
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
+};
+const IMAGE_EXT = /\.(png|jpe?g|gif|svg|webp|bmp)$/i;
+
+// ------------------------------------------------------------------- State
+
+const S = {
+  settings: {},
+  root: null,
+  name: '',
+  tree: [],
+  project: null,
+  tabs: [],
+  active: null,
+  expanded: new Set(),
+  sidebarPanel: 'files',
+  preview: { open: false, path: null, follow: true },
+  building: false,
+  lastBuild: null,
+};
+
+let view = null;
+
+// ------------------------------------------------------------------ Theming
+
+const media = window.matchMedia('(prefers-color-scheme: dark)');
+function resolvedTheme() {
+  return S.settings.theme === 'system' ? (media.matches ? 'dark' : 'light') : S.settings.theme;
+}
+function applyTheme() {
+  const theme = resolvedTheme();
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.setProperty('--editor-font-size', `${S.settings.fontSize}px`);
+  document.documentElement.style.setProperty('--editor-width', `${S.settings.editorWidth}px`);
+  $('#btn-theme').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
+  requestAnimationFrame(() => {
+    const cs = getComputedStyle(document.documentElement);
+    api.setTitlebar({ color: cs.getPropertyValue('--titlebar').trim(), symbolColor: cs.getPropertyValue('--text-muted').trim(), height: 40 });
+  });
+}
+media.addEventListener('change', applyTheme);
+
+async function updateSettings(patch) {
+  S.settings = await api.setSettings(patch);
+  applyTheme();
+  applyLayout();
+}
+
+// ------------------------------------------------------------------- Layout
+
+function applyLayout() {
+  $('#sidebar').style.width = `${S.settings.sidebarWidth}px`;
+  $('#preview').style.width = `${S.settings.previewWidth}px`;
+  const sidebarHidden = !!S.settings.sidebarHidden || !S.root;
+  $('#sidebar').hidden = sidebarHidden;
+  $('.resizer[data-target="sidebar"]').hidden = sidebarHidden;
+  $('#preview').hidden = !S.preview.open;
+  $('.resizer[data-target="preview"]').hidden = !S.preview.open;
+  $('#btn-preview').classList.toggle('is-on', S.preview.open);
+  $('#btn-sidebar').classList.toggle('is-on', !sidebarHidden);
+}
+
+for (const r of document.querySelectorAll('.resizer')) {
+  r.addEventListener('pointerdown', (e) => {
+    const target = r.dataset.target;
+    const startX = e.clientX;
+    const start = target === 'sidebar' ? S.settings.sidebarWidth : S.settings.previewWidth;
+    r.setPointerCapture(e.pointerId);
+    document.body.classList.add('is-resizing');
+    const move = (ev) => {
+      const dx = ev.clientX - startX;
+      const w = Math.max(target === 'sidebar' ? 180 : 280, Math.min(window.innerWidth * 0.6, start + (target === 'sidebar' ? dx : -dx)));
+      S.settings[target === 'sidebar' ? 'sidebarWidth' : 'previewWidth'] = Math.round(w);
+      applyLayout();
+    };
+    const up = () => {
+      r.removeEventListener('pointermove', move);
+      r.removeEventListener('pointerup', up);
+      document.body.classList.remove('is-resizing');
+      api.setSettings({ sidebarWidth: S.settings.sidebarWidth, previewWidth: S.settings.previewWidth });
+    };
+    r.addEventListener('pointermove', move);
+    r.addEventListener('pointerup', up);
+  });
+}
+
+// ---------------------------------------------------------------- Modals
+
+function modal({ title, body, actions, onClose, wide }) {
+  const root = $('#modal-root');
+  return new Promise((resolve) => {
+    const close = (value) => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey, true);
+      onClose?.();
+      resolve(value);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close(null);
+      }
+    };
+    const footer = el(
+      'div',
+      { class: 'modal-actions' },
+      (actions || []).map((a) =>
+        el('button', { class: `btn ${a.primary ? 'btn-primary' : ''} ${a.danger ? 'btn-danger' : ''}`, onclick: () => close(a.value?.() ?? a.id) }, a.label)
+      )
+    );
+    const box = el('div', { class: `modal ${wide ? 'modal-wide' : ''}` }, title ? el('h2', {}, title) : null, body, actions?.length ? footer : null);
+    const overlay = el('div', { class: 'modal-overlay', onmousedown: (e) => e.target === overlay && close(null) }, box);
+    root.append(overlay);
+    document.addEventListener('keydown', onKey, true);
+    box._close = close;
+    requestAnimationFrame(() => box.querySelector('input, select, .btn-primary')?.focus());
+  });
+}
+
+function prompt(title, value = '', { selectBase = true } = {}) {
+  const input = el('input', { class: 'input', value, spellcheck: 'false' });
+  const p = modal({
+    title,
+    body: input,
+    actions: [
+      { label: 'Cancel', id: null },
+      { label: 'OK', primary: true, value: () => input.value.trim() || null },
+    ],
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.closest('.modal')._close(input.value.trim() || null);
+  });
+  requestAnimationFrame(() => {
+    input.focus();
+    const dot = value.lastIndexOf('.');
+    if (selectBase && dot > 0) input.setSelectionRange(0, dot);
+    else input.select();
+  });
+  return p;
+}
+
+function toast(message, kind = 'info', ms = 3200) {
+  const t = el('div', { class: `toast toast-${kind}`, html: icon(kind === 'error' ? 'alert' : 'check') }, el('span', {}, message));
+  $('#toasts').append(t);
+  setTimeout(() => {
+    t.classList.add('is-leaving');
+    setTimeout(() => t.remove(), 250);
+  }, ms);
+}
+
+async function confirmDiscard(tabs) {
+  const names = tabs.map((t) => t.name).join(', ');
+  return modal({
+    title: 'Save changes?',
+    body: el('p', { class: 'muted' }, `Unsaved changes in ${names}.`),
+    actions: [
+      { label: 'Cancel', id: 'cancel' },
+      { label: "Don't Save", id: 'discard', danger: true },
+      { label: 'Save', id: 'save', primary: true },
+    ],
+  });
+}
+
+// ------------------------------------------------------------------ Folder
+
+async function loadFolder(result) {
+  if (!result) return;
+  if (S.tabs.some((t) => t.dirty)) {
+    const choice = await confirmDiscard(S.tabs.filter((t) => t.dirty));
+    if (!choice || choice === 'cancel') return;
+    if (choice === 'save') await saveAll();
+  }
+  S.tabs = [];
+  S.active = null;
+  S.root = result.root;
+  S.name = result.name;
+  S.tree = result.tree;
+  S.project = result.project;
+  S.preview.path = null;
+  try {
+    S.expanded = new Set(JSON.parse(localStorage.getItem(`expanded:${S.root}`) || '[]'));
+  } catch {
+    S.expanded = new Set();
+  }
+  $('#project-name').textContent = S.name;
+  $('#sb-folder').textContent = S.name;
+  $('#welcome').hidden = true;
+  applyLayout();
+  renderTree();
+  renderProjectInfo();
+  renderTabs();
+  showEditorOrEmpty();
+
+  // Re-open what was open last time.
+  let last = [];
+  try { last = JSON.parse(localStorage.getItem(`tabs:${S.root}`) || '[]'); } catch {}
+  for (const p of last.files || []) if (flatFiles().some((f) => f.path === p)) await openFile(p, { activate: false });
+  const toActivate = S.tabs.find((t) => t.path === last.active) || S.tabs[0];
+  if (toActivate) activateTab(toActivate);
+  else {
+    const first = flatFiles().find((f) => MARKDOWN_EXT.test(f.name));
+    if (first) openFile(first.path);
+  }
+}
+
+function persistTabs() {
+  if (!S.root) return;
+  localStorage.setItem(`tabs:${S.root}`, JSON.stringify({ files: S.tabs.map((t) => t.path), active: S.active?.path }));
+}
+
+async function refreshTree() {
+  if (!S.root) return;
+  S.tree = await api.readTree();
+  renderTree();
+  renderPreviewSelect();
+}
+
+async function refreshProject() {
+  S.project = await api.detectProject();
+  renderProjectInfo();
+}
+
+function flatFiles(nodes = S.tree, out = []) {
+  for (const n of nodes) {
+    if (n.type === 'dir') flatFiles(n.children, out);
+    else out.push(n);
+  }
+  return out;
+}
+
+// -------------------------------------------------------------------- Tree
+
+function renderTree() {
+  const host = $('#tree');
+  host.replaceChildren();
+  const build = (nodes, depth) => {
+    const frag = document.createDocumentFragment();
+    for (const n of nodes) {
+      const isDir = n.type === 'dir';
+      const open = S.expanded.has(n.path);
+      const active = S.active?.path === n.path || (S.preview.open && S.preview.path === n.path);
+      const dim = !isDir && !isEditable(n.path) && !/\.pdf$/i.test(n.name) && !IMAGE_EXT.test(n.name);
+      const tab = S.tabs.find((t) => t.path === n.path);
+      const row = el(
+        'div',
+        {
+          class: `tree-row ${isDir ? 'is-dir' : ''} ${open ? 'is-open' : ''} ${active ? 'is-active' : ''} ${dim ? 'is-dim' : ''}`,
+          style: `--depth:${depth}`,
+          title: relative(n.path),
+          'data-path': n.path,
+          onclick: () => (isDir ? toggleDir(n.path) : openFile(n.path)),
+          oncontextmenu: (e) => {
+            e.preventDefault();
+            treeAction(n);
+          },
+        },
+        el('span', { class: 'tree-chevron', html: isDir ? icon('chevron') : '' }),
+        el('span', { class: 'tree-icon', html: isDir ? icon(open ? 'folderOpen' : 'folder', 'ic-folder') : fileIcon(n.name) }),
+        el('span', { class: 'tree-name' }, n.name),
+        tab?.dirty ? el('span', { class: 'tree-dirty' }) : null
+      );
+      frag.append(row);
+      if (isDir && open) frag.append(build(n.children, depth + 1));
+    }
+    return frag;
+  };
+  host.append(build(S.tree, 0));
+}
+
+function toggleDir(p) {
+  if (S.expanded.has(p)) S.expanded.delete(p);
+  else S.expanded.add(p);
+  localStorage.setItem(`expanded:${S.root}`, JSON.stringify([...S.expanded]));
+  renderTree();
+}
+
+function revealInTree(p) {
+  let d = dirname(p);
+  while (S.root && d.length > S.root.length) {
+    S.expanded.add(d);
+    d = dirname(d);
+  }
+  renderTree();
+  $(`#tree [data-path="${CSS.escape(p)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+async function newEntry(parentDir, isDir) {
+  const name = await prompt(isDir ? 'New folder' : 'New file', isDir ? '' : 'untitled.md');
+  if (!name) return;
+  const p = parentDir + sep(parentDir) + name.replace(/[\\/]/g, sep(parentDir));
+  try {
+    await api.createFile(p, isDir);
+    S.expanded.add(parentDir);
+    await refreshTree();
+    if (!isDir) openFile(p);
+  } catch (e) {
+    toast(cleanError(e), 'error');
+  }
+}
+
+async function treeAction(n) {
+  const isDir = n.type === 'dir';
+  const action = await api.treeMenu(isDir);
+  const parent = isDir ? n.path : dirname(n.path);
+  try {
+    if (action === 'newFile') return newEntry(parent, false);
+    if (action === 'newFolder') return newEntry(parent, true);
+    if (action === 'reveal') return api.reveal(n.path);
+    if (action === 'external') return api.openExternal(n.path);
+    if (action === 'rename') {
+      const name = await prompt('Rename', n.name);
+      if (!name || name === n.name) return;
+      const to = dirname(n.path) + sep(n.path) + name;
+      await api.renameFile(n.path, to);
+      for (const t of S.tabs) {
+        if (t.path === n.path || t.path.startsWith(n.path + sep(n.path))) {
+          t.path = to + t.path.slice(n.path.length);
+          t.name = basename(t.path);
+        }
+      }
+      renderTabs();
+      persistTabs();
+      await refreshTree();
+    }
+    if (action === 'trash') {
+      const ok = await modal({
+        title: `Delete ${n.name}?`,
+        body: el('p', { class: 'muted' }, 'It will be moved to the Recycle Bin.'),
+        actions: [
+          { label: 'Cancel', id: null },
+          { label: 'Move to Recycle Bin', id: 'yes', danger: true },
+        ],
+      });
+      if (ok !== 'yes') return;
+      await api.trashFile(n.path);
+      for (const t of [...S.tabs]) if (t.path === n.path || t.path.startsWith(n.path + sep(n.path))) closeTab(t, true);
+      await refreshTree();
+    }
+  } catch (e) {
+    toast(cleanError(e), 'error');
+  }
+}
+
+function cleanError(e) {
+  return String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+}
+
+// -------------------------------------------------------------------- Tabs
+
+function normalize(text) {
+  const bom = text.charCodeAt(0) === 0xfeff;
+  if (bom) text = text.slice(1);
+  const eol = /\r\n/.test(text) ? '\r\n' : '\n';
+  return { text: text.replace(/\r\n?/g, '\n'), eol, bom };
+}
+
+async function openFile(p, { activate = true, line } = {}) {
+  if (/\.pdf$/i.test(p) || IMAGE_EXT.test(p)) {
+    if (/\.svg$/i.test(p) && !activate) return;
+    showPreview(p, { manual: true });
+    return;
+  }
+  if (!isEditable(p)) {
+    api.openExternal(p);
+    return;
+  }
+  let tab = S.tabs.find((t) => t.path === p);
+  if (!tab) {
+    let raw;
+    try {
+      raw = await api.readFile(p);
+    } catch (e) {
+      toast(cleanError(e), 'error');
+      return;
+    }
+    const { text, eol, bom } = normalize(raw);
+    tab = { path: p, name: basename(p), saved: text, eol, bom, dirty: false, scroll: 0 };
+    tab.state = makeState(tab, text);
+    const idx = S.tabs.indexOf(S.active);
+    S.tabs.splice(idx >= 0 ? idx + 1 : S.tabs.length, 0, tab);
+  }
+  if (activate) activateTab(tab);
+  if (line != null && view) {
+    const pos = view.state.doc.line(Math.min(line, view.state.doc.lines)).from;
+    view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+  }
+  renderTabs();
+  persistTabs();
+}
+
+function makeState(tab, text) {
+  return createState(tab.path, text, { onChange: (u) => onEditorUpdate(tab, u) });
+}
+
+function activateTab(tab) {
+  if (S.active && view && S.active !== tab) {
+    S.active.state = view.state;
+    S.active.scroll = view.scrollDOM.scrollTop;
+  }
+  S.active = tab;
+  if (!view) {
+    view = new EditorView({ state: tab.state, parent: $('#editor') });
+  } else if (view.state !== tab.state) {
+    view.setState(tab.state);
+  }
+  showEditorOrEmpty();
+  requestAnimationFrame(() => {
+    view.scrollDOM.scrollTop = tab.scroll || 0;
+    view.focus();
+  });
+  $('#editor').classList.toggle('is-prose', MARKDOWN_EXT.test(tab.path));
+  renderTabs();
+  renderTree();
+  renderOutline();
+  renderStatus();
+  persistTabs();
+  if (S.preview.open && S.preview.follow) {
+    const match = matchingOutput(tab.path);
+    if (match && match !== S.preview.path) showPreview(match);
+  }
+}
+
+async function closeTab(tab, force = false) {
+  if (tab.dirty && !force) {
+    const choice = await confirmDiscard([tab]);
+    if (!choice || choice === 'cancel') return;
+    if (choice === 'save' && !(await saveTab(tab))) return;
+  }
+  const i = S.tabs.indexOf(tab);
+  S.tabs.splice(i, 1);
+  if (S.active === tab) {
+    S.active = null;
+    const next = S.tabs[i] || S.tabs[i - 1];
+    if (next) activateTab(next);
+    else showEditorOrEmpty();
+  }
+  renderTabs();
+  renderTree();
+  renderOutline();
+  renderStatus();
+  persistTabs();
+}
+
+function renderTabs() {
+  const host = $('#tabs');
+  host.replaceChildren(
+    ...S.tabs.map((t) =>
+      el(
+        'div',
+        {
+          class: `tab ${t === S.active ? 'is-active' : ''} ${t.dirty ? 'is-dirty' : ''}`,
+          title: relative(t.path),
+          onmousedown: (e) => {
+            if (e.button === 1) {
+              e.preventDefault();
+              closeTab(t);
+            }
+          },
+          onclick: () => activateTab(t),
+        },
+        el('span', { class: 'tab-icon', html: fileIcon(t.name) }),
+        el('span', { class: 'tab-name' }, t.name),
+        el('button', {
+          class: 'tab-close',
+          title: 'Close (Ctrl+W)',
+          html: icon('x'),
+          onclick: (e) => {
+            e.stopPropagation();
+            closeTab(t);
+          },
+        })
+      )
+    )
+  );
+  host.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function showEditorOrEmpty() {
+  const hasTab = !!S.active;
+  $('#editor').hidden = !hasTab;
+  $('#empty').hidden = hasTab || !S.root;
+  $('#welcome').hidden = !!S.root;
+}
+
+const refreshSideViews = debounce(() => {
+  renderOutline();
+  renderStatus();
+}, 200);
+const autosave = debounce((tab) => tab.dirty && saveTab(tab, { auto: true }), 1200);
+
+function onEditorUpdate(tab, u) {
+  if (u.docChanged) {
+    const dirty = u.state.doc.length !== tab.saved.length || u.state.doc.toString() !== tab.saved;
+    if (dirty !== tab.dirty) {
+      tab.dirty = dirty;
+      renderTabs();
+      renderTree();
+    }
+    if (S.settings.autosave) autosave(tab);
+    refreshSideViews();
+  } else if (u.selectionSet) {
+    renderStatus();
+    highlightOutline();
+  }
+}
+
+async function saveTab(tab, { auto = false } = {}) {
+  const state = tab === S.active && view ? view.state : tab.state;
+  const text = state.doc.toString();
+  let out = tab.eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text;
+  if (tab.bom) out = '﻿' + out;
+  try {
+    await api.writeFile(tab.path, out);
+  } catch (e) {
+    toast(cleanError(e), 'error');
+    return false;
+  }
+  tab.saved = text;
+  tab.dirty = false;
+  renderTabs();
+  renderTree();
+  if (!auto && S.settings.buildOnSave && MARKDOWN_EXT.test(tab.path)) runBuild();
+  return true;
+}
+
+async function saveAll() {
+  for (const t of S.tabs) if (t.dirty) await saveTab(t, { auto: true });
+}
+
+// ------------------------------------------------------------ External edits
+
+api.onFsChanged(async (paths) => {
+  const changed = new Set(paths);
+  refreshTreeSoon();
+  for (const tab of S.tabs) {
+    if (!changed.has(tab.path)) continue;
+    let raw;
+    try {
+      raw = await api.readFile(tab.path);
+    } catch {
+      continue; // deleted or mid-write; the tree refresh shows it
+    }
+    const { text } = normalize(raw);
+    if (text === tab.saved) continue;
+    const current = tab === S.active ? view.state : tab.state;
+    if (tab.dirty && current.doc.toString() !== text) {
+      toast(`${tab.name} changed on disk. Save to overwrite, or close it without saving to reload.`, 'error', 6000);
+      continue;
+    }
+    tab.saved = text;
+    tab.dirty = false;
+    if (tab === S.active) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    } else {
+      tab.state = makeState(tab, text);
+    }
+    renderTabs();
+  }
+  if (S.preview.open && S.preview.path && changed.has(S.preview.path)) reloadPreviewSoon();
+  if ([...changed].some((p) => /build\.(ps1|sh|cmd)$|Makefile$|defaults.*\.ya?ml$|\.lua$/i.test(p))) refreshProject();
+});
+const refreshTreeSoon = debounce(refreshTree, 150);
+
+// ------------------------------------------------------------------ Outline
+
+function renderOutline() {
+  const host = $('#outline');
+  if (!S.active || !MARKDOWN_EXT.test(S.active.path)) {
+    host.replaceChildren(el('div', { class: 'sb-empty' }, 'No headings'));
+    return;
+  }
+  const items = outline(view.state);
+  if (!items.length) {
+    host.replaceChildren(el('div', { class: 'sb-empty' }, 'No headings yet. Start a line with # to add one.'));
+    return;
+  }
+  host.replaceChildren(
+    ...items.map((h) =>
+      el(
+        'div',
+        {
+          class: `ol-item ol-h${h.level}`,
+          style: `--level:${h.level}`,
+          'data-pos': h.pos,
+          onclick: () => {
+            view.dispatch({ selection: EditorSelection.cursor(h.pos), effects: EditorView.scrollIntoView(h.pos, { y: 'start', yMargin: 40 }) });
+            view.focus();
+          },
+        },
+        h.text
+      )
+    )
+  );
+  highlightOutline();
+}
+
+function highlightOutline() {
+  if (S.sidebarPanel !== 'outline' || !view) return;
+  const pos = view.state.selection.main.head;
+  let current = null;
+  for (const item of document.querySelectorAll('#outline .ol-item')) {
+    item.classList.remove('is-current');
+    if (Number(item.dataset.pos) <= pos) current = item;
+  }
+  current?.classList.add('is-current');
+}
+
+function setSidebarPanel(panel) {
+  S.sidebarPanel = panel;
+  for (const b of document.querySelectorAll('.sb-switch button')) b.classList.toggle('is-active', b.dataset.panel === panel);
+  $('#tree').hidden = panel !== 'files';
+  $('#outline').hidden = panel !== 'outline';
+  $('.sb-head').hidden = panel !== 'files';
+  if (panel === 'outline') renderOutline();
+}
+
+// ------------------------------------------------------------------ Status
+
+function renderStatus() {
+  const tab = S.active;
+  $('#st-file').textContent = tab ? relative(tab.path) : S.root || '';
+  if (!tab || !view) {
+    $('#st-words').textContent = '';
+    $('#st-pos').textContent = '';
+    $('#st-lang').textContent = '';
+  } else {
+    const st = view.state;
+    const head = st.selection.main.head;
+    const line = st.doc.lineAt(head);
+    $('#st-pos').textContent = `Ln ${line.number}, Col ${head - line.from + 1}`;
+    if (MARKDOWN_EXT.test(tab.path)) {
+      const text = st.doc.toString().replace(/^---\n[\s\S]*?\n(---|\.\.\.)\n/, '');
+      const words = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+      $('#st-words').textContent = `${words.toLocaleString()} words · ${Math.max(1, Math.round(words / 230))} min read`;
+      $('#st-lang').textContent = 'Pandoc Markdown';
+    } else {
+      $('#st-words').textContent = `${st.doc.lines} lines`;
+      $('#st-lang').textContent = tab.name.split('.').pop().toUpperCase();
+    }
+  }
+  renderBuildStatus();
+}
+
+function renderBuildStatus() {
+  const b = $('#st-build');
+  if (S.building) b.innerHTML = `<span class="spinner"></span> Building…`;
+  else if (S.lastBuild) {
+    const ok = S.lastBuild.code === 0;
+    b.innerHTML = `${icon(ok ? 'check' : 'alert')} ${ok ? `Built in ${(S.lastBuild.ms / 1000).toFixed(1)}s` : 'Build failed'}`;
+    b.className = `st-item st-button ${ok ? 'is-ok' : 'is-error'}`;
+  } else {
+    b.innerHTML = `${icon('terminal')} Build log`;
+    b.className = 'st-item st-button';
+  }
+  b.hidden = !S.root;
+  $('#btn-build').innerHTML = S.building ? `${icon('stop')}<span>Stop</span>` : `${icon('play')}<span>Build</span>`;
+  $('#btn-build').classList.toggle('is-running', S.building);
+  $('#btn-build').hidden = !S.root;
+}
+
+// ------------------------------------------------------------ Project info
+
+function renderProjectInfo() {
+  const p = S.project;
+  const host = $('#project-info');
+  if (!p) return host.replaceChildren();
+  const row = (label, value, cls = '') => el('div', { class: `pi-row ${cls}` }, el('span', { class: 'pi-label' }, label), el('span', { class: 'pi-value' }, value));
+  const names = (list) => list.map((f) => basename(f)).join(', ');
+  host.replaceChildren(
+    row('pandoc', p.pandoc ? p.pandoc.replace(/^pandoc\s*/, '') : 'not found', p.pandoc ? '' : 'is-warn'),
+    row('build', p.build ? p.build.label : 'pandoc → output/*.pdf'),
+    p.filters.length ? row('filters', names(p.filters)) : null,
+    p.templates.length ? row('templates', names(p.templates)) : null
+  );
+  host.onclick = () => openSettings();
+  host.title = 'Click to configure the build';
+}
+
+// ------------------------------------------------------------------- Build
+
+async function runBuild() {
+  if (S.building) {
+    api.cancelBuild();
+    return;
+  }
+  if (!S.root) return;
+  await saveAll();
+  S.building = true;
+  $('#bp-log').textContent = '';
+  $('#bp-status').textContent = 'running';
+  $('#bp-status').className = 'bp-status is-running';
+  renderBuildStatus();
+  let result;
+  try {
+    result = await api.build(S.active?.path || null);
+  } catch (e) {
+    result = { code: -1, ms: 0 };
+    appendLog(`${cleanError(e)}\n`);
+  }
+  S.building = false;
+  S.lastBuild = result;
+  const ok = result.code === 0;
+  $('#bp-status').textContent = ok ? `done in ${(result.ms / 1000).toFixed(1)}s` : `failed (exit ${result.code})`;
+  $('#bp-status').className = `bp-status ${ok ? 'is-ok' : 'is-error'}`;
+  renderBuildStatus();
+  if (!ok) toggleBuildPanel(true);
+  else toast(`Build finished in ${(result.ms / 1000).toFixed(1)}s`, 'success', 2200);
+  await refreshTree();
+  if (ok) {
+    const match = S.active ? matchingOutput(S.active.path) : null;
+    if (S.preview.open) {
+      if (S.preview.follow && match) showPreview(match);
+      else reloadPreview();
+    } else if (match && !S.settings.previewDismissed) showPreview(match);
+  }
+}
+
+function appendLog(text) {
+  const log = $('#bp-log');
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+  log.textContent += text;
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+api.onBuildLog(appendLog);
+
+function toggleBuildPanel(force) {
+  const panel = $('#build-panel');
+  panel.hidden = force === undefined ? !panel.hidden : !force;
+}
+
+// ----------------------------------------------------------------- Preview
+
+/** Picks the output that belongs to a source file, e.g. 01-daily.md → output/daily.pdf. */
+function matchingOutput(src) {
+  const outputs = flatFiles().filter((f) => /\.pdf$/i.test(f.name));
+  if (!outputs.length) return null;
+  const base = basename(src).replace(/\.[^.]+$/, '').toLowerCase();
+  const stripped = base.replace(/^\d+[-_. ]*/, '');
+  const stem = (f) => f.name.replace(/\.pdf$/i, '').toLowerCase();
+  return (
+    outputs.find((f) => stem(f) === base) ||
+    outputs.find((f) => stem(f) === stripped) ||
+    outputs.find((f) => stem(f).includes(stripped) || stripped.includes(stem(f)))
+  )?.path || null;
+}
+
+function renderPreviewSelect() {
+  const select = $('#pv-select');
+  const outputs = flatFiles().filter((f) => /\.pdf$/i.test(f.name) || IMAGE_EXT.test(f.name));
+  outputs.sort((a, b) => (/\.pdf$/i.test(b.name) - /\.pdf$/i.test(a.name)) || a.path.localeCompare(b.path));
+  select.replaceChildren(
+    ...(outputs.length ? [] : [el('option', { value: '' }, 'No PDFs yet. Build first')]),
+    ...outputs.map((f) => el('option', { value: f.path, selected: f.path === S.preview.path }, relative(f.path)))
+  );
+}
+
+function showPreview(p, { manual = false } = {}) {
+  S.preview.open = true;
+  if (manual) S.preview.follow = S.active ? matchingOutput(S.active.path) === p : true;
+  if (p) S.preview.path = p;
+  else if (!S.preview.path && S.active) S.preview.path = matchingOutput(S.active.path);
+  applyLayout();
+  renderPreviewSelect();
+  reloadPreview();
+  renderTree();
+}
+
+function reloadPreview() {
+  const body = $('#pv-body');
+  const p = S.preview.path;
+  if (!p) {
+    body.replaceChildren(
+      el(
+        'div',
+        { class: 'pv-empty' },
+        el('div', { class: 'pv-empty-icon', html: icon('filePdf') }),
+        el('p', {}, 'No output for this file yet.'),
+        el('button', { class: 'btn btn-primary', onclick: runBuild }, 'Build now')
+      )
+    );
+    return;
+  }
+  const url = `${fileUrl(p)}?v=${Date.now()}`;
+  if (IMAGE_EXT.test(p)) {
+    body.replaceChildren(el('div', { class: 'pv-image' }, el('img', { src: url, alt: basename(p) })));
+  } else {
+    body.replaceChildren(el('iframe', { src: `${url}#navpanes=0&view=FitH`, title: basename(p) }));
+  }
+}
+const reloadPreviewSoon = debounce(reloadPreview, 600);
+
+function togglePreview() {
+  if (S.preview.open) {
+    S.preview.open = false;
+    updateSettings({ previewDismissed: true });
+    applyLayout();
+    renderTree();
+  } else {
+    S.preview.follow = true;
+    if (S.active) S.preview.path = matchingOutput(S.active.path) || S.preview.path;
+    showPreview(S.preview.path);
+  }
+}
+
+// ---------------------------------------------------------------- Quick open
+
+function quickOpen() {
+  if (!S.root) return;
+  const files = flatFiles().filter((f) => isEditable(f.path) || /\.pdf$/i.test(f.name));
+  const input = el('input', { class: 'input qo-input', placeholder: 'Go to file…', spellcheck: 'false' });
+  const list = el('div', { class: 'qo-list' });
+  let selected = 0;
+  let matches = [];
+  const score = (q, s) => {
+    let i = 0, sc = 0, last = -1;
+    s = s.toLowerCase();
+    for (const ch of q) {
+      const j = s.indexOf(ch, i);
+      if (j < 0) return -1;
+      sc += j === last + 1 ? 3 : 1;
+      last = j;
+      i = j + 1;
+    }
+    return sc - s.length / 100;
+  };
+  const render = () => {
+    const q = input.value.toLowerCase().replace(/\s+/g, '');
+    matches = files
+      .map((f) => ({ f, s: q ? score(q, relative(f.path)) : 0 }))
+      .filter((m) => m.s >= 0)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 50);
+    selected = Math.min(selected, Math.max(0, matches.length - 1));
+    list.replaceChildren(
+      ...matches.map((m, i) =>
+        el(
+          'div',
+          { class: `qo-item ${i === selected ? 'is-selected' : ''}`, onmousedown: (e) => { e.preventDefault(); pick(i); } },
+          el('span', { class: 'qo-icon', html: fileIcon(m.f.name) }),
+          el('span', { class: 'qo-name' }, m.f.name),
+          el('span', { class: 'qo-path' }, relative(dirname(m.f.path)) === relative(S.root) ? '' : relative(dirname(m.f.path)))
+        )
+      )
+    );
+    list.querySelector('.is-selected')?.scrollIntoView({ block: 'nearest' });
+  };
+  const pick = (i) => {
+    const m = matches[i];
+    input.closest('.modal')._close(null);
+    if (m) openFile(m.f.path);
+  };
+  input.addEventListener('input', () => { selected = 0; render(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { selected = Math.min(matches.length - 1, selected + 1); render(); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { selected = Math.max(0, selected - 1); render(); e.preventDefault(); }
+    if (e.key === 'Enter') pick(selected);
+  });
+  modal({ body: el('div', { class: 'qo' }, input, list), wide: true });
+  render();
+  requestAnimationFrame(() => input.focus());
+}
+
+// ---------------------------------------------------------------- Settings
+
+function openSettings() {
+  const s = S.settings;
+  const seg = (name, options, value, onChange) =>
+    el(
+      'div',
+      { class: 'segmented' },
+      options.map(([v, label]) =>
+        el('button', {
+          class: v === value ? 'is-active' : '',
+          onclick: (e) => {
+            for (const b of e.currentTarget.parentNode.children) b.classList.remove('is-active');
+            e.currentTarget.classList.add('is-active');
+            onChange(v);
+          },
+        }, label)
+      )
+    );
+  const toggle = (key, label, hint) =>
+    el(
+      'label',
+      { class: 'switch-row' },
+      el('span', {}, el('span', { class: 'sr-label' }, label), hint ? el('span', { class: 'sr-hint' }, hint) : null),
+      el('input', { type: 'checkbox', class: 'switch', checked: !!s[key], onchange: (e) => updateSettings({ [key]: e.target.checked }) })
+    );
+  const range = (key, label, min, max, step, unit) => {
+    const out = el('span', { class: 'range-value' }, `${s[key]}${unit}`);
+    return el(
+      'div',
+      { class: 'field' },
+      el('label', {}, label, out),
+      el('input', {
+        type: 'range', min, max, step, value: s[key], class: 'range',
+        oninput: (e) => {
+          out.textContent = `${e.target.value}${unit}`;
+          S.settings[key] = Number(e.target.value);
+          applyTheme();
+        },
+        onchange: (e) => updateSettings({ [key]: Number(e.target.value) }),
+      })
+    );
+  };
+
+  const custom = S.root ? S.settings.projects?.[S.root]?.buildCommand || '' : '';
+  const detected = S.project?.build && S.project.build.kind !== 'custom' ? S.project.build.label : 'pandoc {file} -o output/{name}.pdf';
+  const cmdInput = el('input', { class: 'input mono', value: custom, placeholder: `Detected: ${detected}`, spellcheck: 'false' });
+
+  const body = el(
+    'div',
+    { class: 'settings' },
+    el('h3', {}, 'Appearance'),
+    el('div', { class: 'field' }, el('label', {}, 'Theme'), seg('theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.theme, (v) => updateSettings({ theme: v }))),
+    range('fontSize', 'Font size', 13, 24, 1, 'px'),
+    range('editorWidth', 'Text width', 560, 1200, 20, 'px'),
+    el('h3', {}, 'Editing'),
+    toggle('autosave', 'Auto save', 'Save a second after you stop typing'),
+    toggle('spellcheck', 'Spell check', 'English and German'),
+    el('h3', {}, 'Pandoc'),
+    toggle('buildOnSave', 'Build on save', 'Run the build every time you press Ctrl+S'),
+    S.root
+      ? el(
+          'div',
+          { class: 'field' },
+          el('label', {}, `Build command for ${S.name}`),
+          cmdInput,
+          el('p', { class: 'hint' }, 'Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.')
+        )
+      : null
+  );
+  modal({
+    title: 'Settings',
+    body,
+    actions: [{ label: 'Done', primary: true, id: 'done' }],
+    onClose: async () => {
+      if (S.root && cmdInput.value.trim() !== custom) {
+        S.project = await api.setBuildCommand(S.root, cmdInput.value.trim());
+        S.settings = await api.getSettings();
+        renderProjectInfo();
+      }
+    },
+  });
+}
+
+// ----------------------------------------------------------------- Welcome
+
+function renderWelcome() {
+  const recent = (S.settings.recent || []).slice(0, 8);
+  $('#welcome').replaceChildren(
+    el(
+      'div',
+      { class: 'welcome-inner' },
+      el('div', { class: 'logo', html: icon('feather') }),
+      el('h1', {}, 'Pandown'),
+      el('p', { class: 'muted' }, 'Write Markdown. Build with pandoc.'),
+      el('button', { class: 'btn btn-primary btn-lg', onclick: pickFolder, html: `${icon('folderOpen')}<span>Open Folder…</span>` }),
+      el('div', { class: 'kbd-hint' }, el('kbd', {}, 'Ctrl'), ' + ', el('kbd', {}, 'O')),
+      recent.length
+        ? el(
+            'div',
+            { class: 'recent' },
+            el('h3', {}, 'Recent'),
+            recent.map((r) =>
+              el(
+                'button',
+                { class: 'recent-item', onclick: async () => loadFolder(await api.openFolder(r)) || null },
+                el('span', { class: 'recent-icon', html: icon('folder') }),
+                el('span', { class: 'recent-name' }, basename(r)),
+                el('span', { class: 'recent-path' }, dirname(r))
+              )
+            )
+          )
+        : null
+    )
+  );
+  $('#empty').replaceChildren(
+    el(
+      'div',
+      { class: 'empty-inner' },
+      el('div', { class: 'logo sm', html: icon('feather') }),
+      el('p', {}, 'Pick a file from the sidebar.'),
+      el(
+        'dl',
+        { class: 'shortcuts' },
+        [
+          ['Ctrl P', 'Go to file'],
+          ['Ctrl N', 'New file'],
+          ['Ctrl Shift B', 'Build'],
+          ['Ctrl Shift V', 'PDF preview'],
+          ['Ctrl F', 'Find & replace'],
+          ['Ctrl B / I / E / K', 'Bold, italic, code, link'],
+          ['Ctrl 1…6', 'Heading level'],
+          ['Ctrl L', 'Toggle task checkbox'],
+        ].map(([k, v]) => [el('dt', {}, ...k.split(' ').flatMap((x, i) => (i ? [' ', el('kbd', {}, x)] : [el('kbd', {}, x)]))), el('dd', {}, v)])
+      )
+    )
+  );
+}
+
+async function pickFolder() {
+  loadFolder(await api.pickFolder());
+}
+
+// ----------------------------------------------------------------- Wiring
+
+function wire() {
+  $('#btn-sidebar').innerHTML = icon('sidebar');
+  $('#btn-preview').innerHTML = icon('preview');
+  $('#btn-settings').innerHTML = icon('settings');
+  $('#btn-new-file').innerHTML = icon('plus');
+  $('#btn-new-folder').innerHTML = icon('folderPlus');
+  $('#btn-refresh').innerHTML = icon('refresh');
+  $('#pv-refresh').innerHTML = icon('refresh');
+  $('#pv-external').innerHTML = icon('external');
+  $('#pv-close').innerHTML = icon('x');
+  $('#bp-close').innerHTML = icon('x');
+  $('.bp-title').innerHTML = `${icon('terminal')}<span>Build output</span>`;
+  $('[data-panel="files"]').innerHTML = `${icon('files')}<span>Files</span>`;
+  $('[data-panel="outline"]').innerHTML = `${icon('list')}<span>Outline</span>`;
+
+  $('#btn-sidebar').onclick = () => updateSettings({ sidebarHidden: !S.settings.sidebarHidden });
+  $('#btn-preview').onclick = togglePreview;
+  $('#btn-theme').onclick = () => updateSettings({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' });
+  $('#btn-settings').onclick = openSettings;
+  $('#btn-build').onclick = runBuild;
+  $('#btn-new-file').onclick = () => S.root && newEntry(S.active ? dirname(S.active.path) : S.root, false);
+  $('#btn-new-folder').onclick = () => S.root && newEntry(S.root, true);
+  $('#btn-refresh').onclick = () => { refreshTree(); refreshProject(); };
+  $('#st-build').onclick = () => toggleBuildPanel();
+  $('#bp-close').onclick = () => toggleBuildPanel(false);
+  $('#pv-close').onclick = togglePreview;
+  $('#pv-refresh').onclick = reloadPreview;
+  $('#pv-external').onclick = () => S.preview.path && api.openExternal(S.preview.path);
+  $('#pv-select').onchange = (e) => e.target.value && showPreview(e.target.value, { manual: true });
+  for (const b of document.querySelectorAll('.sb-switch button')) b.onclick = () => setSidebarPanel(b.dataset.panel);
+
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod && e.key !== 'F5') return;
+      if (document.querySelector('.modal-overlay') && !(mod && e.key.toLowerCase() === 's')) return;
+      const k = e.key.toLowerCase();
+      const run = (fn) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      };
+      if (k === 's' && !e.shiftKey) return run(() => S.active && saveTab(S.active));
+      if (k === 's' && e.shiftKey) return run(saveAll);
+      if (k === 'o' && !e.shiftKey) return run(pickFolder);
+      if (k === 'p' && !e.shiftKey) return run(quickOpen);
+      if (k === 'n' && !e.shiftKey) return run(() => S.root && newEntry(S.active ? dirname(S.active.path) : S.root, false));
+      if (k === 'w') return run(() => S.active && closeTab(S.active));
+      if (k === 'tab') {
+        return run(() => {
+          if (S.tabs.length < 2) return;
+          const i = S.tabs.indexOf(S.active);
+          activateTab(S.tabs[(i + (e.shiftKey ? -1 : 1) + S.tabs.length) % S.tabs.length]);
+        });
+      }
+      if ((k === 'b' && e.shiftKey) || e.key === 'F5') return run(runBuild);
+      if (k === 'v' && e.shiftKey) return run(togglePreview);
+      if (k === 'j') return run(() => toggleBuildPanel());
+      if (k === '\\') return run(() => updateSettings({ sidebarHidden: !S.settings.sidebarHidden }));
+      if (k === ',') return run(openSettings);
+      if (k === 'o' && e.shiftKey) {
+        return run(() => {
+          if (S.settings.sidebarHidden) updateSettings({ sidebarHidden: false });
+          setSidebarPanel(S.sidebarPanel === 'outline' ? 'files' : 'outline');
+        });
+      }
+      if (k === 'h' && view && S.active) return run(() => openSearchPanel(view));
+    },
+    true
+  );
+
+  window.addEventListener('pandown:open-link', (e) => {
+    const href = e.detail;
+    if (/^(https?|mailto):/i.test(href)) return window.open(href);
+    if (!S.active) return;
+    const [file] = href.split('#');
+    if (!file) return;
+    const target = dirname(S.active.path) + sep(S.active.path) + decodeURI(file).replace(/\//g, sep(S.active.path));
+    openFile(target);
+  });
+
+  // Drop a folder onto the window to open it.
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', async (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    const dropped = f && api.pathForFile(f);
+    if (!dropped || e.target.closest?.('.cm-editor')) return;
+    e.preventDefault();
+    const r = await api.openFolder(dropped);
+    if (r) loadFolder(r);
+  });
+
+  api.onCloseRequest(async () => {
+    persistTabs();
+    const dirty = S.tabs.filter((t) => t.dirty);
+    if (dirty.length) {
+      const choice = await confirmDiscard(dirty);
+      if (!choice || choice === 'cancel') return;
+      if (choice === 'save') await saveAll();
+    }
+    api.confirmClose();
+  });
+}
+
+async function init() {
+  S.settings = await api.getSettings();
+  applyTheme();
+  wire();
+  renderWelcome();
+  applyLayout();
+  renderStatus();
+  showEditorOrEmpty();
+  const initial = await api.initialFolder();
+  if (initial) await loadFolder(initial);
+  document.body.classList.add('is-ready');
+}
+
+init();
