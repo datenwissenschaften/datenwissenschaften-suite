@@ -243,8 +243,9 @@ async fn open_dialog(app: AppHandle, window: WebviewWindow) {
     }
 }
 
+/// async: a sync command runs on the main thread, where building a new window hangs (see main()).
 #[tauri::command]
-fn open_path(app: AppHandle, window: WebviewWindow, path: String) {
+async fn open_path(app: AppHandle, window: WebviewWindow, path: String) {
     let p = PathBuf::from(path);
     if p.is_file() {
         open_file(&app, p, Some(window.label()));
@@ -355,12 +356,17 @@ async fn print(window: WebviewWindow, opts: print::PrintOpts) -> print::PrintRes
 fn main() {
     tauri::Builder::default()
         // One process for all windows: a second launch (double-clicking another file) hands its
-        // file to this process, which opens it in a new window.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| match file_from_args(&argv, Path::new(&cwd)) {
-            Some(f) => open_file(app, f, None),
-            None => {
-                let _ = create_window(app, None);
-            }
+        // file to this process, which opens it in a new window. The plugin calls this inside a window
+        // message; building a window right there hangs the app for good when it lands while another
+        // window is still being built (a second launch during startup). From a thread, Tauri queues it.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let app = app.clone();
+            std::thread::spawn(move || match file_from_args(&argv, Path::new(&cwd)) {
+                Some(f) => open_file(&app, f, None),
+                None => {
+                    let _ = create_window(&app, None);
+                }
+            });
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
