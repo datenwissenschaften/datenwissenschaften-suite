@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What Tomo's pop-up, Klaus panel and question window may call",
+  "windows": ["popup", "panel", "ask"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "core:window:allow-close"
+  ]
+}

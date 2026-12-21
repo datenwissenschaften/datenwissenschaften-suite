@@ -98,7 +98,7 @@ jobs:
           $tag = "v$env:VERSION"
           $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
           $files = @()
-          foreach ($app in 'Kami', 'Sumi') {
+          foreach ($app in 'Kami', 'Sumi', 'Toki', 'Tomo') {
             $exe = Get-Item "target/release/bundle/nsis/${app}_$($env:VERSION)_x64-setup.exe"
             $files += $exe.FullName, "$($exe.FullName).sig"
             $manifest = [ordered]@{

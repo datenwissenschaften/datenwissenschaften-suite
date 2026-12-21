@@ -1,18 +1,20 @@
 # Datenwissenschaften Suite
 
-Two quiet Windows apps that share one repository, one version and one release:
+Quiet Windows apps that share one repository, one version and one release:
 
 | App | What it does | Opens |
 | --- | --- | --- |
 | [**Kami**](apps/kami/README.md) (紙, paper) | PDF and image reader that fills forms, built on pdf.js | `.pdf`, PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG, TIFF |
 | [**Sumi**](apps/sumi/README.md) (墨, ink) | Markdown editor for pandoc projects, with live preview and builds | `.dwriter` projects, `.md`, `.markdown`, folders |
+| [**Toki**](apps/toki/README.md) (時, time) | Time tracking for client work: day and week entry, a month dashboard with budgets and unbilled hours, performance reports as PDF | its own data file (SQLite) |
+| [**Tomo**](apps/tomo/README.md) (友, companion) | Tray companion: Shizuka (fan and power), Kanade (audio output and microphone), Ichi (window placement) and Klaus (drop-down Claude Code panel). Starts in test mode with every section off | — |
 
 Both are [Tauri 2](https://tauri.app) apps: Rust for the window and files, the UI in the system's WebView2.
 They install per user (no admin rights) and update themselves.
 
 ## Install
 
-Download `Kami_<version>_x64-setup.exe` and `Sumi_<version>_x64-setup.exe` from the
+Download the `<App>_<version>_x64-setup.exe` installers you want from the
 [latest release](https://github.com/datenwissenschaften/datenwissenschaften-suite/releases/latest) and run them.
 To make them the default apps, pick them once in Settings → Apps → Default apps (Windows only lets you do that
 yourself).
@@ -31,16 +33,18 @@ Needs Node 22, Rust (`winget install Rustlang.Rustup`), the MSVC build tools and
 (`winget install ezwinports.make`).
 
 ```powershell
-make install-deps   # locked npm install for both apps
+make install-deps   # locked npm install for every app
 make kami           # run Kami from source (debug builds never self-update)
 make sumi           # run Sumi from source
+make toki           # run Toki from source
+make tomo           # run Tomo from source (test mode)
 make check          # rustfmt, Clippy, the Gherkin acceptance suite and unit tests
-make dist           # both installers in target\release\bundle\nsis (needs the signing key, below)
-make install        # build and install both for the current user, silently
+make dist           # all installers in target\release\bundle\nsis (needs the signing key, below)
+make install        # build and install all for the current user, silently
 ```
 
-Layout: `apps/kami` and `apps/sumi` are the apps (each has `src/` for the page and `src-tauri/` for Rust),
-`crates/updater` is the self-update both share, and the root `Cargo.toml` is one Cargo workspace with the
+Layout: `apps/*` are the apps (each has `src/` for the page and `src-tauri/` for Rust),
+`crates/updater` is the self-update they all share, and the root `Cargo.toml` is one Cargo workspace with the
 suite's version.
 
 ## Release
@@ -50,8 +54,8 @@ request.
 
 - Every push to `main` publishes a signed prerelease, `vX.Y.Z-dev.<run>`, with the next version derived from
   the commits since the last stable tag (`feat` → minor, `!` or `BREAKING CHANGE` → major, else patch).
-- Pushing a tag `vX.Y.Z` publishes the stable release that installed apps update to: both installers, their
-  `.sig` files and the update manifests `kami.json` and `sumi.json`.
+- Pushing a tag `vX.Y.Z` publishes the stable release that installed apps update to: every installer, its
+  `.sig` files and one update manifest per app (`kami.json`, `sumi.json`, `toki.json`, `tomo.json`).
 
 Signing needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`, the private key made with
 `npx tauri signer generate`. Keep a copy outside the repository: if it is lost, installed apps can't verify
@@ -65,7 +69,7 @@ key's path and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to its password (empty for t
 - **Kept from Reader and Writer** (the apps' earlier names), so settings and default apps survive the rename:
   the app identifiers `com.datenwissenschaften.reader` / `.writer` (they name the settings folders), the file
   type ids (`PDF Document`, `Reader.Image`, `Writer.Project`, `Writer.Markdown`) and the `.dwriter` extension.
-- **One version** for both apps, set in the root `Cargo.toml`: one tag releases both, and the update manifests
+- **One version** for all apps, set in the root `Cargo.toml`: one tag releases all of them, and the update manifests
   sit side by side in one release.
 
 ## License

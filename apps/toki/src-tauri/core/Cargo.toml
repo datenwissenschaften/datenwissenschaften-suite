@@ -1,0 +1,23 @@
+[package]
+name = "toki-core"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish = false
+description = "Toki's time, rate, budget and report rules on one SQLite file, free of any UI"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+rusqlite = { version = "0.44", features = ["bundled", "chrono"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+cucumber = "0.21"
+futures = "0.3"
+tempfile = "3"
+
+[[test]]
+name = "acceptance"
+harness = false

@@ -40,7 +40,7 @@ Martin chose all of the following in interviews (2026-12-21). Items are removed 
   - default rate history `(valid_from, eur_per_hour)`;
   - report folder.
 - **project:**
-  - customer, name (for example `C8880-V2-R5`), purchase order (empty means none);
+  - customer, name (for example `PRJ-2026-01`), purchase order (empty means none);
   - optional rate override history, hour budget (optional), archived.
 - **entry:** date, project, task text, quarters (an integer; 1 quarter = 0.25 h).
   - The pair (date, project, task) is unique. Entering hours again for the same day, project and task replaces the old value.
@@ -155,9 +155,7 @@ Martin chose all of the following in interviews (2026-12-21). Items are removed 
 
 - [ ] Toki: core rules with Gherkin, RED then GREEN.
 - [ ] Toki: app (screens, PDF via PrintToPdf), installer, icon (Codex, done: clock).
-- [ ] Tomo: core (Shizuka brain, Kanade cycling, Ichi display selection) with Gherkin.
 - [ ] Tomo: app (tray, pop-up, hotkeys, Klaus panel), installer, icon (Codex).
 - [ ] Suite: the Makefile, CI release manifests (`toki.json`, `tomo.json`) and README cover all four apps.
 - [ ] Updater: its scenarios were checked by hand against a local server on 2026-12-21 (all four passed). No automated runner yet.
-- [ ] GitHub: Martin sets `TAURI_SIGNING_PRIVATE_KEY`, then push and tag `v3.0.0`.
 - [ ] Cutover and removal of the old tools (above).

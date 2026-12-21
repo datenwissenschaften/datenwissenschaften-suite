@@ -1,0 +1,138 @@
+# Tomo (DatenwissenschaftenTomo)
+
+**Tomo** (友, "companion") is one tray app next to the clock that replaces four small tools. Each
+becomes a section of Tomo and keeps its name. A Tauri 2 app: the decisions are Rust (`src-tauri/core`),
+the Windows side is Rust with the `windows` crate (`src-tauri/src`), and the pop-up is vanilla JS in
+WebView2 (`src/`).
+
+| Section | Tab | Replaces | What it does |
+| --- | --- | --- | --- |
+| Shizuka (静か) | Fan | the Python Shizuka | Picks the ASUS fan profile and Windows power mode from CPU load and learns how much noise is fine where |
+| Kanade (奏) | Audio | `kanade.pyw` | Switches the sound output, keeps the microphone as the default, mutes it |
+| Ichi (位置) | Windows | `ichi.pyw` | Opens chosen apps maximized on a chosen display |
+| Klaus | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
+
+- **Tray icon:** left click opens the pop-up, right click has a menu (modes, feedback, next output,
+  mute, the panel, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
+  and a red badge a muted microphone.
+- **Test mode:** every section starts **off**, with its hotkeys unregistered, until it is switched on
+  in its tab. While a section is off, the old tool stays in charge and Tomo only shows readings
+  (bridge telemetry, audio devices, displays and rules). The switches live in
+  `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
+
+  ```json
+  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "klaus": false } }
+  ```
+
+  A file Tomo can't read (unknown keys, broken JSON) is refused: everything stays off and the pop-up
+  says why.
+- **Autostart:** the installer adds an HKCU Run entry (`Tomo`); the uninstaller removes it.
+- **Self-updating:** `suite-updater` downloads a new release at start and installs it only when Tomo
+  exits, so never while the Klaus panel is open.
+- **Log:** `%LOCALAPPDATA%\com.datenwissenschaften.tomo\tomo.log`.
+
+## Shortcuts (only while their section is on)
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+Alt+F11 | Kanade: next output (for all roles, so calls follow) |
+| Ctrl+Alt+M | Kanade: mute or unmute the microphone |
+| Ctrl+Alt+K | Klaus: show or hide the panel |
+
+In the panel: Ctrl+C copies a selection, Ctrl+V or a right click pastes, Shift+Enter is a new line,
+Ctrl + / − / 0 zoom, Enter after Claude exits starts it again.
+
+## Shizuka (Fan)
+
+Every 2 s: `score = demand(CPU load) + noise tolerance(context)`. Below 1 is Quiet (Whisper, Best power
+efficiency), below 2 Balanced (Standard, Balanced), from 2 Performance (Performance, Best performance).
+On battery Auto stops at Balanced; during a call (a microphone in use) it never goes to Quiet.
+
+- **Demand** comes from CPU load (8 s and 90 s averages); a full-screen game counts as heavy load.
+- **Noise tolerance** is the sum of learned biases for the audio situation (headphones, music on
+  speakers, silent), the focused app and the time of day (night is 22:00 to 07:00).
+- It switches up after 6 s and steps down one tier after 75 s.
+- **Learning:** "Too loud", "Just right" and "More power", the occasional question in the corner (at
+  most every 40 min, 6 per day, rarely once a context has 3 answers) and manual overrides (a fixed mode,
+  Fn+F, the Windows power slider) move the biases, never beyond ±1.5. A manual change is held for 15 min.
+- Click *Output* to say whether the built-in jack has headphones or a speaker (remembered per device).
+- Every 10 minutes everyday apps get the "Power saving" GPU preference so the NVIDIA GPU sleeps;
+  choices made in Windows Settings are left alone.
+- **Disk alarm:** a notification when C: has less than 30 GB free or loses 20 GB within 5 minutes.
+  It never deletes anything.
+- **State, read and written as-is:** `%LOCALAPPDATA%\Shizuka\model.json`, `settings.json` and
+  `feedback.jsonl`, so nothing learned is lost.
+- **Admin bridge:** stays as it is (`shizuka-bridge.ps1`, scheduled task "Shizuka bridge"). Tomo asks for
+  a fan profile in `%LOCALAPPDATA%\Shizuka\fan-request.txt` and reads `C:\ProgramData\Shizuka\telemetry.json`.
+- **Status API** on `127.0.0.1:47131` while Shizuka is on: `GET /status`, and
+  `GET /cmd?do=too_loud|more_power|right|mode|cycle|output|ask|show|quit&value=…` with the header
+  `X-Shizuka: 1` (web pages can't send it, so a website can't change the fan profile).
+
+## Kanade (Audio)
+
+Config, read as-is: `%LOCALAPPDATA%\Kanade\config.json` (re-read when Tomo starts).
+
+```json
+{"outputs": ["Speakers (Sound Blaster G3)", "Headphones (Realtek(R) Audio)"],
+ "microphone": "Microphone (Shure MV7)"}
+```
+
+Device names lose a port number ("Microphone (2- Shure MV7)" counts as "Microphone (Shure MV7)").
+Next output skips outputs that aren't connected. While on, the microphone is put back as the default
+recording device within 2 s if Windows or an app picks another one.
+
+## Ichi (Windows)
+
+Rules, read as-is when Ichi is switched on: `%LOCALAPPDATA%\Ichi\rules.json`.
+
+```json
+[{"exe": "mailspring.exe", "display": "portrait", "maximize": true}]
+```
+
+Displays: `portrait` (taller than wide), `primary`, `laptop` (the one non-primary landscape display),
+`left`, `right`. Windows reports every new window (SetWinEventHook, no polling). Each window is placed
+once, checked again after 0.4, 1.2 and 3 s (Electron apps restore their own bounds), so moving it by
+hand afterwards sticks. A display that isn't connected leaves the window where it opened.
+
+## Klaus (Panel)
+
+A frameless panel at the top of the monitor under the mouse, 55 % of its height. It runs
+`%USERPROFILE%\.claude\launchers\claude-home.cmd` in a pseudo console with `CLAUDE_PANEL=1` (Claude
+Code's own `CLAUDECODE`/`CLAUDE_CODE_*` variables are not passed on). Font JetBrainsMono NFM 13, xterm
+with the DOM renderer. Closing it only hides it. `TOMO_PANEL_COMMAND=cmd.exe` runs another program instead.
+The pop-up's *Show panel* also works while the section is off; the section switch only controls Ctrl+Alt+K.
+
+## Dropped from the old tools
+
+- `shizukaw` and `kanade --list` (Kanso: no CLI scripts). Their functions are the pop-up and the status API.
+- Scrolling on the Seelen toolbar item (Seelen UI is uninstalled).
+- Klaus's WebGL renderer option (the DOM renderer is the one in use).
+
+## Cutover (with Martin)
+
+1. Install Tomo (`make install` or the setup from the release). It starts in test mode next to Shizuka,
+   Kanade, Ichi and Klaus. Check the tray icon and the readings in each tab.
+2. One section at a time, stop the old tool, then switch the section on in Tomo and check it:
+   1. **Ichi:** quit `ichi.pyw` (Task Manager, `pythonw.exe`), remove its autostart, switch Windows on,
+      open Mailspring.
+   2. **Kanade:** quit Kanade (tray, Quit), remove `Kanade.lnk` from the Startup folder, switch Audio
+      on, try Ctrl+Alt+F11 and Ctrl+Alt+M.
+   3. **Shizuka:** quit Shizuka (tray, Quit), disable the scheduled task "Shizuka" (not "Shizuka
+      bridge"), switch Fan on, check the fan readings and `http://127.0.0.1:47131/status`.
+3. **Klaus last**, outside a Claude session running in Klaus: quit Klaus, remove its autostart and
+   uninstall it, then switch Panel on and press Ctrl+Alt+K.
+
+## Develop
+
+See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` runs it from source
+(debug builds never self-update); `make check` runs rustfmt, Clippy and the Gherkin acceptance suite.
+
+## Layout
+
+- `src-tauri/core/` (`tomo-core`): the decisions without Windows. Shizuka's governor, model, asking
+  rules, control loop, audio situation, disk alarm and settings; Kanade's output cycling, name cleaning
+  and config; Ichi's display selection and rules; the panel's place; Tomo's section switches. Specified
+  in `tests/features/*.feature` (cucumber-rs), plus a property test that biases stay within ±1.5.
+- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `klaus/`), the tray, the
+  pop-up, hotkeys and the settings file.
+- `src/`: the pop-up (`popup.js`), the Klaus panel (`panel.js`, xterm) and the question window (`ask.js`).

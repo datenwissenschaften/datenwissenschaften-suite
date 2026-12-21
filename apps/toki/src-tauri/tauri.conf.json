@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Toki",
+  "mainBinaryName": "DatenwissenschaftenToki",
+  "identifier": "com.datenwissenschaften.toki",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "node scripts/build.mjs",
+    "beforeDevCommand": "node scripts/build.mjs"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "Datenwissenschaften",
+    "copyright": "Martin Franke",
+    "shortDescription": "Time tracking for client work",
+    "longDescription": "Hours per customer, project and task, budgets, a month dashboard and performance reports as PDF",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk0QUVEQjY0OUQyRkY1MjAKUldRZzlTK2RaTnV1bElSZVkvTURxbzBSaVV6VkY4YkxVZVJGUWxHbmh6WkNEMjQ3clZNT2tSMjEK",
+      "endpoints": [
+        "https://github.com/datenwissenschaften/datenwissenschaften-suite/releases/latest/download/toki.json"
+      ],
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
+  }
+}

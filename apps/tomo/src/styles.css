@@ -1,0 +1,47 @@
+/* Datenwissenschaften dark: background, surface, off-white, red accent; Shizuka's tier colours. */
+:root {
+  --bg: #0b0d0f; --card: #15191d; --line: #262b31; --fg: #f2f2ed; --muted: #8b9097; --red: #ff0d35;
+  --quiet: #5ad1a0; --balanced: #6fa8ff; --performance: #ff9f5a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; }
+body { display: flex; flex-direction: column; border: 1px solid var(--line); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; }
+.brand { font-size: 15px; color: var(--muted); } .brand b { color: var(--red); font-weight: 600; }
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--card); color: var(--muted); }
+.pill.test { color: var(--performance); }
+nav { display: flex; gap: 4px; padding: 0 18px 10px; border-bottom: 1px solid var(--line); }
+nav button { flex: 1; }
+nav button.active { background: var(--fg); color: var(--bg); }
+main { flex: 1; overflow-y: auto; padding: 12px 18px; }
+footer { padding: 8px 18px 12px; text-align: right; }
+button { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .4; cursor: default; }
+button.on { background: var(--fg); color: var(--bg); }
+button.link { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 0; }
+.switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.switch small { display: block; color: var(--muted); }
+.toggle { width: 42px; height: 24px; border-radius: 12px; padding: 0; position: relative; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.toggle.on { background: var(--red); border-color: var(--red); }
+.toggle.on::after { left: 21px; background: var(--fg); }
+.tier { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; }
+.sub, .hint { color: var(--muted); }
+.hint { font-size: 12px; margin: 10px 0 0; }
+.row { display: flex; gap: 6px; margin: 10px 0; } .row button { flex: 1; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; margin: 10px 0; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.kv span:first-child { color: var(--muted); }
+.kv span:last-child { text-align: right; overflow-wrap: anywhere; }
+.clickable { cursor: pointer; text-decoration: underline dotted; }
+h3 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 4px; }
+.error { margin: 8px 18px 0; padding: 8px 10px; border-radius: 8px; background: #3a0a14; color: #ffb3c0; }
+label { display: flex; gap: 8px; align-items: center; color: var(--muted); margin-top: 10px; }
+body.panel { border: none; background: #141417; }
+#terminal { position: absolute; inset: 6px 4px 4px 8px; }
+body.ask { padding: 12px 16px; background: var(--card); }
+body.ask small { color: var(--muted); }
+body.ask p { font-size: 14px; margin: 6px 0 0; }

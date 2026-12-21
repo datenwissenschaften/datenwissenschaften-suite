@@ -1,0 +1,9 @@
+//! Tomo's decisions, free of any window and of the Windows API, so the acceptance suite
+//! (`tests/features`) exercises them directly. The app crate reads the sensors and applies the results.
+
+pub mod ichi;
+pub mod kanade;
+pub mod panel;
+pub mod settings;
+pub mod shizuka;
+pub mod utf8;

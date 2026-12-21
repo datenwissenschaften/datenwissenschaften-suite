@@ -1,0 +1,152 @@
+// The pop-up: one tab per section. Each tab starts with its switch; while a section is off
+// (test mode) the old tool stays in charge and Tomo only shows readings.
+
+import { invoke } from '@tauri-apps/api/core';
+import './styles.css';
+
+const TIERS = { quiet: 'Quiet', balanced: 'Balanced', performance: 'Performance' };
+const FAN_PROFILE = { 0: 'Standard', 1: 'Performance', 2: 'Whisper' };
+let tab = 'fan';
+let data = null;
+
+/** Builds an element: el('div', { class: 'x', onclick }, child, 'text'). */
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) node.setAttribute(k, v === true ? '' : v);
+  }
+  node.append(...children.flat().filter((c) => c != null && c !== false));
+  return node;
+}
+
+const kv = (label, value, attrs = {}) => el('div', { class: 'kv' }, el('span', {}, label), el('span', attrs, value ?? '–'));
+
+function showError(e) {
+  const box = document.getElementById('error');
+  box.textContent = String(e);
+  box.hidden = !e;
+}
+
+/** Runs a command, then refreshes; errors show at the top. */
+const run = (cmd, args) => invoke(cmd, args).then(() => (showError(''), refresh()), showError);
+
+function sectionSwitch(name, label, oldTool) {
+  const on = data.sections[name];
+  return el('div', { class: 'switch' },
+    el('div', {}, el('strong', {}, label), el('small', {}, on ? 'On: Tomo is in charge.' : `Off (test mode): ${oldTool} stays in charge.`)),
+    el('button', { class: `toggle${on ? ' on' : ''}`, title: on ? 'Switch off' : 'Switch on', onclick: () => run('section_set', { name, on: !on }) }));
+}
+
+function fanOff() {
+  const t = data.telemetry;
+  return el('div', { class: 'card' },
+    kv('Bridge', t ? 'running' : 'not running'),
+    t && kv('Fan profile', FAN_PROFILE[t.policy] ?? t.policy),
+    t && kv('CPU fan', t.cpu_fan != null ? `${t.cpu_fan.toLocaleString()} rpm` : null),
+    t && kv('GPU fan', t.gpu_fan != null ? `${t.gpu_fan.toLocaleString()} rpm` : null),
+    t && kv('Temperature (ACPI)', t.temp != null ? `${Math.round(t.temp)} °C` : null));
+}
+
+function fanOn(s) {
+  const send = (name, value) => run('shizuka_send', { name, value });
+  const sub = s.mode !== 'auto' ? 'Fixed mode · Auto is off' : s.held ? 'Auto · holding your last choice' : `Auto · score ${s.score.toFixed(2)}`;
+  const learned = s.learned.map(([k, v]) => `${k.split(':')[1]} ${v >= 0 ? '+' : ''}${v.toFixed(2)}`).join(', ');
+  const b = s.bias || {};
+  return [
+    el('div', { class: 'tier' }, el('span', { class: 'dot', style: `background: var(--${s.tier})` }), TIERS[s.tier]),
+    el('div', { class: 'sub' }, sub),
+    el('div', { class: 'row' }, ['auto', 'quiet', 'balanced', 'performance'].map((m) =>
+      el('button', { class: s.mode === m ? 'on' : '', onclick: () => send('mode', m) }, m[0].toUpperCase() + m.slice(1)))),
+    el('div', { class: 'card' },
+      kv('CPU', `${s.load}% now · ${s.load_avg}% avg`),
+      kv('Fan', s.fan != null ? `${s.fan.toLocaleString()} rpm` : 'bridge not running'),
+      kv('Temperature (ACPI, slow)', s.temp != null ? `${Math.round(s.temp)} °C` : null),
+      kv('Output', `${s.headphones ? 'Headphones' : 'Speaker'}${s.output_guessed ? ' (guess, click to change)' : ' (click to change)'}`,
+        { class: 'clickable', onclick: () => send('output', s.headphones ? 'speaker' : 'headphones') }),
+      kv('Sound', s.playing ? 'Playing' : 'Silent'),
+      kv('Focused app', s.app),
+      kv('Power', s.ac ? 'Plugged in' : 'Battery (max. Balanced)')),
+    el('div', { class: 'sub' }, 'How is it right now?'),
+    el('div', { class: 'row' }, [['too_loud', 'Too loud'], ['right', 'Just right'], ['more_power', 'More power']].map(([k, t]) =>
+      el('button', { onclick: () => send(k) }, t))),
+    el('p', { class: 'hint' }, `Noise tolerance here: audio ${b.audio ?? 0} · app ${b.app ?? 0} · time ${b.hour ?? 0}. Learned: ${learned || 'nothing yet'}`),
+    el('label', {}, el('input', { type: 'checkbox', checked: s.ask, onchange: (e) => send('questions', String(e.target.checked)) }), 'Ask me now and then'),
+  ];
+}
+
+function audio() {
+  const k = data.kanade;
+  const on = data.sections.kanade;
+  return [
+    sectionSwitch('kanade', 'Kanade', 'Kanade'),
+    el('h3', {}, 'Outputs'),
+    el('div', { class: 'card' }, k.outputs.map((name) => kv(name,
+      el('button', { class: name === k.current ? 'on' : '', disabled: !on || !k.connected.includes(name), onclick: () => run('kanade_pick', { name }) },
+        name === k.current ? 'Current' : k.connected.includes(name) ? 'Switch' : 'Not connected')))),
+    el('div', { class: 'row' }, el('button', { disabled: !on, onclick: () => run('kanade_next') }, 'Next output  (Ctrl+Alt+F11)')),
+    el('h3', {}, 'Microphone'),
+    el('div', { class: 'card' }, kv(k.microphone, k.muted == null ? 'not connected' : k.muted ? 'muted' : 'on')),
+    el('div', { class: 'row' }, el('button', { disabled: !on || k.muted == null, onclick: () => run('kanade_mute') }, `${k.muted ? 'Unmute' : 'Mute'}  (Ctrl+Alt+M)`)),
+    el('p', { class: 'hint' }, 'While on, the microphone stays the default recording device. Config: %LOCALAPPDATA%\\Kanade\\config.json'),
+  ];
+}
+
+function windows() {
+  const { displays, rules } = data.ichi;
+  return [
+    sectionSwitch('ichi', 'Ichi', 'Ichi'),
+    el('h3', {}, 'Rules'),
+    el('div', { class: 'card' }, rules.length ? rules.map((r) => kv(r.exe, `${r.display}${r.maximize ? ', maximized' : ''}`)) : kv('No rules', '')),
+    el('h3', {}, 'Displays'),
+    el('div', { class: 'card' }, displays.map((d) => kv(`${d.width} × ${d.height} at ${d.left}, ${d.top}${d.primary ? ' (primary)' : ''}`, d.selectors.join(', ') || '–'))),
+    el('p', { class: 'hint' }, 'Rules: %LOCALAPPDATA%\\Ichi\\rules.json, read when Ichi is switched on.'),
+  ];
+}
+
+function panel() {
+  return [
+    sectionSwitch('klaus', 'Klaus', 'Klaus'),
+    el('div', { class: 'row' },
+      el('button', { onclick: () => run('panel_toggle') }, 'Show panel'),
+      el('button', { onclick: () => run('panel_restart') }, 'Restart Claude')),
+    el('p', { class: 'hint' }, 'Ctrl+Alt+K (while on) shows or hides Claude Code at the top of the screen under the mouse. '
+      + 'It runs %USERPROFILE%\\.claude\\launchers\\claude-home.cmd with CLAUDE_PANEL=1.'),
+  ];
+}
+
+const VIEWS = {
+  fan: () => [sectionSwitch('shizuka', 'Shizuka', 'Shizuka'), data.shizuka ? fanOn(data.shizuka) : fanOff()],
+  audio,
+  windows,
+  panel,
+};
+
+function render() {
+  const anyOn = Object.values(data.sections).some(Boolean);
+  const mode = document.getElementById('mode');
+  mode.textContent = anyOn ? `${Object.values(data.sections).filter(Boolean).length} of 4 on` : 'Test mode: all off';
+  mode.className = `pill${anyOn ? '' : ' test'}`;
+  if (data.settingsError) showError(data.settingsError);
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('view').replaceChildren(...[VIEWS[tab]()].flat());
+}
+
+async function refresh() {
+  try {
+    const next = await invoke('overview');
+    // Re-render only on a change, so a click isn't lost to a rebuilt button.
+    if (JSON.stringify(next) === JSON.stringify(data)) return;
+    data = next;
+    render();
+  } catch (e) {
+    showError(e);
+  }
+}
+
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
+document.getElementById('quit').addEventListener('click', () => invoke('quit'));
+document.addEventListener('keydown', (e) => e.key === 'Escape' && window.blur());
+window.addEventListener('focus', refresh);
+setInterval(() => document.hasFocus() && refresh(), 2000);
+refresh();

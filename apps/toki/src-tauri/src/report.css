@@ -1,0 +1,27 @@
+/* The old fpdf report: Arial (Helvetica), A4 portrait, black on white. */
+@page {
+  size: A4 portrait;
+  margin: 10mm 10mm 24mm;
+  @bottom-right { content: "Page " counter(page) "/" counter(pages); font: italic 8pt Arial, Helvetica, sans-serif; vertical-align: middle; }
+  @bottom-center { width: 60mm; height: 14mm; margin: auto; background: center / contain no-repeat; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 12pt Arial, Helvetica, sans-serif; color: #000; }
+.company { text-align: right; line-height: 1.45; }
+.company .name { font-weight: bold; }
+.company .address { font-style: italic; }
+h1 { margin: 10mm 0 1mm; font-size: 16pt; }
+.po { font-style: italic; }
+.bill-to { margin: 9mm 0 7mm; line-height: 1.45; }
+.bill-to .customer { font-weight: bold; }
+table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+th, td { border: 0.3mm solid #000; padding: 1.4mm 2mm; text-align: left; }
+th { font-size: 12pt; font-weight: bold; }
+td { font-size: 9pt; }
+.hours { width: 40mm; text-align: center; }
+tr { break-inside: avoid; }
+.total td { font-size: 10pt; font-weight: bold; }
+.signatures { display: flex; justify-content: space-between; margin-top: 22mm; break-inside: avoid; }
+.line { width: 85mm; position: relative; white-space: nowrap; }
+.signature { position: absolute; bottom: 9mm; left: 0; max-width: 60mm; max-height: 22mm; }
+.rule { border-top: 0.3mm solid #000; margin-bottom: 2mm; }
