@@ -1,0 +1,34 @@
+[workspace]
+members = [".", "core"]
+
+[package]
+name = "writer"
+version = "1.0.0"
+description = "Writer: a Markdown editor for pandoc projects"
+authors = ["Martin Franke"]
+license = "MIT"
+edition = "2021"
+publish = false
+
+[lib]
+name = "writer_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+writer-core = { path = "core" }
+tauri = { version = "2", features = ["devtools", "protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+notify = "8"
+trash = "5"
+winreg = "0.55"
+portable-pty = "0.9"
+
+[profile.release]
+strip = true

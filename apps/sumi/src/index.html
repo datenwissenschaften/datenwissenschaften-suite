@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; img-src * data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost; frame-src asset: http://asset.localhost; object-src asset: http://asset.localhost" />
+    <title>Writer</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="titlebar" data-tauri-drag-region>
+        <div class="tb-left" data-tauri-drag-region>
+          <img class="tb-logo" src="icon.png" alt="" data-tauri-drag-region />
+          <button id="btn-sidebar" class="icon-btn" title="Toggle sidebar (Ctrl+\)"></button>
+          <button id="btn-menu" class="icon-btn" title="Open or create a project"></button>
+          <div id="project-name" class="tb-title" data-tauri-drag-region>Writer</div>
+        </div>
+        <div id="tabs" class="tabs" data-tauri-drag-region></div>
+        <div class="tb-actions">
+          <button id="btn-build" class="build-btn" title="Build (Ctrl+Shift+B)"></button>
+          <button id="btn-claude" class="icon-btn" title="Claude (Ctrl+Shift+L)"></button>
+          <button id="btn-preview" class="icon-btn" title="Toggle PDF preview (Ctrl+Shift+V)"></button>
+          <button id="btn-theme" class="icon-btn" title="Toggle light / dark"></button>
+          <button id="btn-settings" class="icon-btn" title="Settings (Ctrl+,)"></button>
+        </div>
+        <div class="caption">
+          <button id="win-min" class="cap-btn" title="Minimize" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+          <button id="win-max" class="cap-btn" title="Maximize" tabindex="-1"><svg class="when-normal" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg><svg class="when-max" viewBox="0 0 10 10"><path d="M2.5 2.5V0.5h7v7h-2"/><rect x="0.5" y="2.5" width="7" height="7"/></svg></button>
+          <button id="win-close" class="cap-btn cap-close" title="Close" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+        </div>
+      </header>
+
+      <div id="workspace">
+        <aside id="sidebar">
+          <div class="sb-switch" role="tablist">
+            <button data-panel="files" class="is-active"></button>
+            <button data-panel="outline"></button>
+          </div>
+          <div class="sb-head">
+            <span id="sb-folder" class="sb-folder"></span>
+            <span class="sb-head-actions">
+              <button id="btn-new-file" class="icon-btn sm" title="New file (Ctrl+N)"></button>
+              <button id="btn-new-folder" class="icon-btn sm" title="New folder"></button>
+              <button id="btn-refresh" class="icon-btn sm" title="Refresh"></button>
+            </span>
+          </div>
+          <nav id="tree" class="tree"></nav>
+          <nav id="outline" class="outline" hidden></nav>
+          <div id="project-info" class="project-info"></div>
+        </aside>
+        <div class="resizer" data-target="sidebar"></div>
+
+        <main id="center">
+          <div id="welcome" class="welcome"></div>
+          <div id="empty" class="empty" hidden></div>
+          <div id="editor" hidden></div>
+          <section id="build-panel" class="build-panel" hidden>
+            <div class="bp-head">
+              <span class="bp-title"></span>
+              <span class="bp-status" id="bp-status"></span>
+              <button id="bp-close" class="icon-btn sm" title="Close (Ctrl+J)"></button>
+            </div>
+            <pre id="bp-log"></pre>
+          </section>
+        </main>
+
+        <div class="resizer" data-target="preview" hidden></div>
+        <aside id="preview" class="preview" hidden>
+          <div class="pv-head">
+            <select id="pv-select" title="Choose output"></select>
+            <button id="pv-refresh" class="icon-btn sm" title="Reload"></button>
+            <button id="pv-external" class="icon-btn sm" title="Open in default viewer"></button>
+            <button id="pv-close" class="icon-btn sm" title="Close preview"></button>
+          </div>
+          <div id="pv-body" class="pv-body"></div>
+        </aside>
+      </div>
+
+      <div id="claude-resizer" class="hresizer" hidden></div>
+      <section id="claude" class="claude-panel" hidden>
+        <div class="bp-head">
+          <span class="bp-title cl-title"></span>
+          <span id="cl-status" class="bp-status"></span>
+          <button id="cl-restart" class="icon-btn sm" title="Restart Claude"></button>
+          <button id="cl-close" class="icon-btn sm" title="Close (Ctrl+Shift+L)"></button>
+        </div>
+        <div id="cl-term" class="cl-term"></div>
+      </section>
+
+      <footer id="statusbar">
+        <span id="st-file" class="st-item st-file"></span>
+        <span class="st-spacer"></span>
+        <button id="st-build" class="st-item st-button"></button>
+        <span id="st-words" class="st-item"></span>
+        <span id="st-pos" class="st-item"></span>
+        <span id="st-lang" class="st-item"></span>
+      </footer>
+    </div>
+    <div id="modal-root"></div>
+    <div id="toasts"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
