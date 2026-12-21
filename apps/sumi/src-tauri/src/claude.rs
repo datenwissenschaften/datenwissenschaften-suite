@@ -61,7 +61,7 @@ pub fn start(handle: &AppHandle, id: u32, root: &Path, program: &str, cols: u16,
                 break;
             }
             carry.extend_from_slice(&buf[..n]);
-            let data = writer_core::utf8::take_complete(&mut carry);
+            let data = sumi_core::utf8::take_complete(&mut carry);
             if !data.is_empty() {
                 let _ = h.emit("claude:data", Data { id, data });
             }

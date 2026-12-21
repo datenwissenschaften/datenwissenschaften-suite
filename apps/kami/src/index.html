@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: ipc: http://ipc.localhost">
-  <title>Reader</title>
+  <title>Kami</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -32,7 +32,7 @@
 
   <header id="topbar" data-tauri-drag-region>
     <div class="group" data-tauri-drag-region>
-      <img class="brand" src="icon.png" alt="" title="Reader" data-tauri-drag-region>
+      <img class="brand" src="icon.png" alt="" title="Kami" data-tauri-drag-region>
       <button id="btn-open" class="icon" title="Open (Ctrl+O)"><svg><use href="#i-open"/></svg></button>
       <button id="btn-outline" class="icon pdf-only" title="Contents" hidden><svg><use href="#i-outline"/></svg></button>
     </div>
@@ -73,7 +73,7 @@
     <section id="empty">
       <div class="card">
         <img class="mark" src="icon.png" alt="">
-        <h1>Reader</h1>
+        <h1>Kami</h1>
         <p class="muted">Drop a PDF or an image here, or</p>
         <button id="btn-open-big" class="primary">Open a file <kbd>Ctrl O</kbd></button>
         <ul id="recent"></ul>

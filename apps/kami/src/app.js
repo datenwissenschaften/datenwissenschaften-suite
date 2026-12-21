@@ -52,8 +52,8 @@ function updateTitle() {
   const name = state.file ? basename(state.file) : '';
   $('title-text').textContent = name;
   $('dirty-dot').hidden = !state.dirty;
-  document.title = name ? `${name} — Reader` : 'Reader'; // also names the print job
-  api.setTitle(name ? `${state.dirty ? '• ' : ''}${name} — Reader` : 'Reader');
+  document.title = name ? `${name} — Kami` : 'Kami'; // also names the print job
+  api.setTitle(name ? `${state.dirty ? '• ' : ''}${name} — Kami` : 'Kami');
   $('doc-title').title = state.kind === 'image' ? `${image.w} × ${image.h} pixels` : '';
   document.body.classList.toggle('has-doc', !!state.kind);
   document.body.classList.toggle('is-image', state.kind === 'image');

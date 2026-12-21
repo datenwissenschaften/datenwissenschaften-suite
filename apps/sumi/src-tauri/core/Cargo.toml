@@ -1,9 +1,11 @@
 [package]
-name = "writer-core"
-version = "1.0.0"
-edition = "2021"
+name = "sumi-core"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
 publish = false
-description = "Writer's project, path and build rules, free of any UI"
+description = "Sumi's project, path and build rules, free of any UI"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

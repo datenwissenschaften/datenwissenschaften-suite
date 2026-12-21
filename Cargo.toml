@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["apps/kami/src-tauri", "apps/sumi/src-tauri", "apps/sumi/src-tauri/core", "crates/updater"]
+
+# One version for the whole suite: both apps are released together under one tag.
+[workspace.package]
+version = "3.0.0"
+authors = ["Martin Franke"]
+license = "MIT"
+edition = "2021"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -5,12 +5,12 @@ use cucumber::gherkin::Step;
 use cucumber::{given, then, when, World};
 use std::fs;
 use std::path::{PathBuf, MAIN_SEPARATOR_STR};
+use sumi_core::access::Access;
+use sumi_core::pipeline::{self, Invocation, Plan, ProjectInfo};
+use sumi_core::project::{self, Session};
+use sumi_core::target::{self, Target};
+use sumi_core::tree::{self, Node};
 use tempfile::TempDir;
-use writer_core::access::Access;
-use writer_core::pipeline::{self, Invocation, Plan, ProjectInfo};
-use writer_core::project::{self, Session};
-use writer_core::target::{self, Target};
-use writer_core::tree::{self, Node};
 
 #[derive(Debug, World)]
 #[world(init = Self::new)]

@@ -1,4 +1,4 @@
-# Reader (DatenwissenschaftenReader)
+# Kami (DatenwissenschaftenKami)
 
 A quiet, minimal PDF and image reader for Windows that fills forms. Mozilla's
 [pdf.js](https://github.com/mozilla/pdf.js) does the PDF rendering, form filling and saving.
@@ -35,18 +35,17 @@ HEIC/RAW images.
 
 Needs Node, Rust (`winget install Rustlang.Rustup`) and the MSVC build tools.
 
-```powershell
-npm install
-npm start                                       # run from source (tauri dev)
-npm run dist                                    # installer in src-tauri\target\release\bundle\nsis
-& "src-tauri\target\release\bundle\nsis\Reader_2.0.0_x64-setup.exe" /S   # per-user install to %LOCALAPPDATA%\Reader
-```
+See the [suite README](../../README.md#develop): `make kami` runs it from source, `make dist` builds the
+installer into `target
+eleaseundle
+sis`.
 
-The installer registers Reader for `.pdf` and the image types. Windows only lets you change the default
-app yourself: Settings → Apps → Default apps → Reader.
+The installer registers Kami for `.pdf` and the image types. Windows only lets you change the default
+app yourself, once: Settings → Apps → Default apps → Kami.
 
 Layout: `src-tauri/` is the native side in Rust (`main.rs`: windows, single instance, files, dialogs, recent
 files; `print.rs`: printers from the spooler and silent printing through WebView2's print API). `src/` is the
 page (`app.js` drives pdf.js's `PDFViewer` and the image view, `bridge.js` is its only way to the native
 side). `scripts/build.mjs` bundles it with esbuild into `dist/` and copies the pdf.js runtime files (worker,
-sandbox, cmaps, fonts, wasm).
+sandbox, cmaps, fonts, wasm). `build/icon-source/` holds the app icon (1024 px PNG, drawn by Codex from
+`codex-prompt.md`); `npx tauri icon build/icon-source/kami.png -o src-tauri/icons` regenerates the icon set.

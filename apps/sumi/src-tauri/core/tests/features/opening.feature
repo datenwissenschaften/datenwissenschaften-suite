@@ -1,5 +1,5 @@
 Feature: Opening paths
-  Writer opens .dwriter projects, folders and Markdown files, from Explorer, the
+  Sumi opens .dwriter projects, folders and Markdown files, from Explorer, the
   command line, drag and drop and its own dialogs.
 
   Scenario: A project file opens its folder as a project
@@ -36,9 +36,9 @@ Feature: Opening paths
   Scenario: Command line paths resolve against the working folder
     Given a file "notes.md"
     And an empty folder "Book"
-    When the command line is "Writer.exe notes.md --flag missing.md Book"
+    When the command line is "Sumi.exe notes.md --flag missing.md Book"
     Then the paths to open are "notes.md, Book"
 
   Scenario: Empty command line arguments are ignored
-    When the command line is "Writer.exe" followed by an empty argument
+    When the command line is "Sumi.exe" followed by an empty argument
     Then there are no paths to open

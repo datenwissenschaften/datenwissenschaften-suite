@@ -1,5 +1,5 @@
 Feature: Project files
-  A folder becomes a Writer project when it holds a .dwriter file. Opening that
+  A folder becomes a Sumi project when it holds a .dwriter file. Opening that
   file opens the folder, and the project file remembers the last session.
 
   Scenario: Creating a project writes a project file named after the folder
@@ -34,7 +34,7 @@ Feature: Project files
     When I save the session of "Book/Book.dwriter" with open files "intro.md" and active "intro.md"
     Then the last save reported no change
 
-  Scenario: Keys Writer does not know survive a rewrite
+  Scenario: Keys Sumi does not know survive a rewrite
     Given a project folder "Book" with project file "Book.dwriter" containing:
       """
       { "writer": 1, "author": "Martin" }

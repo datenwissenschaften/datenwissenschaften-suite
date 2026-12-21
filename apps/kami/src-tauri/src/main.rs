@@ -1,4 +1,4 @@
-// Reader's native side: windows, files, dialogs, printing. All PDF work happens in the web view (pdf.js).
+// Kami's native side: windows, files, dialogs, printing. All PDF work happens in the web view (pdf.js).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod print;
@@ -63,7 +63,10 @@ struct AppState {
 
 fn load_saved(app: &AppHandle) -> Saved {
     let st = app.state::<AppState>();
-    fs::read_to_string(&st.state_file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    fs::read_to_string(&st.state_file)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn update_saved(app: &AppHandle, f: impl FnOnce(&mut Saved)) {
@@ -116,13 +119,22 @@ fn save_bounds(app: &AppHandle, win: &tauri::Window) {
     if let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) {
         let (pos, size) = (pos.to_logical::<f64>(s), size.to_logical::<f64>(s));
         update_saved(app, |saved| {
-            saved.bounds = Some(Bounds { x: pos.x, y: pos.y, width: size.width, height: size.height })
+            saved.bounds = Some(Bounds {
+                x: pos.x,
+                y: pos.y,
+                width: size.width,
+                height: size.height,
+            })
         });
     }
 }
 
 fn theme_color(dark: bool) -> Color {
-    if dark { Color(0x18, 0x18, 0x1a, 255) } else { Color(0xfb, 0xfa, 0xf8, 255) }
+    if dark {
+        Color(0x18, 0x18, 0x1a, 255)
+    } else {
+        Color(0xfb, 0xfa, 0xf8, 255)
+    }
 }
 
 fn create_window(app: &AppHandle, file: Option<PathBuf>) -> tauri::Result<()> {
@@ -139,7 +151,7 @@ fn create_window(app: &AppHandle, file: Option<PathBuf>) -> tauri::Result<()> {
     let dark = load_saved(app).dark.unwrap_or(false);
     let opener = app.clone();
     let mut builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
-        .title("Reader")
+        .title("Kami")
         .inner_size(width, height)
         .min_inner_size(520.0, 400.0)
         .decorations(false)
@@ -176,7 +188,10 @@ fn open_file(app: &AppHandle, file: PathBuf, from: Option<&str>) {
     let file = std::path::absolute(&file).unwrap_or(file);
     let st = app.state::<AppState>();
     let mut windows = st.windows.lock().unwrap();
-    let existing = windows.iter().find(|(_, f)| f.as_deref().is_some_and(|f| same_file(f, &file))).map(|(l, _)| l.clone());
+    let existing = windows
+        .iter()
+        .find(|(_, f)| f.as_deref().is_some_and(|f| same_file(f, &file)))
+        .map(|(l, _)| l.clone());
     if let Some(label) = existing {
         drop(windows);
         if let Some(w) = app.get_webview_window(&label) {
@@ -216,7 +231,14 @@ fn add_to_shell_recent(file: &Path) {
 
 #[tauri::command]
 fn initial_file(window: WebviewWindow, state: tauri::State<AppState>) -> Option<String> {
-    state.windows.lock().unwrap().get(window.label()).cloned().flatten().map(|f| f.to_string_lossy().into_owned())
+    state
+        .windows
+        .lock()
+        .unwrap()
+        .get(window.label())
+        .cloned()
+        .flatten()
+        .map(|f| f.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -279,7 +301,9 @@ async fn save_file(app: AppHandle, window: WebviewWindow, request: Request<'_>) 
         .and_then(|v| v.to_str().ok())
         .map(|s| percent_encoding::percent_decode_str(s).decode_utf8_lossy().into_owned())
         .ok_or("No target path")?;
-    let InvokeBody::Raw(data) = request.body() else { return Err("Expected the PDF bytes".into()) };
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("Expected the PDF bytes".into());
+    };
     // Write next to the target, then swap, so a failed save never leaves a half-written PDF.
     let tmp = format!("{path}.dwreader-{}.tmp", std::process::id());
     fs::write(&tmp, data).map_err(|e| e.to_string())?;
@@ -304,7 +328,9 @@ async fn save_dialog(app: AppHandle, window: WebviewWindow, default_path: Option
             dlg = dlg.set_file_name(name.to_string_lossy());
         }
     }
-    dlg.blocking_save_file().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned())
+    dlg.blocking_save_file()
+        .and_then(|f| f.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -338,7 +364,11 @@ fn set_theme(app: AppHandle, window: WebviewWindow, dark: bool) {
 
 #[tauri::command]
 fn devtools(window: WebviewWindow) {
-    if window.is_devtools_open() { window.close_devtools() } else { window.open_devtools() }
+    if window.is_devtools_open() {
+        window.close_devtools()
+    } else {
+        window.open_devtools()
+    }
 }
 
 #[tauri::command]
@@ -370,6 +400,8 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(suite_updater::init())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             fs::create_dir_all(&dir)?;
@@ -385,9 +417,20 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            initial_file, set_file, open_dialog, open_path, read_file, save_file, save_dialog, recent, list_images,
-            set_theme, devtools, printers, print
+            initial_file,
+            set_file,
+            open_dialog,
+            open_path,
+            read_file,
+            save_file,
+            save_dialog,
+            recent,
+            list_images,
+            set_theme,
+            devtools,
+            printers,
+            print
         ])
         .run(tauri::generate_context!())
-        .expect("Reader failed to start");
+        .expect("Kami failed to start");
 }

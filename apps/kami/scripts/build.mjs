@@ -30,7 +30,7 @@ rmSync(join(dist, 'app_css.css'));
 rmSync(join(dist, 'app_css.css.map'), { force: true });
 
 copyFileSync(join(root, 'src', 'index.html'), join(dist, 'index.html'));
-copyFileSync(join(root, 'build', 'icon.png'), join(dist, 'icon.png'));
+copyFileSync(join(root, 'src-tauri', 'icons', '128x128@2x.png'), join(dist, 'icon.png'));
 for (const f of ['pdf.worker.min.mjs', 'pdf.sandbox.min.mjs']) copyFileSync(join(pdfjs, 'build', f), join(dist, 'pdfjs', f));
 for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) cpSync(join(pdfjs, d), join(dist, 'pdfjs', d), { recursive: true });
 cpSync(join(pdfjs, 'web', 'images'), join(dist, 'pdfjs', 'images'), { recursive: true });

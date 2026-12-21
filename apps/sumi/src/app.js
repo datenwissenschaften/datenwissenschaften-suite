@@ -251,7 +251,7 @@ async function openPath(p) {
   try {
     const t = await api.classify(p);
     if (t.kind === 'markdown') return openLooseFile(t.path);
-    if (t.kind === 'unsupported') return toast(`Writer opens folders, .dwriter projects and Markdown files, not ${basename(p)}.`, 'error');
+    if (t.kind === 'unsupported') return toast(`Sumi opens folders, .dwriter projects and Markdown files, not ${basename(p)}.`, 'error');
     if (S.root === t.root) return;
     if (!(await settleDirtyTabs())) return;
     loadFolder(await api.openFolder(t.root));
@@ -264,7 +264,7 @@ async function openPath(p) {
 async function openLooseFile(p) {
   const path = S.root && p.toLowerCase().startsWith(S.root.toLowerCase() + sep(S.root)) ? p : await api.openMarkdown(p);
   await openFile(path);
-  if (!S.root) api.setTitle(`${basename(path)} — Writer`);
+  if (!S.root) api.setTitle(`${basename(path)} — Sumi`);
 }
 
 async function loadFolder(result) {
@@ -536,8 +536,8 @@ function makeState(tab, text) {
 }
 
 function updateWindowTitle() {
-  if (S.root) api.setTitle(`${S.name} — Writer`);
-  else api.setTitle(S.active ? `${S.active.name} — Writer` : 'Writer');
+  if (S.root) api.setTitle(`${S.name} — Sumi`);
+  else api.setTitle(S.active ? `${S.active.name} — Sumi` : 'Sumi');
 }
 
 function activateTab(tab) {
@@ -1083,7 +1083,7 @@ function openSettings() {
           el('label', {}, `Build command for ${S.name}`),
           cmdInput,
           el('p', { class: 'hint' }, 'Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.'),
-          el('p', { class: 'hint' }, S.project?.projectFile ? `Saved in ${basename(S.project.projectFile)}.` : 'Saved in Writer\'s settings on this machine. Create a project (New Project…) to keep it with the folder.')
+          el('p', { class: 'hint' }, S.project?.projectFile ? `Saved in ${basename(S.project.projectFile)}.` : 'Saved in Sumi\'s settings on this machine. Create a project (New Project…) to keep it with the folder.')
         )
       : null
   );
@@ -1110,7 +1110,7 @@ function renderWelcome() {
       'div',
       { class: 'welcome-inner' },
       el('img', { class: 'logo', src: 'icon.png', alt: '' }),
-      el('h1', {}, 'Writer'),
+      el('h1', {}, 'Sumi'),
       el('p', { class: 'muted' }, 'Write Markdown. Build with pandoc.'),
       el('div', { class: 'welcome-actions' },
         el('button', { class: 'btn btn-primary btn-lg', onclick: pickProject, html: `${icon('folderOpen')}<span>Open Project…</span>` }),

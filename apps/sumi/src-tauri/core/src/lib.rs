@@ -1,4 +1,4 @@
-//! Writer's rules for projects, paths and builds. Nothing here needs a window, so the
+//! Sumi's rules for projects, paths and builds. Nothing here needs a window, so the
 //! acceptance suite (`tests/features`) exercises it directly.
 
 pub mod access;

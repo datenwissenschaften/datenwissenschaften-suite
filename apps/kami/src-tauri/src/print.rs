@@ -1,5 +1,5 @@
 // Printers from the Windows spooler, and printing through WebView2's own print API: silent to a chosen
-// printer from Reader's print dialog, or the Windows print dialog.
+// printer from Kami's print dialog, or the Windows print dialog.
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tauri::WebviewWindow;
@@ -24,7 +24,9 @@ fn default_printer() -> Option<String> {
             return None;
         }
         let mut buf = vec![0u16; len as usize];
-        GetDefaultPrinterW(Some(PWSTR(buf.as_mut_ptr())), &mut len).as_bool().then(|| PWSTR(buf.as_mut_ptr()).to_string().ok())?
+        GetDefaultPrinterW(Some(PWSTR(buf.as_mut_ptr())), &mut len)
+            .as_bool()
+            .then(|| PWSTR(buf.as_mut_ptr()).to_string().ok())?
     }
 }
 
@@ -46,7 +48,11 @@ pub fn printers() -> Vec<Printer> {
         std::slice::from_raw_parts(buf.as_ptr().cast::<PRINTER_INFO_4W>(), count as usize)
             .iter()
             .filter_map(|p| p.pPrinterName.to_string().ok())
-            .map(|name| Printer { is_default: default.as_deref() == Some(name.as_str()), display_name: name.clone(), name })
+            .map(|name| Printer {
+                is_default: default.as_deref() == Some(name.as_str()),
+                display_name: name.clone(),
+                name,
+            })
             .collect()
     }
 }
@@ -92,7 +98,10 @@ pub async fn print(window: &WebviewWindow, opts: PrintOpts) -> PrintResult {
     if let Err(e) = started {
         reply(&tx, false, Some(e.to_string()));
     }
-    rx.await.unwrap_or(PrintResult { ok: false, reason: Some("Printing was interrupted".into()) })
+    rx.await.unwrap_or(PrintResult {
+        ok: false,
+        reason: Some("Printing was interrupted".into()),
+    })
 }
 
 unsafe fn start(controller: ICoreWebView2Controller, opts: PrintOpts, tx: Reply) -> windows::core::Result<()> {

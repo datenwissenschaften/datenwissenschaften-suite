@@ -1,30 +1,10 @@
 {
   // npm.cmd instead of npm, so the tasks work even when PowerShell's
-  // execution policy blocks npm.ps1.
+  // execution policy blocks npm.ps1. Open apps/sumi as the workspace folder.
   "version": "2.0.0",
   "tasks": [
-    {
-      "label": "Writer: start",
-      "type": "process",
-      "command": "npm.cmd",
-      "args": ["run", "start"],
-      "problemMatcher": [],
-      "group": { "kind": "build", "isDefault": true }
-    },
-    {
-      "label": "Writer: watch renderer",
-      "type": "process",
-      "command": "npm.cmd",
-      "args": ["run", "watch"],
-      "isBackground": true,
-      "problemMatcher": []
-    },
-    {
-      "label": "Writer: build installer",
-      "type": "process",
-      "command": "npm.cmd",
-      "args": ["run", "dist"],
-      "problemMatcher": []
-    }
+    { "label": "Sumi: start", "type": "process", "command": "npm.cmd", "args": ["run", "start"], "problemMatcher": [], "group": { "kind": "build", "isDefault": true } },
+    { "label": "Sumi: watch renderer", "type": "process", "command": "npm.cmd", "args": ["run", "watch"], "isBackground": true, "problemMatcher": [] },
+    { "label": "Sumi: build installer", "type": "process", "command": "npm.cmd", "args": ["run", "dist"], "problemMatcher": [] }
   ]
 }

@@ -1,0 +1,117 @@
+# Checks every push and pull request. Every push to main also publishes a signed prerelease
+# (vX.Y.Z-dev.N, never offered by the updater); a pushed vX.Y.Z tag publishes the stable release
+# that installed apps update to.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Gitleaks (whole history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/*/package-lock.json
+      - run: choco install make -y --no-progress
+      - run: make install-deps
+      - run: make check
+
+  release:
+    if: github.event_name == 'push'
+    needs: [secrets, check]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/*/package-lock.json
+      - run: choco install make -y --no-progress
+      - run: make install-deps
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            # Highest SemVer bump since the latest stable tag: major for breaking changes, minor for feat.
+            $tag = git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' 2>$null
+            if ($tag) {
+              $v = [version]$tag.TrimStart('v')
+              $log = git log "$tag..HEAD" --format='%s%n%b'
+              if ($log -match '^\w+(\(.+\))?!:|^BREAKING CHANGE:') { $base = "$($v.Major + 1).0.0" }
+              elseif ($log -match '^feat(\(.+\))?:') { $base = "$($v.Major).$($v.Minor + 1).0" }
+              else { $base = "$($v.Major).$($v.Minor).$($v.Build + 1)" }
+            } else {
+              $base = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+            }
+            $version = "$base-dev.$env:GITHUB_RUN_NUMBER"
+          }
+          (Get-Content Cargo.toml) -replace '^version = ".+"', "version = `"$version`"" | Set-Content Cargo.toml
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build signed installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: make dist
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $tag = "v$env:VERSION"
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
+          $files = @()
+          foreach ($app in 'Kami', 'Sumi') {
+            $exe = Get-Item "target/release/bundle/nsis/${app}_$($env:VERSION)_x64-setup.exe"
+            $files += $exe.FullName, "$($exe.FullName).sig"
+            $manifest = [ordered]@{
+              version = $env:VERSION
+              pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+              platforms = @{ 'windows-x86_64' = @{ signature = (Get-Content "$($exe.FullName).sig" -Raw).Trim(); url = "$base/$($exe.Name)" } }
+            }
+            $json = "$($app.ToLower()).json"
+            $manifest | ConvertTo-Json -Depth 5 | Set-Content $json
+            $files += $json
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            gh release create $tag @files --verify-tag --latest --generate-notes --title $tag
+          } else {
+            gh release create $tag @files --prerelease --target $env:GITHUB_SHA --generate-notes --title $tag
+          }

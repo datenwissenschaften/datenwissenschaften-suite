@@ -1,8 +1,7 @@
 {
-  "name": "datenwissenschaften-writer",
-  "productName": "Writer",
-  "version": "1.0.0",
-  "description": "Writer: a clean Markdown editor for pandoc projects (Tauri 2, Rust)",
+  "name": "sumi",
+  "productName": "Sumi",
+  "description": "Sumi: a clean Markdown editor for pandoc projects (Tauri 2, Rust)",
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",

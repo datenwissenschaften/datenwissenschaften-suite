@@ -1,7 +1,6 @@
 {
-  "name": "datenwissenschaften-reader",
-  "productName": "Reader",
-  "version": "2.0.0",
+  "name": "kami",
+  "productName": "Kami",
   "description": "A quiet, minimal PDF and image reader that fills forms, built on pdf.js",
   "private": true,
   "author": "Martin Franke",

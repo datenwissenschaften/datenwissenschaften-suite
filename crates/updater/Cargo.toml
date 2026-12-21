@@ -1,0 +1,12 @@
+[package]
+name = "suite-updater"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish = false
+description = "Quiet self-update for the suite's apps: download at start, install when the app exits"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-updater = "2"

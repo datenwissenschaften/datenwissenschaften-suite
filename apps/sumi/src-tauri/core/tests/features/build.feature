@@ -1,5 +1,5 @@
 Feature: Choosing the build
-  One button builds the project. Writer picks the build in order of preference.
+  One button builds the project. Sumi picks the build in order of preference.
 
   Scenario Outline: The build is chosen in order of preference
     Given a project folder "Book" containing "<files>"

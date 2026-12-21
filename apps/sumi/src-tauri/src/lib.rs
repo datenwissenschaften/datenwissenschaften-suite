@@ -1,4 +1,4 @@
-//! Writer's window: Tauri commands over the rules in `writer-core`, plus the file watcher,
+//! Sumi's window: Tauri commands over the rules in `sumi-core`, plus the file watcher,
 //! build processes, dialogs and settings. The UI lives in `../src` (CodeMirror in WebView2).
 
 mod claude;
@@ -14,14 +14,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{mpsc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+use sumi_core::access::Access;
+use sumi_core::pipeline::{self, Invocation, ProjectInfo};
+use sumi_core::target::{self, Target};
+use sumi_core::{envpath, project, tree};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
-use writer_core::access::Access;
-use writer_core::pipeline::{self, Invocation, ProjectInfo};
-use writer_core::target::{self, Target};
-use writer_core::{envpath, project, tree};
 
 const MAIN: &str = "main";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -261,7 +261,7 @@ async fn pick_folder(window: WebviewWindow) -> Option<String> {
 
 #[tauri::command]
 async fn pick_project(window: WebviewWindow) -> Option<String> {
-    let dialog = window.dialog().file().set_parent(&window).add_filter("Writer project", &[project::EXTENSION]);
+    let dialog = window.dialog().file().set_parent(&window).add_filter("Sumi project", &[project::EXTENSION]);
     dialog.blocking_pick_file().and_then(|f| f.into_path().ok()).map(|p| text(&p))
 }
 
@@ -309,7 +309,7 @@ fn classify(path: String) -> Target {
 
 #[tauri::command]
 fn open_folder(window: WebviewWindow, app: State<App>, root: String) -> Res<Opened> {
-    let root = writer_core::access::normalize(Path::new(&root));
+    let root = sumi_core::access::normalize(Path::new(&root));
     if !root.is_dir() {
         return Err(format!("{} is not a folder", root.display()));
     }
@@ -338,7 +338,7 @@ fn open_folder(window: WebviewWindow, app: State<App>, root: String) -> Res<Open
         s.remember_folder(&root);
         s.save();
     }
-    let _ = window.set_title(&format!("{name} — Writer"));
+    let _ = window.set_title(&format!("{name} — Sumi"));
     Ok(Opened {
         root: text(&root),
         name,
@@ -646,7 +646,7 @@ fn create_window(handle: &AppHandle) -> tauri::Result<WebviewWindow> {
     let dark = theme.as_deref() == Some("dark");
     let opener = handle.clone();
     let mut builder = WebviewWindowBuilder::new(handle, MAIN, WebviewUrl::App("index.html".into()))
-        .title("Writer")
+        .title("Sumi")
         .min_inner_size(720.0, 480.0)
         .decorations(false)
         .visible(false)
@@ -718,6 +718,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(suite_updater::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;
             let legacy = app.path().data_dir().ok().map(|d| d.join("Pandown").join("settings.json"));
@@ -762,5 +764,5 @@ pub fn run() {
             claude_stop,
         ])
         .run(tauri::generate_context!())
-        .expect("Writer failed to start");
+        .expect("Sumi failed to start");
 }

@@ -16,7 +16,7 @@ pub enum ProjectError {
         #[source]
         source: io::Error,
     },
-    #[error("{} is not a valid Writer project file: {source}", path.display())]
+    #[error("{} is not a valid Sumi project file: {source}", path.display())]
     Invalid {
         path: PathBuf,
         #[source]
@@ -24,7 +24,7 @@ pub enum ProjectError {
     },
 }
 
-/// Contents of a project file. Keys Writer does not know are kept in `extra`.
+/// Contents of a project file. Keys Sumi does not know are kept in `extra`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectFile {

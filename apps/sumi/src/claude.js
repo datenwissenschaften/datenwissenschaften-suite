@@ -6,7 +6,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { api } from './bridge.js';
 
-// Writer's colours (styles.css), so the terminal reads as part of the window.
+// Sumi's colours (styles.css), so the terminal reads as part of the window.
 const THEMES = {
   dark: {
     background: '#1b1c1f', foreground: '#d4d7dc', cursor: '#5b9cf8', cursorAccent: '#1b1c1f',
