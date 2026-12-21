@@ -153,9 +153,16 @@ Martin chose all of the following in interviews (2026-12-21). Items are removed 
 
 ## Open items
 
-- [ ] Toki: core rules with Gherkin, RED then GREEN.
-- [ ] Toki: app (screens, PDF via PrintToPdf), installer, icon (Codex, done: clock).
-- [ ] Tomo: app (tray, pop-up, hotkeys, Klaus panel), installer, icon (Codex).
-- [ ] Suite: the Makefile, CI release manifests (`toki.json`, `tomo.json`) and README cover all four apps.
+- [ ] Toki: things only checked by Gherkin so far, not by hand in the app:
+  - the native dialogs: image and folder pickers, *Move data to…*, *Open another data file…*;
+  - editing week cells by hand;
+  - falling back to Documents when a customer has no report folder.
+
+  Martin's first real report is the check.
+- [ ] Tomo: the switching paths are only verified in test mode. Next action: the cutover with Martin (below):
+  - fan and power changes, output switching, mic keeping and mute;
+  - window placement, hotkeys, the status API, the question window, notifications, GPU preferences, the disk alarm;
+  - the real `claude-home.cmd` panel.
+- [ ] Tomo: the pop-up re-renders about every 3 s while the bridge runs, so a click can be lost during a re-render. Next action: only patch the values that changed.
 - [ ] Updater: its scenarios were checked by hand against a local server on 2026-12-21 (all four passed). No automated runner yet.
 - [ ] Cutover and removal of the old tools (above).
