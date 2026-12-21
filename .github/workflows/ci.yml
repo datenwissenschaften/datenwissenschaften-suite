@@ -70,7 +70,7 @@ jobs:
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } else {
             # Highest SemVer bump since the latest stable tag: major for breaking changes, minor for feat.
-            $tag = git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' 2>$null
+            $tag = git tag --merged HEAD --list 'v*' --sort=-v:refname | Where-Object { $_ -notmatch '-' } | Select-Object -First 1
             if ($tag) {
               $v = [version]$tag.TrimStart('v')
               $log = git log "$tag..HEAD" --format='%s%n%b'
