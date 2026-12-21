@@ -1,5 +1,5 @@
-//! Klaus (the drop-down Claude Code panel) as a section of Tomo. A frameless panel at the top of the
-//! monitor under the mouse, 55 % of its height, running `~/.claude/launchers/claude-home.cmd` with
+//! Kumo (雲, cloud; formerly the Electron Klaus): the drop-down Claude Code panel as a section of
+//! Tomo. A frameless panel at the top of the monitor under the mouse, 55 % of its height, running `~/.claude/launchers/claude-home.cmd` with
 //! `CLAUDE_PANEL=1` (the Claude Code hooks then block shutdown while it works). Closing only hides it.
 
 pub mod commands;
@@ -52,7 +52,7 @@ fn command() -> CommandBuilder {
 
 fn build(handle: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window = WebviewWindowBuilder::new(handle, LABEL, WebviewUrl::App("panel.html".into()))
-        .title("Klaus")
+        .title("Kumo")
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)
@@ -68,7 +68,7 @@ fn build(handle: &AppHandle) -> tauri::Result<WebviewWindow> {
             api.prevent_close();
             let _ = w.hide();
         }
-        WindowEvent::Focused(false) => *lock(&h.state::<crate::state::Tomo>().klaus.last_blur) = Some(Instant::now()),
+        WindowEvent::Focused(false) => *lock(&h.state::<crate::state::Tomo>().kumo.last_blur) = Some(Instant::now()),
         _ => {}
     });
     Ok(window)
@@ -93,10 +93,10 @@ pub fn toggle(handle: &AppHandle) {
             Some(w) => w,
             None => match build(&handle) {
                 Ok(w) => w,
-                Err(e) => return log::line(&format!("Klaus panel failed: {e}")),
+                Err(e) => return log::line(&format!("Kumo panel failed: {e}")),
             },
         };
-        let blurred = lock(&handle.state::<crate::state::Tomo>().klaus.last_blur).is_some_and(|t| t.elapsed() < BLUR_GRACE);
+        let blurred = lock(&handle.state::<crate::state::Tomo>().kumo.last_blur).is_some_and(|t| t.elapsed() < BLUR_GRACE);
         if window.is_visible().unwrap_or(false) && (window.is_focused().unwrap_or(false) || blurred) {
             let _ = window.hide();
         } else {

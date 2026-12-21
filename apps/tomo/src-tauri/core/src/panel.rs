@@ -1,4 +1,4 @@
-//! Where the Klaus panel docks: the top of the work area of the monitor under the mouse.
+//! Where the Kumo panel docks: the top of the work area of the monitor under the mouse.
 
 use crate::ichi::Rect;
 

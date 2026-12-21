@@ -4,7 +4,7 @@ version.workspace = true
 authors.workspace = true
 license.workspace = true
 edition.workspace = true
-description = "Tomo: one tray companion for Shizuka, Kanade, Ichi and Klaus"
+description = "Tomo: one tray companion for Shizuka, Kanade, Ichi and Kumo"
 publish = false
 
 [lib]

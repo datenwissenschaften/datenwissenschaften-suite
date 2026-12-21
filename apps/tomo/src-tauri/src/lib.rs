@@ -1,12 +1,12 @@
 //! Tomo (友, "companion"): one tray app for Shizuka (fans and power), Kanade (sound), Ichi (window
-//! placement) and Klaus (the Claude Code panel). The decisions live in `tomo-core`; this crate reads
+//! placement) and Kumo (the Claude Code panel). The decisions live in `tomo-core`; this crate reads
 //! Windows and carries them out. Every section starts off (test mode) until switched on in the pop-up.
 
 mod commands;
 mod hotkeys;
 mod ichi;
 mod kanade;
-mod klaus;
+mod kumo;
 mod log;
 mod popup;
 mod shizuka;
@@ -37,13 +37,13 @@ pub fn run() {
             commands::kanade_pick,
             commands::kanade_mute,
             commands::quit,
-            klaus::commands::panel_start,
-            klaus::commands::panel_write,
-            klaus::commands::panel_resize,
-            klaus::commands::panel_stop,
-            klaus::commands::panel_toggle,
-            klaus::commands::panel_restart,
-            klaus::commands::open_link,
+            kumo::commands::panel_start,
+            kumo::commands::panel_write,
+            kumo::commands::panel_resize,
+            kumo::commands::panel_stop,
+            kumo::commands::panel_toggle,
+            kumo::commands::panel_restart,
+            kumo::commands::open_link,
         ])
         .build(tauri::generate_context!())
         .expect("Tomo failed to start")

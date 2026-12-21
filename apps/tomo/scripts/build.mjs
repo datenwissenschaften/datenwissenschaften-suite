@@ -1,4 +1,4 @@
-// Bundles the pop-up, the Klaus panel and the question window into dist/, which Tauri serves.
+// Bundles the pop-up, the Kumo panel and the question window into dist/, which Tauri serves.
 // `--watch` rebuilds on change.
 import * as esbuild from 'esbuild';
 import { copyFile, mkdir } from 'node:fs/promises';

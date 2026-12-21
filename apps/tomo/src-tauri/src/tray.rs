@@ -3,11 +3,13 @@
 
 use crate::kanade::Action;
 use crate::state::{lock, Tomo};
-use crate::{klaus, log, popup, tray_icon};
+use crate::{kumo, log, popup, tray_icon};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_notification::NotificationExt;
+use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
+use winreg::RegKey;
 
 pub use crate::tray_look::{fan_tip, set_muted, set_tier, sound_tip, Look};
 
@@ -31,7 +33,37 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
         })
         .on_menu_event(|handle, event| on_menu(handle, event.id.as_ref()))
         .build(handle)?;
+    std::thread::spawn(pin_next_to_clock);
     Ok(())
+}
+
+/// Windows 11 hides new tray icons in the overflow. Once Explorer has listed Tomo under
+/// NotifyIconSettings, mark it promoted, unless the user already chose (IsPromoted 0 means they hid it).
+fn pin_next_to_clock() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let root = RegKey::predef(HKEY_CURRENT_USER);
+    for _ in 0..10 {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let Ok(settings) = root.open_subkey(r"Control Panel\NotifyIconSettings") else {
+            continue;
+        };
+        for name in settings.enum_keys().flatten() {
+            let Ok(key) = settings.open_subkey_with_flags(&name, KEY_READ | KEY_SET_VALUE) else {
+                continue;
+            };
+            let path: String = key.get_value("ExecutablePath").unwrap_or_default();
+            if !path.eq_ignore_ascii_case(&exe.to_string_lossy()) {
+                continue;
+            }
+            if key.get_value::<u32, _>("IsPromoted").is_err() {
+                match key.set_value("IsPromoted", &1u32) {
+                    Ok(()) => log::line("tray icon pinned next to the clock"),
+                    Err(e) => log::line(&format!("tray icon could not be pinned: {e}")),
+                }
+            }
+            return;
+        }
+    }
 }
 
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -42,7 +74,7 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
         handle,
         &[
             &item("open", "Open Tomo", true)?,
-            &item("panel", "Klaus panel\tCtrl+Alt+K", true)?,
+            &item("panel", "Kumo panel\tCtrl+Alt+K", true)?,
             &line()?,
             &item("mode:auto", "Auto", s.shizuka)?,
             &item("mode:quiet", "Quiet", s.shizuka)?,
@@ -67,7 +99,7 @@ fn on_menu(handle: &AppHandle, id: &str) {
             Ok(())
         }
         "panel" => {
-            klaus::toggle(handle);
+            kumo::toggle(handle);
             Ok(())
         }
         "next" => tomo.kanade.send(Action::Next),

@@ -4,7 +4,7 @@ members = ["apps/kami/src-tauri", "apps/sumi/src-tauri", "apps/sumi/src-tauri/co
 
 # One version for the whole suite: both apps are released together under one tag.
 [workspace.package]
-version = "3.2.0"
+version = "3.3.0"
 authors = ["Martin Franke"]
 license = "MIT"
 edition = "2021"

@@ -10,25 +10,27 @@ WebView2 (`src/`).
 | Shizuka (静か) | Fan | the Python Shizuka | Picks the ASUS fan profile and Windows power mode from CPU load and learns how much noise is fine where |
 | Kanade (奏) | Audio | `kanade.pyw` | Switches the sound output, keeps the microphone as the default, mutes it |
 | Ichi (位置) | Windows | `ichi.pyw` | Opens chosen apps maximized on a chosen display |
-| Klaus | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
+| Kumo (雲) | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
 
 - **Tray icon:** left click opens the pop-up, right click has a menu (modes, feedback, next output,
   mute, the panel, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
   and a red badge a muted microphone.
+  Tomo pins its icon next to the clock on its first start (Windows 11 hides new icons in the
+  overflow); if you move it into the overflow yourself, it stays there.
 - **Test mode:** every section starts **off**, with its hotkeys unregistered, until it is switched on
   in its tab. While a section is off, the old tool stays in charge and Tomo only shows readings
   (bridge telemetry, audio devices, displays and rules). The switches live in
   `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
 
   ```json
-  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "klaus": false } }
+  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false } }
   ```
 
   A file Tomo can't read (unknown keys, broken JSON) is refused: everything stays off and the pop-up
   says why.
 - **Autostart:** the installer adds an HKCU Run entry (`Tomo`); the uninstaller removes it.
 - **Self-updating:** `suite-updater` downloads a new release at start and installs it only when Tomo
-  exits, so never while the Klaus panel is open.
+  exits, so never while the Kumo panel is open.
 - **Log:** `%LOCALAPPDATA%\com.datenwissenschaften.tomo\tomo.log`.
 
 ## Shortcuts (only while their section is on)
@@ -37,7 +39,7 @@ WebView2 (`src/`).
 | --- | --- |
 | Ctrl+Alt+F11 | Kanade: next output (for all roles, so calls follow) |
 | Ctrl+Alt+M | Kanade: mute or unmute the microphone |
-| Ctrl+Alt+K | Klaus: show or hide the panel |
+| Ctrl+Alt+K | Kumo: show or hide the panel |
 
 In the panel: Ctrl+C copies a selection, Ctrl+V or a right click pastes, Shift+Enter is a new line,
 Ctrl + / − / 0 zoom, Enter after Claude exits starts it again.
@@ -94,7 +96,7 @@ Displays: `portrait` (taller than wide), `primary`, `laptop` (the one non-primar
 once, checked again after 0.4, 1.2 and 3 s (Electron apps restore their own bounds), so moving it by
 hand afterwards sticks. A display that isn't connected leaves the window where it opened.
 
-## Klaus (Panel)
+## Kumo (Panel)
 
 A frameless panel at the top of the monitor under the mouse, 55 % of its height. It runs
 `%USERPROFILE%\.claude\launchers\claude-home.cmd` in a pseudo console with `CLAUDE_PANEL=1` (Claude
@@ -106,7 +108,7 @@ The pop-up's *Show panel* also works while the section is off; the section switc
 
 - `shizukaw` and `kanade --list` (Kanso: no CLI scripts). Their functions are the pop-up and the status API.
 - Scrolling on the Seelen toolbar item (Seelen UI is uninstalled).
-- Klaus's WebGL renderer option (the DOM renderer is the one in use).
+- Kumo's WebGL renderer option (the DOM renderer is the one in use).
 
 ## Cutover (with Martin)
 
@@ -133,6 +135,6 @@ See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` 
   rules, control loop, audio situation, disk alarm and settings; Kanade's output cycling, name cleaning
   and config; Ichi's display selection and rules; the panel's place; Tomo's section switches. Specified
   in `tests/features/*.feature` (cucumber-rs), plus a property test that biases stay within ±1.5.
-- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `klaus/`), the tray, the
+- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`), the tray, the
   pop-up, hotkeys and the settings file.
-- `src/`: the pop-up (`popup.js`), the Klaus panel (`panel.js`, xterm) and the question window (`ask.js`).
+- `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm) and the question window (`ask.js`).

@@ -106,7 +106,7 @@ function windows() {
 
 function panel() {
   return [
-    sectionSwitch('klaus', 'Klaus', 'Klaus'),
+    sectionSwitch('kumo', 'Kumo', 'Klaus'),
     el('div', { class: 'row' },
       el('button', { onclick: () => run('panel_toggle') }, 'Show panel'),
       el('button', { onclick: () => run('panel_restart') }, 'Restart Claude')),
@@ -129,7 +129,7 @@ function render() {
   mode.className = `pill${anyOn ? '' : ' test'}`;
   if (data.settingsError) showError(data.settingsError);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  document.getElementById('view').replaceChildren(...[VIEWS[tab]()].flat());
+  document.getElementById('view').replaceChildren(...[VIEWS[tab]()].flat(Infinity));
 }
 
 async function refresh() {

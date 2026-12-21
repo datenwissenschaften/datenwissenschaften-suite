@@ -10,7 +10,7 @@ type Res<T> = Result<T, String>;
 /// Starts Claude Code; a running session ends first.
 #[tauri::command]
 pub fn panel_start(handle: AppHandle, tomo: State<Tomo>, id: u32, cols: u16, rows: u16) -> Res<()> {
-    let mut slot = lock(&tomo.klaus.session);
+    let mut slot = lock(&tomo.kumo.session);
     *slot = None;
     *slot = Some(pty::start(&handle, id, &home(), command(), cols, rows)?);
     Ok(())
@@ -18,17 +18,17 @@ pub fn panel_start(handle: AppHandle, tomo: State<Tomo>, id: u32, cols: u16, row
 
 #[tauri::command]
 pub fn panel_write(tomo: State<Tomo>, data: String) -> Res<()> {
-    lock(&tomo.klaus.session).as_mut().map_or(Ok(()), |s| s.write(&data).map_err(|e| e.to_string()))
+    lock(&tomo.kumo.session).as_mut().map_or(Ok(()), |s| s.write(&data).map_err(|e| e.to_string()))
 }
 
 #[tauri::command]
 pub fn panel_resize(tomo: State<Tomo>, cols: u16, rows: u16) -> Res<()> {
-    lock(&tomo.klaus.session).as_ref().map_or(Ok(()), |s| s.resize(cols, rows))
+    lock(&tomo.kumo.session).as_ref().map_or(Ok(()), |s| s.resize(cols, rows))
 }
 
 #[tauri::command]
 pub fn panel_stop(tomo: State<Tomo>) {
-    *lock(&tomo.klaus.session) = None;
+    *lock(&tomo.kumo.session) = None;
 }
 
 #[tauri::command]

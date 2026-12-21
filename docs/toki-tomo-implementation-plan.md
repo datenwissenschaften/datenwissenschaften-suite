@@ -7,7 +7,7 @@ This plan covers two apps joining the Datenwissenschaften Suite next to Kami and
   - Shizuka (fan and power);
   - Kanade (audio switch);
   - Ichi (window placement);
-  - Klaus (drop-down Claude Code panel).
+  - Klaus (drop-down Claude Code panel), renamed Kumo (雲, cloud) on 2026-12-21.
 
 Martin chose all of the following in interviews (2026-12-21). Items are removed from this plan once they are verified. When no open items remain, the file is deleted and its lasting decisions move to the READMEs.
 
@@ -117,7 +117,7 @@ Martin chose all of the following in interviews (2026-12-21). Items are removed 
 
 - **One process:** a tray icon next to the clock, a pop-up window (sections Fan, Audio, Windows, Panel) and global hotkeys.
 - **Autostart:** an HKCU Run entry made by the installer.
-- **Self-updating:** `suite-updater`, but installing only on exit or when idle, never while the Klaus panel is open.
+- **Self-updating:** `suite-updater`, but installing only on exit or when idle, never while the Kumo panel is open.
 - **Shizuka (fan and power):**
   - Port the Python logic:
     - `brain.py`: the governor, model and asking rules, moved into `tomo-core` behind Gherkin and property tests;
@@ -138,7 +138,7 @@ Martin chose all of the following in interviews (2026-12-21). Items are removed 
   - `SetWinEventHook(EVENT_OBJECT_SHOW)` with rules from `%LOCALAPPDATA%\Ichi\rules.json`;
   - display selectors portrait, primary, laptop, left and right;
   - checks again at 0.4, 1.2 and 3 s.
-- **Klaus (panel):**
+- **Kumo, formerly Klaus (panel):**
   - Ctrl+Alt+K shows or hides a frameless panel at the top of the monitor under the mouse, at 55 % of its height.
   - The panel runs `~/.claude/launchers/claude-home.cmd` in a pty with `CLAUDE_PANEL=1`. Enter after an exit restarts it.
   - Font: JetBrainsMono NFM 13, xterm with the DOM renderer.

@@ -9,7 +9,9 @@ pub struct Sections {
     pub shizuka: bool,
     pub kanade: bool,
     pub ichi: bool,
-    pub klaus: bool,
+    /// The panel; `klaus` is its name in settings files written before the rename.
+    #[serde(alias = "klaus")]
+    pub kumo: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,7 +20,7 @@ pub struct Settings {
     pub sections: Sections,
 }
 
-pub const SECTIONS: [&str; 4] = ["shizuka", "kanade", "ichi", "klaus"];
+pub const SECTIONS: [&str; 4] = ["shizuka", "kanade", "ichi", "kumo"];
 
 impl Settings {
     /// No file means first start (all off); a file that doesn't parse is refused.
@@ -35,7 +37,7 @@ impl Settings {
             "shizuka" => self.sections.shizuka,
             "kanade" => self.sections.kanade,
             "ichi" => self.sections.ichi,
-            "klaus" => self.sections.klaus,
+            "kumo" => self.sections.kumo,
             _ => false,
         }
     }
@@ -46,7 +48,7 @@ impl Settings {
             "shizuka" => &mut self.sections.shizuka,
             "kanade" => &mut self.sections.kanade,
             "ichi" => &mut self.sections.ichi,
-            "klaus" => &mut self.sections.klaus,
+            "kumo" => &mut self.sections.kumo,
             _ => return Err(format!("There is no section {section}.")),
         };
         *slot = on;

@@ -1,5 +1,5 @@
-// The Klaus panel: Claude Code in xterm.js (DOM renderer). The backend (src-tauri/src/klaus) owns the
-// process; this side draws it and sends keys. Ported from Klaus's renderer and Sumi's claude.js.
+// The Kumo panel: Claude Code in xterm.js (DOM renderer). The backend (src-tauri/src/kumo) owns the
+// process; this side draws it and sends keys. Ported from the Electron Klaus's renderer and Sumi's claude.js.
 
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
