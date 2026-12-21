@@ -40,6 +40,7 @@ export const api = {
 
   build: (file) => invoke('build_run', { file }),
   cancelBuild: () => invoke('build_cancel'),
+  sign: (pdf) => invoke('sign_pdf', { pdf }),
 
   claudeStart: (id, cols, rows) => invoke('claude_start', { id, cols, rows }),
   claudeWrite: (data) => invoke('claude_write', { data }),

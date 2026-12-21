@@ -834,12 +834,13 @@ function renderProjectInfo() {
 
 // ------------------------------------------------------------------- Build
 
+/** Runs the build; resolves to whether it succeeded. */
 async function runBuild() {
   if (S.building) {
     api.cancelBuild();
-    return;
+    return false;
   }
-  if (!S.root && !S.active) return;
+  if (!S.root && !S.active) return false;
   await saveAll();
   S.building = true;
   $('#bp-log').textContent = '';
@@ -869,6 +870,29 @@ async function runBuild() {
       else reloadPreview();
     } else if (match && !S.settings.previewDismissed) showPreview(match);
   }
+  return ok;
+}
+
+/** Builds, then signs the current file's PDF with the signing service (Settings → Signing);
+ *  the signed copy lands in a "signed" folder beside the output, e.g. _build/signed/policy.pdf. */
+async function runSign() {
+  if (S.building || S.signing || !S.active) return;
+  if (!(await runBuild())) return;
+  const pdf = matchingOutput(S.active.path, (f) => /[\\/]signed[\\/][^\\/]+$/i.test(f.path));
+  if (!pdf) return toast(`No PDF found for ${basename(S.active.path)}.`, 'error');
+  S.signing = true;
+  $('#btn-sign').disabled = true;
+  try {
+    const signed = await api.sign(pdf);
+    toast(`Signed: ${S.root && signed.startsWith(S.root) ? signed.slice(S.root.length + 1) : signed}`, 'success', 4000);
+    await refreshTree();
+    showPreview(signed);
+  } catch (e) {
+    toast(cleanError(e), 'error', 8000);
+  } finally {
+    S.signing = false;
+    $('#btn-sign').disabled = false;
+  }
 }
 
 function appendLog(text) {
@@ -887,8 +911,8 @@ function toggleBuildPanel(force) {
 // ----------------------------------------------------------------- Preview
 
 /** Picks the output that belongs to a source file, e.g. 01-daily.md → output/daily.pdf. */
-function matchingOutput(src) {
-  const outputs = flatFiles().filter((f) => /\.pdf$/i.test(f.name));
+function matchingOutput(src, skip = () => false) {
+  const outputs = flatFiles().filter((f) => /\.pdf$/i.test(f.name) && !skip(f));
   if (!outputs.length) return null;
   const base = basename(src).replace(/\.[^.]+$/, '').toLowerCase();
   const stripped = base.replace(/^\d+[-_. ]*/, '');
@@ -1064,6 +1088,8 @@ function openSettings() {
   const custom = S.project?.build?.kind === 'custom' ? S.project.build.command : '';
   const detected = S.project?.build && S.project.build.kind !== 'custom' ? S.project.build.label : 'pandoc {file} -o output/{name}.pdf';
   const cmdInput = el('input', { class: 'input mono', value: custom, placeholder: `Detected: ${detected}`, spellcheck: 'false' });
+  const signUrl = el('input', { class: 'input mono', value: s.signUrl || '', placeholder: 'https://sign.example.com', spellcheck: 'false' });
+  const signToken = el('input', { class: 'input mono', type: 'password', value: s.signToken || '', autocomplete: 'off' });
 
   const body = el(
     'div',
@@ -1085,13 +1111,24 @@ function openSettings() {
           el('p', { class: 'hint' }, 'Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.'),
           el('p', { class: 'hint' }, S.project?.projectFile ? `Saved in ${basename(S.project.projectFile)}.` : 'Saved in Sumi\'s settings on this machine. Create a project (New Project…) to keep it with the folder.')
         )
-      : null
+      : null,
+    el('h3', {}, 'Signing'),
+    el('div', { class: 'field' }, el('label', {}, 'Signing service'), signUrl),
+    el(
+      'div',
+      { class: 'field' },
+      el('label', {}, 'Signing token'),
+      signToken,
+      el('p', { class: 'hint' }, 'The Sign button builds the file and signs its PDF here; the signed copy goes into a "signed" folder beside the output. Saved in Sumi\'s settings on this machine only.')
+    )
   );
   modal({
     title: 'Settings',
     body,
     actions: [{ label: 'Done', primary: true, id: 'done' }],
     onClose: async () => {
+      const sign = { signUrl: signUrl.value.trim(), signToken: signToken.value.trim() };
+      if (sign.signUrl !== (s.signUrl || '') || sign.signToken !== (s.signToken || '')) await updateSettings(sign);
       if (S.root && cmdInput.value.trim() !== custom) {
         S.project = await api.setBuildCommand(S.root, cmdInput.value.trim());
         S.settings = await api.getSettings();
@@ -1221,6 +1258,7 @@ function wire() {
   syncMaximized();
   $('#btn-preview').innerHTML = icon('preview');
   $('#btn-claude').innerHTML = icon('sparkles');
+  $('#btn-sign').innerHTML = icon('signature');
   $('.cl-title').innerHTML = `${icon('sparkles')}<span>Claude</span>`;
   $('#cl-restart').innerHTML = icon('refresh');
   $('#cl-close').innerHTML = icon('x');
@@ -1239,6 +1277,7 @@ function wire() {
   $('#btn-sidebar').onclick = () => updateSettings({ sidebarHidden: !S.settings.sidebarHidden });
   $('#btn-preview').onclick = togglePreview;
   $('#btn-claude').onclick = toggleClaude;
+  $('#btn-sign').onclick = runSign;
   $('#cl-close').onclick = toggleClaude;
   $('#cl-restart').onclick = () => S.root && claude.start();
   $('#btn-theme').onclick = () => updateSettings({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' });

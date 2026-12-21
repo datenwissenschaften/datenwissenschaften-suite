@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use sumi_core::access::Access;
 use sumi_core::pipeline::{self, Invocation, ProjectInfo};
 use sumi_core::target::{self, Target};
-use sumi_core::{envpath, project, tree};
+use sumi_core::{envpath, project, sign, tree};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -482,6 +482,57 @@ fn open_url(handle: AppHandle, url: String) -> Res<()> {
     handle.opener().open_url(url, None::<&str>).map_err(err)
 }
 
+// ------------------------------------------------------------------ commands: sign
+
+/// Signs a built PDF with the owner's signing service (Settings → Signing: `signUrl`, `signToken`)
+/// and writes the signed copy beside the build output (`sign::signed_path`). Returns its path.
+#[tauri::command]
+async fn sign_pdf(app: State<'_, App>, pdf: String) -> Res<String> {
+    let root = app.root().ok_or("Open a project folder first.")?;
+    let source = app.access().check_manage(Path::new(&pdf)).map_err(err)?;
+    let target = sign::signed_path(&root, &source).map_err(err)?;
+    let (url, token) = {
+        let settings = app.settings();
+        let get = |key: &str| settings.value()[key].as_str().unwrap_or("").trim().trim_end_matches('/').to_string();
+        (get("signUrl"), get("signToken"))
+    };
+    if url.is_empty() || token.is_empty() {
+        return Err("Add the signing service and its token in Settings → Signing.".into());
+    }
+    let pdf_bytes = std::fs::read(&source).map_err(err)?;
+    let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let boundary = format!(
+        "sumi-{:x}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    );
+    // reqwest comes with Tauri's updater, which brings rustls without choosing its crypto; install ring as the updater
+    // itself does (aws-lc-rs, the non-deprecated choice, would add a C toolchain to the build)
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let response = reqwest::Client::new()
+        .post(format!("{url}/api/sign"))
+        .bearer_auth(&token)
+        .header(reqwest::header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
+        .body(sign::form(&boundary, &name, &pdf_bytes))
+        .timeout(Duration::from_secs(60))
+        .send()
+        .await
+        .map_err(|e| format!("Not signed: can't reach {url}: {e}"))?;
+    let status = response.status().as_u16();
+    let body = response.bytes().await.map_err(err)?;
+    if status != 200 || !body.starts_with(b"%PDF") {
+        return Err(sign::refusal(status, &String::from_utf8_lossy(&body)));
+    }
+    if let Some(dir) = target.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    std::fs::write(&target, &body).map_err(err)?;
+    Ok(text(&target))
+}
+
 // ------------------------------------------------------------------ commands: build
 
 #[derive(Serialize)]
@@ -758,6 +809,7 @@ pub fn run() {
             open_url,
             build_run,
             build_cancel,
+            sign_pdf,
             claude_start,
             claude_write,
             claude_resize,

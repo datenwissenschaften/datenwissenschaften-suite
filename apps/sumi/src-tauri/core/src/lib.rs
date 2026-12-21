@@ -5,6 +5,7 @@ pub mod access;
 pub mod envpath;
 pub mod pipeline;
 pub mod project;
+pub mod sign;
 pub mod target;
 pub mod tree;
 pub mod utf8;

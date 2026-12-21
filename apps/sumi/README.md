@@ -15,6 +15,10 @@ CodeMirror in WebView2 (`src/`).
   the command line, drag and drop or *Open Markdown File…*, also when no project is open.
 - **Build + PDF preview**: one button runs the project's build. The PDF that belongs to the
   current file opens beside it (`01-daily.md` → `output/daily.pdf`) and reloads after every build.
+- **Sign**: builds, then sends the current file's PDF to a signing service (`POST <service>/api/sign`
+  with a bearer token, set in Settings → Signing) and saves the answer in a `signed` folder beside
+  the output (`_build/output/policy.pdf` → `_build/signed/policy.pdf`). The service's refusals show
+  as messages. Sumi keeps the URL and token in its own settings, never in the project.
 
 ## Project files
 

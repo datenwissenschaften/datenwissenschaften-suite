@@ -8,6 +8,7 @@ use std::path::{PathBuf, MAIN_SEPARATOR_STR};
 use sumi_core::access::Access;
 use sumi_core::pipeline::{self, Invocation, Plan, ProjectInfo};
 use sumi_core::project::{self, Session};
+use sumi_core::sign;
 use sumi_core::target::{self, Target};
 use sumi_core::tree::{self, Node};
 use tempfile::TempDir;
@@ -26,6 +27,9 @@ struct W {
     info: Option<ProjectInfo>,
     plan: Option<Option<Plan>>,
     tree: Vec<Node>,
+    signed: Option<Result<PathBuf, String>>,
+    form: Vec<u8>,
+    shown: String,
 }
 
 impl W {
@@ -42,6 +46,9 @@ impl W {
             info: None,
             plan: None,
             tree: Vec::new(),
+            signed: None,
+            form: Vec::new(),
+            shown: String::new(),
         }
     }
 
@@ -395,6 +402,50 @@ fn dir_contains(w: &mut W, dir: String, expected: String) {
     };
     let got: Vec<&str> = children.iter().map(Node::name).collect();
     assert_eq!(got, list(&expected));
+}
+
+// ------------------------------------------------------------------ signing
+
+const PDF: &[u8] = b"%PDF-1.7 a policy";
+
+#[when(expr = "{string} is to be signed")]
+fn to_be_signed(w: &mut W, pdf: String) {
+    let root = w.access.root().expect("a project is open").to_path_buf();
+    w.signed = Some(sign::signed_path(&root, &w.path(&pdf)).map_err(|e| e.to_string()));
+}
+
+#[then(expr = "the signed copy is {string}")]
+fn signed_copy(w: &mut W, expected: String) {
+    let want = w.path(&expected);
+    assert_eq!(w.signed.clone().expect("signing was tried"), Ok(want));
+}
+
+#[then(expr = "signing is refused with {string}")]
+fn signing_refused(w: &mut W, text: String) {
+    let got = w.signed.clone().expect("signing was tried").expect_err("signing should be refused");
+    assert!(got.contains(&text), "{got:?} lacks {text:?}");
+}
+
+#[when(expr = "the request for {string} is built with the boundary {string}")]
+fn request_built(w: &mut W, name: String, boundary: String) {
+    w.form = sign::form(&boundary, &name, PDF);
+}
+
+#[then(expr = "the request body is the form field {string} named {string} holding the PDF, closed by {string}")]
+fn request_body(w: &mut W, field: String, name: String, boundary: String) {
+    let head = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{name}\"\r\nContent-Type: application/pdf\r\n\r\n");
+    let want = [head.as_bytes(), PDF, format!("\r\n--{boundary}--\r\n").as_bytes()].concat();
+    assert_eq!(String::from_utf8_lossy(&w.form), String::from_utf8_lossy(&want));
+}
+
+#[when(expr = "the service answers {int} with {string}")]
+fn service_answers(w: &mut W, status: u16, body: String) {
+    w.shown = sign::refusal(status, &body);
+}
+
+#[then(expr = "Sumi shows {string}")]
+fn sumi_shows(w: &mut W, message: String) {
+    assert_eq!(w.shown, message);
 }
 
 fn main() {
