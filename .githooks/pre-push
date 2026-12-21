@@ -1,0 +1,3 @@
+#!/bin/sh
+# No push before the secret scan ran and passed (Kanso). Enabled by `make install-deps`.
+exec make secrets

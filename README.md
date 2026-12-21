@@ -33,12 +33,13 @@ Needs Node 22, Rust (`winget install Rustlang.Rustup`), the MSVC build tools and
 (`winget install ezwinports.make`).
 
 ```powershell
-make install-deps   # locked npm install for every app
+make install-deps   # locked npm install for every app; enables the pre-push secret scan
 make kami           # run Kami from source (debug builds never self-update)
 make sumi           # run Sumi from source
 make toki           # run Toki from source
 make tomo           # run Tomo from source (test mode)
 make check          # rustfmt, Clippy, the Gherkin acceptance suite and unit tests
+make secrets        # gitleaks over the whole history (runs before every push; needs gitleaks 8.30.1)
 make dist           # all installers in target\release\bundle\nsis (needs the signing key, below)
 make install        # build and install all for the current user, silently
 ```

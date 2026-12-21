@@ -1,9 +1,10 @@
 # Datenwissenschaften Suite: run, test and check the apps. Calls the project's own tools (npm, Tauri CLI, cargo).
 # Works with make from cmd or PowerShell (e.g. `winget install ezwinports.make`).
 
-.PHONY: install-deps kami sumi toki tomo build test check fmt lint dist install
+.PHONY: install-deps kami sumi toki tomo build test check fmt lint secrets dist install
 
-install-deps:   ## locked npm install for every app
+install-deps:   ## locked npm install for every app, and the pre-push secret scan
+	git config core.hooksPath .githooks
 	cd apps/kami && npm ci
 	cd apps/sumi && npm ci
 	cd apps/toki && npm ci
@@ -36,6 +37,11 @@ fmt:            ## format the Rust code
 
 lint:           ## Clippy on all crates, warnings are errors
 	cargo clippy --workspace --locked --all-targets -- -D warnings
+
+# The pre-push hook runs this, so nothing reaches the public repo unscanned. A missing gitleaks fails
+# like a finding. CI scans again with the same pinned version (8.30.1), but only after the push.
+secrets:        ## Gitleaks over the whole history
+	gitleaks git . --redact --no-banner
 
 check: build    ## everything CI runs
 	cargo fmt --all --check
