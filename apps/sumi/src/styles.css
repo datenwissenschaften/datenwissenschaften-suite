@@ -387,6 +387,17 @@ kbd { font-family: var(--font-ui); font-size: 11px; padding: 1px 6px; border-rad
 .bp-status.is-error { color: var(--error); }
 #bp-log { flex: 1; margin: 0; padding: 10px 14px; overflow: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; color: var(--text-soft); white-space: pre-wrap; user-select: text; }
 
+/* ------------------------------------------------------------ Claude panel */
+
+.hresizer { height: 5px; margin: -3px 0; cursor: row-resize; position: relative; z-index: 5; flex: none; }
+.hresizer:hover, body.is-resizing-rows .hresizer { background: var(--accent-soft); }
+body.is-resizing-rows { cursor: row-resize; }
+body.is-resizing-rows iframe { pointer-events: none; }
+.claude-panel { flex: none; min-height: 140px; display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--panel); }
+.cl-term { flex: 1; min-height: 0; padding: 8px 6px 6px 14px; }
+.cl-term .xterm { height: 100%; }
+.cl-term .xterm-viewport { background: transparent !important; }
+
 /* ----------------------------------------------------------------- Preview */
 
 .preview { flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--panel); min-width: 0; }

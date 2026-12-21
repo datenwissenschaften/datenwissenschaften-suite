@@ -13,6 +13,7 @@ build:          ## bundle the renderer into dist/
 
 test:           ## Gherkin acceptance suite and unit tests of the core rules
 	cargo test $(MANIFEST) --locked -p writer-core
+	node src/editor/tables.test.mjs
 
 fmt:            ## format the Rust code
 	cargo fmt $(MANIFEST) --all

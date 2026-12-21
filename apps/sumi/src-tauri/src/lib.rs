@@ -1,6 +1,7 @@
 //! Writer's window: Tauri commands over the rules in `writer-core`, plus the file watcher,
 //! build processes, dialogs and settings. The UI lives in `../src` (CodeMirror in WebView2).
 
+mod claude;
 mod settings;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
@@ -37,9 +38,15 @@ struct App {
     /// Process id of the running build; 0 while it is starting.
     build_pid: Mutex<Option<u32>>,
     settings: Mutex<Settings>,
+    /// The Claude panel's session; dropping it ends Claude Code.
+    claude: Mutex<Option<claude::Session>>,
 }
 
 impl App {
+    fn claude(&self) -> MutexGuard<'_, Option<claude::Session>> {
+        self.claude.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn settings(&self) -> MutexGuard<'_, Settings> {
         self.settings.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -585,6 +592,49 @@ fn build_cancel(app: State<App>) {
     }
 }
 
+// ------------------------------------------------------------------ commands: Claude panel
+
+/// The first match of `where <name>`, preferring an .exe.
+fn find_program(name: &str) -> Option<String> {
+    let out = quiet("where").arg(name).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    lines
+        .iter()
+        .find(|l| l.to_lowercase().ends_with(".exe"))
+        .or(lines.first())
+        .map(|l| l.to_string())
+}
+
+/// Starts Claude Code in the open folder; a running session ends first.
+#[tauri::command]
+fn claude_start(handle: AppHandle, app: State<App>, id: u32, cols: u16, rows: u16) -> Res<()> {
+    let root = app.root().ok_or("Open a folder first: Claude starts in the project folder.")?;
+    let program = find_program("claude").ok_or("Claude Code is not installed: `claude` was not found on PATH.")?;
+    let mut slot = app.claude();
+    *slot = None;
+    *slot = Some(claude::start(&handle, id, &root, &program, cols, rows)?);
+    Ok(())
+}
+
+#[tauri::command]
+fn claude_write(app: State<App>, data: String) -> Res<()> {
+    match app.claude().as_mut() {
+        Some(s) => s.write(&data).map_err(err),
+        None => Ok(()),
+    }
+}
+
+#[tauri::command]
+fn claude_resize(app: State<App>, cols: u16, rows: u16) -> Res<()> {
+    app.claude().as_ref().map_or(Ok(()), |s| s.resize(cols, rows))
+}
+
+#[tauri::command]
+fn claude_stop(app: State<App>) {
+    *app.claude() = None;
+}
+
 // ------------------------------------------------------------------ window
 
 fn create_window(handle: &AppHandle) -> tauri::Result<WebviewWindow> {
@@ -676,6 +726,7 @@ pub fn run() {
                 watcher: Mutex::new(None),
                 build_pid: Mutex::new(None),
                 settings: Mutex::new(Settings::load(&config, legacy)),
+                claude: Mutex::new(None),
             });
             create_window(app.handle())?;
             Ok(())
@@ -705,6 +756,10 @@ pub fn run() {
             open_url,
             build_run,
             build_cancel,
+            claude_start,
+            claude_write,
+            claude_resize,
+            claude_stop,
         ])
         .run(tauri::generate_context!())
         .expect("Writer failed to start");

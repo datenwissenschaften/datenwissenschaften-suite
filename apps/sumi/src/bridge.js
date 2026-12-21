@@ -41,6 +41,13 @@ export const api = {
   build: (file) => invoke('build_run', { file }),
   cancelBuild: () => invoke('build_cancel'),
 
+  claudeStart: (id, cols, rows) => invoke('claude_start', { id, cols, rows }),
+  claudeWrite: (data) => invoke('claude_write', { data }),
+  claudeResize: (cols, rows) => invoke('claude_resize', { cols, rows }),
+  claudeStop: () => invoke('claude_stop'),
+  onClaudeData: on('claude:data'),
+  onClaudeExit: on('claude:exit'),
+
   onFsChanged: on('fs:changed'),
   onBuildLog: on('build:log'),
   onOpenPaths: on('open-paths'),

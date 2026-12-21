@@ -18,6 +18,7 @@
         <div id="tabs" class="tabs" data-tauri-drag-region></div>
         <div class="tb-actions">
           <button id="btn-build" class="build-btn" title="Build (Ctrl+Shift+B)"></button>
+          <button id="btn-claude" class="icon-btn" title="Claude (Ctrl+Shift+L)"></button>
           <button id="btn-preview" class="icon-btn" title="Toggle PDF preview (Ctrl+Shift+V)"></button>
           <button id="btn-theme" class="icon-btn" title="Toggle light / dark"></button>
           <button id="btn-settings" class="icon-btn" title="Settings (Ctrl+,)"></button>
@@ -74,6 +75,17 @@
           <div id="pv-body" class="pv-body"></div>
         </aside>
       </div>
+
+      <div id="claude-resizer" class="hresizer" hidden></div>
+      <section id="claude" class="claude-panel" hidden>
+        <div class="bp-head">
+          <span class="bp-title cl-title"></span>
+          <span id="cl-status" class="bp-status"></span>
+          <button id="cl-restart" class="icon-btn sm" title="Restart Claude"></button>
+          <button id="cl-close" class="icon-btn sm" title="Close (Ctrl+Shift+L)"></button>
+        </div>
+        <div id="cl-term" class="cl-term"></div>
+      </section>
 
       <footer id="statusbar">
         <span id="st-file" class="st-item st-file"></span>

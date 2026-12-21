@@ -6,6 +6,8 @@ import { EditorView } from '@codemirror/view';
 import { EditorSelection } from '@codemirror/state';
 import { openSearchPanel } from '@codemirror/search';
 import { createState, isEditable, outline, setSpellcheck, MARKDOWN_EXT } from './editor/setup.js';
+import { tableEdits } from './editor/tables.js';
+import { claudePanel } from './claude.js';
 import { icon, fileIcon } from './icons.js';
 import { api } from './bridge.js';
 
@@ -52,6 +54,7 @@ const S = {
 };
 
 let view = null;
+const claude = claudePanel($('#cl-term'), (text) => ($('#cl-status').textContent = text));
 
 // ------------------------------------------------------------------ Theming
 
@@ -66,6 +69,7 @@ function applyTheme() {
   document.documentElement.style.setProperty('--editor-width', `${S.settings.editorWidth}px`);
   $('#btn-theme').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
   if (setSpellcheck(S.settings.spellcheck !== false) && view) view.dispatch({});
+  claude.applyTheme();
 }
 media.addEventListener('change', applyTheme);
 
@@ -87,6 +91,46 @@ function applyLayout() {
   $('.resizer[data-target="preview"]').hidden = !S.preview.open;
   $('#btn-preview').classList.toggle('is-on', S.preview.open);
   $('#btn-sidebar').classList.toggle('is-on', !sidebarHidden);
+  const claudeOpen = !!S.settings.claudeOpen;
+  $('#claude').style.height = `${S.settings.claudeHeight || 300}px`;
+  $('#claude').hidden = !claudeOpen;
+  $('#claude-resizer').hidden = !claudeOpen;
+  $('#btn-claude').classList.toggle('is-on', claudeOpen);
+}
+
+// The Claude panel's height: drag the line above it.
+$('#claude-resizer').addEventListener('pointerdown', (e) => {
+  const r = e.currentTarget;
+  const startY = e.clientY;
+  const start = S.settings.claudeHeight || 300;
+  r.setPointerCapture(e.pointerId);
+  document.body.classList.add('is-resizing-rows');
+  const move = (ev) => {
+    S.settings.claudeHeight = Math.round(Math.max(140, Math.min(window.innerHeight * 0.75, start - (ev.clientY - startY))));
+    applyLayout();
+  };
+  const up = () => {
+    r.removeEventListener('pointermove', move);
+    r.removeEventListener('pointerup', up);
+    document.body.classList.remove('is-resizing-rows');
+    api.setSettings({ claudeHeight: S.settings.claudeHeight });
+  };
+  r.addEventListener('pointermove', move);
+  r.addEventListener('pointerup', up);
+});
+
+/** Shows or hides the Claude panel. Hiding keeps Claude running. */
+function toggleClaude() {
+  S.settings.claudeOpen = !S.settings.claudeOpen;
+  api.setSettings({ claudeOpen: S.settings.claudeOpen });
+  applyLayout();
+  if (!S.settings.claudeOpen) return view?.focus();
+  requestAnimationFrame(() => {
+    if (claude.isRunning()) {
+      claude.fit();
+      claude.focus();
+    } else if (S.root) claude.start();
+  });
 }
 
 for (const r of document.querySelectorAll('.resizer')) {
@@ -250,6 +294,8 @@ async function loadFolder(result) {
   let last = result.session || [];
   if (!result.session) try { last = JSON.parse(localStorage.getItem(`tabs:${S.root}`) || '[]'); } catch {}
   for (const p of last.files || []) if (flatFiles().some((f) => f.path === p)) await openFile(p, { activate: false });
+  // Claude works in the open folder, so a new folder gets a new session.
+  if (S.settings.claudeOpen) requestAnimationFrame(() => claude.start());
   const toActivate = S.tabs.find((t) => t.path === last.active) || S.tabs[0];
   if (toActivate) activateTab(toActivate);
   else {
@@ -516,9 +562,11 @@ function activateTab(tab) {
   renderOutline();
   renderStatus();
   persistTabs();
-  if (S.preview.open && S.preview.follow) {
-    const match = matchingOutput(tab.path);
-    if (match && match !== S.preview.path) showPreview(match);
+  // Opening a Markdown file always shows its PDF beside it, when there is one.
+  const match = MARKDOWN_EXT.test(tab.path) ? matchingOutput(tab.path) : null;
+  if (match && (!S.preview.open || match !== S.preview.path)) {
+    S.preview.follow = true;
+    showPreview(match);
   }
 }
 
@@ -589,8 +637,6 @@ const refreshSideViews = debounce(() => {
   renderOutline();
   renderStatus();
 }, 200);
-const autosave = debounce((tab) => tab.dirty && saveTab(tab, { auto: true }), 1200);
-
 function onEditorUpdate(tab, u) {
   if (u.docChanged) {
     const dirty = u.state.doc.length !== tab.saved.length || u.state.doc.toString() !== tab.saved;
@@ -599,7 +645,6 @@ function onEditorUpdate(tab, u) {
       renderTabs();
       renderTree();
     }
-    if (S.settings.autosave) autosave(tab);
     refreshSideViews();
   } else if (u.selectionSet) {
     renderStatus();
@@ -608,7 +653,14 @@ function onEditorUpdate(tab, u) {
 }
 
 async function saveTab(tab, { auto = false } = {}) {
-  const state = tab === S.active && view ? view.state : tab.state;
+  const live = tab === S.active && view;
+  // Pipe tables are aligned on every save.
+  const changes = MARKDOWN_EXT.test(tab.path) ? tableEdits((live ? view.state : tab.state).doc.toString()) : [];
+  if (changes.length) {
+    if (live) view.dispatch({ changes });
+    else tab.state = tab.state.update({ changes }).state;
+  }
+  const state = live ? view.state : tab.state;
   const text = state.doc.toString();
   let out = tab.eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text;
   if (tab.bom) out = '﻿' + out;
@@ -901,6 +953,7 @@ function togglePreview() {
     renderTree();
   } else {
     S.preview.follow = true;
+    if (S.settings.previewDismissed) updateSettings({ previewDismissed: false });
     if (S.active) S.preview.path = matchingOutput(S.active.path) || S.preview.path;
     showPreview(S.preview.path);
   }
@@ -1020,7 +1073,6 @@ function openSettings() {
     range('fontSize', 'Font size', 13, 24, 1, 'px'),
     range('editorWidth', 'Text width', 560, 1200, 20, 'px'),
     el('h3', {}, 'Editing'),
-    toggle('autosave', 'Auto save', 'Save a second after you stop typing'),
     toggle('spellcheck', 'Spell check', 'English and German'),
     el('h3', {}, 'Pandoc'),
     toggle('buildOnSave', 'Build on save', 'Run the build every time you press Ctrl+S'),
@@ -1102,6 +1154,7 @@ function renderWelcome() {
           ['Ctrl N', 'New file'],
           ['Ctrl Shift B', 'Build'],
           ['Ctrl Shift V', 'PDF preview'],
+          ['Ctrl Shift L', 'Claude'],
           ['Ctrl F', 'Find & replace'],
           ['Ctrl B / I / E / K', 'Bold, italic, code, link'],
           ['Ctrl 1…6', 'Heading level'],
@@ -1167,6 +1220,10 @@ function wire() {
   api.onResized(syncMaximized);
   syncMaximized();
   $('#btn-preview').innerHTML = icon('preview');
+  $('#btn-claude').innerHTML = icon('sparkles');
+  $('.cl-title').innerHTML = `${icon('sparkles')}<span>Claude</span>`;
+  $('#cl-restart').innerHTML = icon('refresh');
+  $('#cl-close').innerHTML = icon('x');
   $('#btn-settings').innerHTML = icon('settings');
   $('#btn-new-file').innerHTML = icon('plus');
   $('#btn-new-folder').innerHTML = icon('folderPlus');
@@ -1181,6 +1238,9 @@ function wire() {
 
   $('#btn-sidebar').onclick = () => updateSettings({ sidebarHidden: !S.settings.sidebarHidden });
   $('#btn-preview').onclick = togglePreview;
+  $('#btn-claude').onclick = toggleClaude;
+  $('#cl-close').onclick = toggleClaude;
+  $('#cl-restart').onclick = () => S.root && claude.start();
   $('#btn-theme').onclick = () => updateSettings({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' });
   $('#btn-settings').onclick = openSettings;
   $('#btn-build').onclick = runBuild;
@@ -1212,6 +1272,9 @@ function wire() {
         e.stopPropagation();
         fn();
       };
+      if (k === 'l' && e.shiftKey) return run(toggleClaude);
+      // Keys typed into Claude belong to Claude (Ctrl+C, Ctrl+O, …).
+      if (e.target.closest?.('#claude')) return;
       if (k === 's' && !e.shiftKey) return run(() => S.active && saveTab(S.active));
       if (k === 's' && e.shiftKey) return run(saveAll);
       if (k === 'o' && !e.shiftKey) return run(pickFolder);

@@ -16,7 +16,6 @@ fn defaults() -> Value {
         "theme": "system",
         "fontSize": 16,
         "editorWidth": 780,
-        "autosave": false,
         "buildOnSave": false,
         "spellcheck": true,
         "sidebarWidth": 260,

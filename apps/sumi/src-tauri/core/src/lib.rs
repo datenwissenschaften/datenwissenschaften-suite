@@ -7,3 +7,4 @@ pub mod pipeline;
 pub mod project;
 pub mod target;
 pub mod tree;
+pub mod utf8;
