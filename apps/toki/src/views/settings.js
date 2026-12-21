@@ -5,6 +5,17 @@ import { h, attempt, toast } from '../ui.js';
 
 let editing = null; // { kind: 'customer' | 'project', value }
 
+/** Deletes a saved item after a second click; the core refuses anything with booked hours. */
+const deleteButton = (item, remove, done) => item.id == null ? null : h('button', {
+  class: 'btn danger',
+  onclick: async (e) => {
+    const btn = e.currentTarget;
+    if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Click again to delete'; return; }
+    if ((await attempt(() => remove(item.id))) !== undefined) done(`Deleted ${item.name}`);
+  },
+  onblur: (e) => { delete e.currentTarget.dataset.armed; e.currentTarget.textContent = 'Delete'; },
+}, 'Delete');
+
 const field = (label, input, hint) => [h('label', {}, label, input), hint ? h('p', { class: 'hint inline-hint' }, hint) : null];
 const text = (value, props = {}) => h('input', { value: value ?? '', spellcheck: false, ...props });
 const area = (value) => h('textarea', { rows: 3, spellcheck: false }, value ?? '');
@@ -42,7 +53,8 @@ function customerForm(ctx, c, done) {
   return h('div', { class: 'form editor' },
     field('Name', name), field('Short name', short, 'Reports say “Approved by <short name>”.'), field('Address', address),
     field('Report folder', folder.el, 'Empty means Documents.'), h('label', {}, 'Default hourly rates'), rates.el,
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: save }, 'Save customer'), h('button', { class: 'btn', onclick: () => done() }, 'Cancel')));
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: save }, 'Save customer'), h('button', { class: 'btn', onclick: () => done() }, 'Cancel'),
+      deleteButton(c, ctx.api.deleteCustomer, done)));
 }
 
 function projectForm(ctx, p, done) {
@@ -58,7 +70,8 @@ function projectForm(ctx, p, done) {
     field('Customer', customer), field('Name', name), field('Purchase order', po, 'Empty means none.'), field('Hour budget', budget, 'Warns from 80 %, over from 100 %.'),
     h('label', { class: 'check' }, archived, 'Archived: no longer offered for new hours'),
     h('label', {}, 'Rates that override the customer’s'), rates.el,
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: save }, 'Save project'), h('button', { class: 'btn', onclick: () => done() }, 'Cancel')));
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: save }, 'Save project'), h('button', { class: 'btn', onclick: () => done() }, 'Cancel'),
+      deleteButton(p, ctx.api.deleteProject, done)));
 }
 
 function dataCard(ctx, rerender) {

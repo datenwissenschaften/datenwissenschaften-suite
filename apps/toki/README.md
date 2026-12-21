@@ -88,7 +88,8 @@ source. `cargo test -p toki-core` runs its Gherkin acceptance suite.
   seconds. The app crate only wires those rules to commands, dialogs and the PDF.
 - **Kanso conflicts**: Kanso asks for an API and microservices behind every feature. Toki is a local
   desktop app, so its Tauri commands are the API boundary.
-- **Nothing is deleted from Settings**: a finished project is archived instead, so old hours and
-  reports keep their customer and project.
+- **Only unused items can be deleted**: a project with booked hours, or a customer with projects,
+  is refused. A finished project is archived instead, so old hours and reports keep their customer
+  and project.
 - **Not covered by automated tests**: the screens, the native pickers and the PDF layout. They were
   checked by hand against the old report.

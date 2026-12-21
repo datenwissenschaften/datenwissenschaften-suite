@@ -64,6 +64,16 @@ pub fn project_save(app: State<App>, project: Project) -> Res<i64> {
 }
 
 #[tauri::command]
+pub fn customer_delete(app: State<App>, id: i64) -> Res<()> {
+    app.with(|s| s.delete_customer(id))
+}
+
+#[tauri::command]
+pub fn project_delete(app: State<App>, id: i64) -> Res<()> {
+    app.with(|s| s.delete_project(id))
+}
+
+#[tauri::command]
 pub fn day_get(app: State<App>, date: NaiveDate) -> Res<Day> {
     app.with(|s| s.day(date))
 }

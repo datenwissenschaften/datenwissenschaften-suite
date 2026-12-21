@@ -60,6 +60,8 @@ pub fn run() {
             commands::company_set,
             commands::customer_save,
             commands::project_save,
+            commands::customer_delete,
+            commands::project_delete,
             commands::day_get,
             commands::entry_set,
             commands::tasks_suggest,

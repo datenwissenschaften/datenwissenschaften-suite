@@ -11,6 +11,8 @@ export const api = {
   setCompany: (company) => invoke('company_set', { company }),
   saveCustomer: (customer) => invoke('customer_save', { customer }),
   saveProject: (project) => invoke('project_save', { project }),
+  deleteCustomer: (id) => invoke('customer_delete', { id }),
+  deleteProject: (id) => invoke('project_delete', { id }),
 
   day: (date) => invoke('day_get', { date }),
   /** key: { date, projectId, task }; hours as typed, blank or 0 removes the entry. */

@@ -76,4 +76,18 @@ impl Store {
         tx.commit()?;
         Ok(id)
     }
+
+    /// Deletes a customer with its rates. One that still has projects is refused.
+    pub fn delete_customer(&self, id: i64) -> Result<()> {
+        let (name, projects): (String, bool) = self.conn.query_row(
+            "SELECT name, EXISTS (SELECT 1 FROM project WHERE customer_id = ?1) FROM customer WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        if projects {
+            return invalid(format!("{name} still has projects: delete its projects first"));
+        }
+        self.conn.execute("DELETE FROM customer WHERE id = ?1", [id])?;
+        Ok(())
+    }
 }

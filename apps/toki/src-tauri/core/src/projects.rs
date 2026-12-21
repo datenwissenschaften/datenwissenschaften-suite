@@ -87,4 +87,18 @@ impl Store {
         tx.commit()?;
         Ok(id)
     }
+
+    /// Deletes a project with its rates. One with booked hours is refused: they are behind sent reports.
+    pub fn delete_project(&self, id: i64) -> Result<()> {
+        let (name, booked): (String, bool) = self.conn.query_row(
+            "SELECT name, EXISTS (SELECT 1 FROM entry WHERE project_id = ?1) FROM project WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        if booked {
+            return invalid(format!("{name} has booked hours, so it can't be deleted: archive it instead"));
+        }
+        self.conn.execute("DELETE FROM project WHERE id = ?1", [id])?;
+        Ok(())
+    }
 }

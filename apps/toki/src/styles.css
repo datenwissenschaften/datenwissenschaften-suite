@@ -190,6 +190,7 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 .form label.check { display: flex; align-items: center; gap: 8px; font-weight: 450; }
 .form .inline-hint { margin: -6px 2px 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.danger { margin-left: auto; color: var(--error); }
 .settings { display: grid; gap: 0; max-width: 760px; }
 .list { display: grid; }
 .list-row { display: flex; align-items: baseline; gap: 12px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border); background: transparent; text-align: left; cursor: pointer; }
