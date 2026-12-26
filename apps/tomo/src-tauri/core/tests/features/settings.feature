@@ -54,3 +54,8 @@ Feature: Tomo starts in test mode
 
   Scenario: The Kumo panel docks at the top, 55 % of the work area high
     Then a work area at 0, 40 sized 2560 x 1400 docks the panel at 0, 40 sized 2560 x 770
+
+  Scenario: Opening the Kumo panel from two places at once builds one window
+    Given building the Kumo panel takes 300 ms
+    When the hotkey and the tray open the Kumo panel at the same time
+    Then there is 1 Kumo panel window
