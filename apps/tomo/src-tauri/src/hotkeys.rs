@@ -3,7 +3,7 @@
 
 use crate::kanade::Action;
 use crate::state::Tomo;
-use crate::{kumo, log, tray};
+use crate::{kumo, log, saga, tray};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutEvent, ShortcutState};
 use tomo_core::settings::Sections;
@@ -12,12 +12,13 @@ fn ctrl_alt(code: Code) -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), code)
 }
 
-/// Kanade: next output and microphone mute. Kumo: the panel.
-fn keys(s: Sections) -> [(Shortcut, &'static str, bool); 3] {
+/// Kanade: next output and microphone mute. Kumo: the panel. Saga: its window.
+fn keys(s: Sections) -> [(Shortcut, &'static str, bool); 4] {
     [
         (ctrl_alt(Code::F11), "Ctrl+Alt+F11", s.kanade),
         (ctrl_alt(Code::KeyM), "Ctrl+Alt+M", s.kanade),
         (ctrl_alt(Code::KeyK), "Ctrl+Alt+K", s.kumo),
+        (ctrl_alt(Code::KeyF), "Ctrl+Alt+F", s.saga),
     ]
 }
 
@@ -46,6 +47,10 @@ pub fn on_shortcut(handle: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent
         Code::KeyM => kanade.send(Action::ToggleMute),
         Code::KeyK => {
             kumo::toggle(handle);
+            Ok(())
+        }
+        Code::KeyF => {
+            saga::toggle(handle);
             Ok(())
         }
         _ => Ok(()),

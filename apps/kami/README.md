@@ -11,6 +11,7 @@ The app around it is Rust ([Tauri 2](https://tauri.app)) and shows the UI in the
 - Print PDFs and images, with a preview and the filled-in values
 - Light and dark mode (follows Windows until you toggle it), remembers zoom and window size
 - One window per file. Unsaved changes are never dropped silently
+- `DatenwissenschaftenKami.exe --page=N file.pdf` opens the PDF at page N (Tomo's Saga uses it); a file that is already open jumps there
 
 Not supported: XFA forms (old Adobe-only forms that show "Please wait…"), annotations and signing,
 HEIC/RAW images.

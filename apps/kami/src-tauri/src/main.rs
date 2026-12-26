@@ -58,6 +58,8 @@ struct AppState {
     saved: Mutex<()>,
     /// Window label -> the file it shows (None: start screen).
     windows: Mutex<HashMap<String, Option<PathBuf>>>,
+    /// Window label -> the page to show once its file has loaded (`--page=N`, from Tomo's search).
+    pages: Mutex<HashMap<String, u32>>,
     next_id: Mutex<u32>,
 }
 
@@ -96,6 +98,11 @@ fn file_from_args(argv: &[String], cwd: &Path) -> Option<PathBuf> {
         .filter(|a| !a.starts_with('-'))
         .map(|a| cwd.join(a))
         .find(|p| (is_pdf(p) || is_image(p)) && p.is_file())
+}
+
+/// `--page=N` on the command line: the page to open the PDF at.
+fn page_from_args(argv: &[String]) -> Option<u32> {
+    argv.iter().find_map(|a| a.strip_prefix("--page=")?.parse().ok()).filter(|&n| n > 0)
 }
 
 /// The saved position, if it is still on a connected screen.
@@ -137,7 +144,7 @@ fn theme_color(dark: bool) -> Color {
     }
 }
 
-fn create_window(app: &AppHandle, file: Option<PathBuf>) -> tauri::Result<()> {
+fn create_window(app: &AppHandle, file: Option<PathBuf>, page: Option<u32>) -> tauri::Result<()> {
     let st = app.state::<AppState>();
     let label = {
         let mut id = st.next_id.lock().unwrap();
@@ -145,6 +152,9 @@ fn create_window(app: &AppHandle, file: Option<PathBuf>) -> tauri::Result<()> {
         format!("w{id}")
     };
     st.windows.lock().unwrap().insert(label.clone(), file);
+    if let Some(page) = page {
+        st.pages.lock().unwrap().insert(label.clone(), page);
+    }
 
     let (width, height, pos) = window_bounds(app);
     let offset = app.webview_windows().len() as f64 * 28.0;
@@ -183,8 +193,9 @@ fn create_window(app: &AppHandle, file: Option<PathBuf>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Focuses the window that already shows `file`, lets an empty `from` window take it, or opens a new window.
-fn open_file(app: &AppHandle, file: PathBuf, from: Option<&str>) {
+/// Focuses the window that already shows `file` (at `page`, if given), lets an empty `from` window take it,
+/// or opens a new window.
+fn open_file(app: &AppHandle, file: PathBuf, from: Option<&str>, page: Option<u32>) {
     let file = std::path::absolute(&file).unwrap_or(file);
     let st = app.state::<AppState>();
     let mut windows = st.windows.lock().unwrap();
@@ -197,6 +208,9 @@ fn open_file(app: &AppHandle, file: PathBuf, from: Option<&str>) {
         if let Some(w) = app.get_webview_window(&label) {
             let _ = w.unminimize();
             let _ = w.set_focus();
+            if let Some(page) = page {
+                let _ = app.emit_to(EventTarget::webview_window(&label), "page", page);
+            }
         }
         return;
     }
@@ -209,7 +223,7 @@ fn open_file(app: &AppHandle, file: PathBuf, from: Option<&str>) {
         }
     }
     drop(windows);
-    let _ = create_window(app, Some(file));
+    let _ = create_window(app, Some(file), page);
 }
 
 fn set_window_file(app: &AppHandle, label: &str, file: Option<PathBuf>) {
@@ -241,6 +255,12 @@ fn initial_file(window: WebviewWindow, state: tauri::State<AppState>) -> Option<
         .map(|f| f.to_string_lossy().into_owned())
 }
 
+/// The page to open the window's file at, once.
+#[tauri::command]
+fn initial_page(window: WebviewWindow, state: tauri::State<AppState>) -> Option<u32> {
+    state.pages.lock().unwrap().remove(window.label())
+}
+
 #[tauri::command]
 fn set_file(app: AppHandle, window: WebviewWindow, path: Option<String>) {
     set_window_file(&app, window.label(), path.map(PathBuf::from));
@@ -260,7 +280,7 @@ async fn open_dialog(app: AppHandle, window: WebviewWindow) {
         .blocking_pick_files();
     for f in picked.unwrap_or_default() {
         if let Ok(p) = f.into_path() {
-            open_file(&app, p, Some(window.label()));
+            open_file(&app, p, Some(window.label()), None);
         }
     }
 }
@@ -270,7 +290,7 @@ async fn open_dialog(app: AppHandle, window: WebviewWindow) {
 async fn open_path(app: AppHandle, window: WebviewWindow, path: String) {
     let p = PathBuf::from(path);
     if p.is_file() {
-        open_file(&app, p, Some(window.label()));
+        open_file(&app, p, Some(window.label()), None);
     }
 }
 
@@ -392,9 +412,9 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let app = app.clone();
             std::thread::spawn(move || match file_from_args(&argv, Path::new(&cwd)) {
-                Some(f) => open_file(&app, f, None),
+                Some(f) => open_file(&app, f, None, page_from_args(&argv)),
                 None => {
-                    let _ = create_window(&app, None);
+                    let _ = create_window(&app, None, None);
                 }
             });
         }))
@@ -409,15 +429,17 @@ fn main() {
                 state_file: dir.join("state.json"),
                 saved: Mutex::new(()),
                 windows: Mutex::new(HashMap::new()),
+                pages: Mutex::new(HashMap::new()),
                 next_id: Mutex::new(0),
             });
             let argv: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir()?;
-            create_window(app.handle(), file_from_args(&argv, &cwd))?;
+            create_window(app.handle(), file_from_args(&argv, &cwd), page_from_args(&argv))?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             initial_file,
+            initial_page,
             set_file,
             open_dialog,
             open_path,

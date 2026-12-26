@@ -5,16 +5,26 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 publish = false
-description = "Tomo's decisions (Shizuka, Kanade, Ichi, Kumo), free of any UI and of the Windows API"
+description = "Tomo's decisions (Shizuka, Kanade, Ichi, Kumo, Saga), free of any UI and of the Windows API"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+lopdf = { version = "0.48", default-features = false }
+regex = "1"
+# The suite's TLS stack (as the updater's): rustls with ring, no second crypto provider to build.
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+sha2 = "0.11"
+walkdir = "2"
 
 [dev-dependencies]
 cucumber = "0.21"
 futures = "0.3"
 proptest = "1"
+tempfile = "3"
+tiny_http = "0.12"
 
 [[test]]
 name = "acceptance"
