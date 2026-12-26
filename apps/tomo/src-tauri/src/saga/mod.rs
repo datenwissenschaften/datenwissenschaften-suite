@@ -114,7 +114,10 @@ pub fn update(handle: &AppHandle) {
     if tomo.saga.updating.swap(true, Ordering::SeqCst) {
         return;
     }
-    let root = lock(&tomo.settings).saga.root(&home());
+    let (root, never) = {
+        let saga = &lock(&tomo.settings).saga;
+        (saga.root(&home()), saga.never_index(&home()))
+    };
     let handle = handle.clone();
     std::thread::spawn(move || {
         let service = &handle.state::<Tomo>().saga;
@@ -135,7 +138,7 @@ pub fn update(handle: &AppHandle) {
             if !root.is_dir() {
                 return Err(format!("Saga's folder {} does not exist.", root.display()));
             }
-            index.update(&root, tesseract.as_ref().map(|t| t as &dyn Ocr), &|done, total| {
+            index.update(&root, &never, tesseract.as_ref().map(|t| t as &dyn Ocr), &|done, total| {
                 publish(&|s| (s.done, s.total) = (done, total));
             })
         });

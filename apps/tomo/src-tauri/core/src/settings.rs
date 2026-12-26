@@ -23,16 +23,44 @@ pub struct Settings {
     pub saga: SagaSettings,
 }
 
-/// Where Saga looks for PDFs and which folders it keeps from Claude.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Where Saga looks for PDFs, which folders it never indexes and which it keeps from Claude.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default, rename_all = "camelCase")]
 pub struct SagaSettings {
     /// Empty: `%USERPROFILE%\Dropbox`.
     pub root: String,
     pub exclude_from_claude: Vec<String>,
+    /// Never read, OCR'd, embedded or shown (client data, ISO 27001). `%VAR%` is expanded.
+    pub exclude_from_index: Vec<String>,
+}
+
+/// Never indexed while `excludeFromIndex` is missing, so installs from before 3.4.1 get them too.
+pub const CLIENT_FOLDERS: [&str; 2] = [
+    r"%USERPROFILE%\Dropbox\Documents\Business\Clients",
+    // A Cryptomator vault (encrypted); its unlocked drive is outside Saga's folder and never walked.
+    r"%USERPROFILE%\Dropbox\Documents\Business\Clients-Vault",
+];
+
+impl Default for SagaSettings {
+    fn default() -> SagaSettings {
+        SagaSettings {
+            root: String::new(),
+            exclude_from_claude: Vec::new(),
+            exclude_from_index: CLIENT_FOLDERS.map(String::from).to_vec(),
+        }
+    }
 }
 
 impl SagaSettings {
+    /// The folders never to index, `%USERPROFILE%` expanded to `home` and other `%VAR%`s from the environment.
+    pub fn never_index(&self, home: &std::path::Path) -> Vec<String> {
+        self.exclude_from_index
+            .iter()
+            .map(|f| expand(f.trim(), home))
+            .filter(|f| !f.is_empty())
+            .collect()
+    }
+
     pub fn root(&self, home: &std::path::Path) -> std::path::PathBuf {
         if self.root.trim().is_empty() {
             home.join("Dropbox")
@@ -91,4 +119,29 @@ impl Settings {
         *slot = on;
         Ok(())
     }
+}
+
+/// `%NAME%` replaced by its value; an unknown name stays as written.
+fn expand(text: &str, home: &std::path::Path) -> String {
+    let (mut out, mut rest) = (String::new(), text);
+    while let Some((before, after)) = rest.split_once('%') {
+        let Some((name, tail)) = after.split_once('%') else { break };
+        let value = if name.eq_ignore_ascii_case("USERPROFILE") {
+            Some(home.to_string_lossy().into_owned())
+        } else {
+            std::env::var(name).ok().filter(|_| !name.is_empty())
+        };
+        out += before;
+        match value {
+            Some(v) => {
+                out += &v;
+                rest = tail;
+            }
+            None => {
+                out.push('%');
+                rest = after;
+            }
+        }
+    }
+    out + rest
 }

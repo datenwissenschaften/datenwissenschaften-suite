@@ -69,3 +69,35 @@ Feature: Saga keeps a local index of the PDFs under its folder
     When the root moves to "Personal"
     And the index is updated
     Then 2 files and 3 pages are indexed
+
+  Scenario: A file under a folder never to index is neither read nor found
+    Given the folders "Business/Clients" are never indexed
+    And the generated PDF "Business/Clients/ACME/offer.pdf" says "Confidential client offer"
+    And the generated PDF "Business/Clients2/brochure.pdf" says "Public brochure"
+    When the index is updated
+    Then 4 files were read
+    And 4 files and 5 pages are indexed
+    And searching "confidential" finds nothing
+    And searching "brochure" finds "brochure.pdf" at page 1
+
+  Scenario: Adding a folder never to index purges its rows and vectors on the next update
+    Given the model is ready
+    And the index is updated
+    When the folders "Personal/Car" are never indexed
+    And the index is updated
+    Then 2 files and 2 pages are indexed
+    And searching "brake" finds nothing
+    And only "2025-03-14 Policy renewal.pdf, letter.pdf" have vectors
+
+  Scenario: A linked folder, as a mounted Cryptomator vault can be, is not followed
+    Given the folder "Business/Vault" links to an outside folder whose PDF says "Unlocked vault content"
+    When the index is updated
+    Then 3 files and 4 pages are indexed
+    And searching "unlocked" finds nothing
+
+  Scenario: Until the next update, search already leaves a newly excluded folder out
+    Given the index is updated
+    And Claude is not set up
+    When the folders "Personal/Car" are never indexed
+    And I ask "brake pads"
+    Then "Service invoice.pdf" is not among the results

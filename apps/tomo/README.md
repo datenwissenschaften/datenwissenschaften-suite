@@ -26,7 +26,9 @@ WebView2 (`src/`).
 
   ```json
   { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true },
-    "saga": { "root": "", "excludeFromClaude": [] } }
+    "saga": { "root": "", "excludeFromClaude": [],
+              "excludeFromIndex": ["%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients",
+                                   "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault"] } }
   ```
 
   A file Tomo can't read (unknown keys, broken JSON) is refused: everything but Saga stays off and
@@ -148,6 +150,14 @@ question box, or hides the window when the box is empty.
 - **What Claude sees:** the question, earlier questions in the thread, and for each hit its file name,
   date, page and a snippet (about 24 words for ranking, 64 for answers). Never a whole file. Folders under
   *Exclude folders from Claude* are never sent; their hits still show, marked "Not sent to Claude".
+- **Client data:** folders under *Never index (client data)* (`excludeFromIndex`) are never read, OCR'd,
+  embedded or shown, so nothing from them can reach Claude. While the key is missing (every settings
+  file from before 3.4.1) it holds `%USERPROFILE%\Dropbox\Documents\Business\Clients` and
+  `...\Clients-Vault`. `%VAR%` is expanded and matching is case-insensitive by whole folder names
+  (`Clients2` is not under `Clients`). A folder added later leaves the index, with its passages, at the
+  next update, and search hides it until then. Saga never follows links or junctions and stays under its
+  folder, so a mounted Cryptomator vault (a drive letter or a linked folder) is not read; there is no
+  detection by volume label.
 - **API key:** Windows Credential Manager, generic credential `com.datenwissenschaften.tomo.saga.anthropic`
   (entered in the Saga tab, or
   `cmdkey /generic:com.datenwissenschaften.tomo.saga.anthropic /user:anthropic /pass`, which asks for

@@ -129,10 +129,12 @@ function saga() {
   const st = s.status;
   const last = st.last;
   const excluded = s.settings.excludeFromClaude.join('\n');
+  const never = s.settings.excludeFromIndex.join('\n');
   const saveSettings = () => run('saga_settings_set', {
     root: draft.root ?? s.settings.root,
     excludeFromClaude: (draft.exclude ?? excluded).split('\n'),
-  }).then(() => { delete draft.root; delete draft.exclude; });
+    excludeFromIndex: (draft.never ?? never).split('\n'),
+  }).then(() => { delete draft.root; delete draft.exclude; delete draft.never; });
   const saveKey = () => run('saga_key_set', { key: draft.key ?? '' }).then(() => { delete draft.key; });
   return [
     sectionSwitch('saga', 'Saga', null),
@@ -150,6 +152,10 @@ function saga() {
     el('h3', {}, 'Folder'),
     el('label', { for: 'root', class: 'stack' }, 'PDFs under this folder (empty: Dropbox)',
       field('root', s.settings.root, { type: 'text', placeholder: s.root, spellcheck: 'false' })),
+    el('label', { for: 'never', class: 'stack' }, 'Never index (client data; one per line, %USERPROFILE% works)',
+      field('never', never, { rows: 3, spellcheck: 'false' })),
+    el('p', { class: 'hint' }, 'Files under these folders are never read, OCR\'d, embedded or shown, and never reach Claude. '
+      + 'A folder added here leaves the index at the next update. Saga never follows links, so a mounted Cryptomator vault is not read.'),
     el('label', { for: 'exclude', class: 'stack' }, 'Exclude folders from Claude (one per line; their hits stay local)',
       field('exclude', excluded, { rows: 3, spellcheck: 'false' })),
     el('div', { class: 'row' }, el('button', { onclick: saveSettings }, 'Save folders')),

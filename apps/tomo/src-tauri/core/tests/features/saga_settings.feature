@@ -7,6 +7,24 @@ Feature: Saga's settings and how a hit opens
     Then the section "saga" is on
     And Saga's folder for the home "C:\Users\someone" is "C:\Users\someone\Dropbox"
     And no folder is excluded from Claude
+    And the client folders are never indexed
+
+  Scenario: A settings file from before 3.4.1 gets the client folders never to index
+    Given the Tomo settings:
+      """
+      {"sections": {"saga": true}, "saga": {"root": "", "excludeFromClaude": []}}
+      """
+    Then the client folders are never indexed
+
+  Scenario: The client folders cover everything below them and nothing beside them
+    The home is C:\Users\someone in these steps, so %USERPROFILE% expands to it.
+    Given there is no Tomo settings file
+    Then "C:\Users\someone\Dropbox\Documents\Business\Clients\ACME\offer.pdf" is never indexed
+    And "c:\users\SOMEONE\dropbox\documents\business\clients\acme\offer.pdf" is never indexed
+    And "C:\Users\someone\Dropbox\Documents\Business\Clients" is never indexed
+    And "C:\Users\someone\Dropbox\Documents\Business\Clients-Vault\d\x.pdf" is never indexed
+    And "C:\Users\someone\Dropbox\Documents\Business\Clients2\offer.pdf" is indexed
+    And "C:\Users\someone\Dropbox\Documents\Business\Invoices\7.pdf" is indexed
 
   Scenario: A settings file from before Saga switches it on
     Given the Tomo settings:
@@ -26,13 +44,16 @@ Feature: Saga's settings and how a hit opens
     Given the Tomo settings:
       """
       {"sections": {"saga": true},
-       "saga": {"root": "D:\\Archive", "excludeFromClaude": ["D:\\Archive\\Clients"]}}
+       "saga": {"root": "D:\\Archive", "excludeFromClaude": ["D:\\Archive\\Clients"],
+                "excludeFromIndex": ["D:\\Archive\\Secret"]}}
       """
     Then the section "saga" is on
     And Saga's folder for the home "C:\Users\someone" is "D:\Archive"
     And "D:\Archive\Clients\ACME\offer.pdf" is excluded from Claude
     And "D:\Archive\clients\ACME\offer.pdf" is excluded from Claude
     And "D:\Archive\Clients2\offer.pdf" is not excluded from Claude
+    And "D:\Archive\Secret\offer.pdf" is never indexed
+    And "C:\Users\someone\Dropbox\Documents\Business\Clients\offer.pdf" is indexed
     And Saga's settings survive a save and load
 
   Scenario: A hit opens in Kami at its page

@@ -100,11 +100,12 @@ impl Index {
             .unwrap_or((0, 0))
     }
 
-    /// Brings the index in line with the PDFs under `root`. `progress` gets (done, to read).
-    pub fn update(&mut self, root: &Path, ocr: Option<&dyn Ocr>, progress: &dyn Fn(usize, usize)) -> Result<Scan, String> {
+    /// Brings the index in line with the PDFs under `root`, never entering the `never` folders: rows from
+    /// before a folder was added there leave like those of deleted files. `progress` gets (done, to read).
+    pub fn update(&mut self, root: &Path, never: &[String], ocr: Option<&dyn Ocr>, progress: &dyn Fn(usize, usize)) -> Result<Scan, String> {
         let started = Instant::now();
         let mut scan = Scan::default();
-        let found = walk(root, &mut scan);
+        let found = walk(root, never, &mut scan);
         let known: HashMap<String, (i64, i64, i64)> = {
             let mut stmt = self.db.prepare("SELECT path, id, mtime, size FROM docs").map_err(|e| e.to_string())?;
             let rows = stmt
@@ -380,9 +381,12 @@ fn key(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-fn walk(root: &Path, scan: &mut Scan) -> Vec<Found> {
+/// Not into the `never` folders, and not along links or junctions (walkdir's default), so a mounted
+/// Cryptomator vault is never entered.
+fn walk(root: &Path, never: &[String], scan: &mut Scan) -> Vec<Found> {
     walkdir::WalkDir::new(root)
         .into_iter()
+        .filter_entry(|e| !super::excluded(&e.path().to_string_lossy(), never))
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_file() && e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")))
         .filter_map(|e| {
