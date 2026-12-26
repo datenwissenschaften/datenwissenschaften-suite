@@ -38,7 +38,7 @@ linkService.setViewer(viewer);
 scriptingManager.setViewer(viewer);
 
 // kind: null (start screen), 'pdf' or 'image'
-const state = { file: null, kind: null, doc: null, task: null, dirty: false };
+const state = { file: null, kind: null, doc: null, task: null, dirty: false, pendingPage: null };
 
 const basename = (f) => f.split(/[\\/]/).pop();
 const dirname = (f) => f.slice(0, Math.max(f.lastIndexOf('\\'), f.lastIndexOf('/')));
@@ -159,7 +159,16 @@ async function openFile(file) {
   }
 }
 
-eventBus.on('pagesinit', () => { viewer.currentScaleValue = localStorage.getItem('zoom') || 'auto'; });
+eventBus.on('pagesinit', () => {
+  viewer.currentScaleValue = localStorage.getItem('zoom') || 'auto';
+  if (state.pendingPage) goToPage(state.pendingPage);
+});
+
+/** Shows page `n` (from `--page=N`), now or once the pages exist. */
+function goToPage(n) {
+  state.pendingPage = viewer.pagesCount ? null : n;
+  if (viewer.pagesCount) viewer.currentPageNumber = Math.min(Math.max(1, n), viewer.pagesCount);
+}
 // Fit-to-width/page zooms follow the window size (it can start minimized or get re-tiled).
 let lastWidth = 0;
 new ResizeObserver(() => {
@@ -745,6 +754,7 @@ $('btn-find').addEventListener('click', () => ($('findbar').hidden ? openFind() 
 $('btn-print').addEventListener('click', openPrint);
 $('btn-save').addEventListener('click', (e) => save(e.shiftKey));
 api.onOpen((file) => openFile(file));
+api.onPage(goToPage);
 
 // The native side handles file drops and hands over the paths.
 api.onDragDrop((drop) => {
@@ -824,5 +834,8 @@ updateTitle();
 syncWindowState();
 requestAnimationFrame(() => api.show()); // the window starts hidden so it never flashes unstyled
 const initial = await api.initialFile();
-if (initial) openFile(initial);
+if (initial) {
+  state.pendingPage = await api.initialPage();
+  openFile(initial);
+}
 else loadRecent();

@@ -8,6 +8,7 @@ const win = getCurrentWebviewWindow();
 
 export const api = {
   initialFile: () => invoke('initial_file'),
+  initialPage: () => invoke('initial_page'),
   setFile: (path) => invoke('set_file', { path }),
   openDialog: () => invoke('open_dialog'),
   openPath: (path) => invoke('open_path', { path }),
@@ -36,6 +37,7 @@ export const api = {
   },
 
   onOpen: (cb) => win.listen('open', (e) => cb(e.payload)),
+  onPage: (cb) => win.listen('page', (e) => cb(e.payload)),
   onResized: (cb) => win.onResized(cb),
   onCloseRequested: (cb) => win.onCloseRequested(cb),
   onDragDrop: (cb) => getCurrentWebview().onDragDropEvent((e) => cb(e.payload)),
