@@ -55,6 +55,8 @@ pub struct W {
     rules: Vec<Rule>,
     tomo: Option<Result<Settings, String>>,
     shizuka_settings: Option<ShizukaSettings>,
+    panel_build_ms: u64,
+    panel_windows: u32,
 }
 
 pub fn tier(name: &str) -> Tier {

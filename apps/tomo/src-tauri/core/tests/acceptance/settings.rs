@@ -3,8 +3,10 @@
 use crate::{list, W};
 use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
+use std::sync::Mutex;
+use std::time::Duration;
 use tomo_core::ichi::Rect;
-use tomo_core::panel::dock;
+use tomo_core::panel::{dock, get_or_build};
 use tomo_core::settings::Settings;
 use tomo_core::shizuka::audio::OutputKind;
 use tomo_core::shizuka::settings::ShizukaSettings;
@@ -102,4 +104,37 @@ fn docks(_w: &mut W, x: i32, y: i32, wd: i32, h: i32, px: i32, py: i32, pw: i32,
             bottom: py + ph
         }
     );
+}
+
+#[given(expr = "building the Kumo panel takes {int} ms")]
+fn panel_build_time(w: &mut W, ms: u64) {
+    w.panel_build_ms = ms;
+}
+
+/// Like Tauri: the label is looked up first, the window is registered only once it is built.
+#[when("the hotkey and the tray open the Kumo panel at the same time")]
+fn panel_opened_twice(w: &mut W) {
+    let (once, built) = (Mutex::new(()), Mutex::new(0u32));
+    let ms = w.panel_build_ms;
+    std::thread::scope(|s| {
+        for _ in 0..2 {
+            s.spawn(|| {
+                let _ = get_or_build(
+                    &once,
+                    || (*built.lock().unwrap() > 0).then_some(()),
+                    || {
+                        std::thread::sleep(Duration::from_millis(ms));
+                        *built.lock().unwrap() += 1;
+                        Ok::<_, ()>(())
+                    },
+                );
+            });
+        }
+    });
+    w.panel_windows = built.into_inner().unwrap();
+}
+
+#[then(expr = "there is {int} Kumo panel window")]
+fn panel_windows(w: &mut W, n: u32) {
+    assert_eq!(w.panel_windows, n);
 }

@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
-use tomo_core::panel::dock;
+use tomo_core::panel::{dock, get_or_build};
 
 pub const LABEL: &str = "panel";
 /// A click on the tray takes the focus away first, so "just lost focus" still counts as focused.
@@ -22,6 +22,8 @@ const BLUR_GRACE: Duration = Duration::from_millis(400);
 #[derive(Default)]
 pub struct Panel {
     session: Mutex<Option<pty::Session>>,
+    /// Held while the panel window is found or built, so two opens at once build one window.
+    window: Mutex<()>,
     last_blur: Mutex<Option<Instant>>,
 }
 
@@ -89,12 +91,10 @@ fn show(window: &WebviewWindow) {
 pub fn toggle(handle: &AppHandle) {
     let handle = handle.clone();
     std::thread::spawn(move || {
-        let window = match handle.get_webview_window(LABEL) {
-            Some(w) => w,
-            None => match build(&handle) {
-                Ok(w) => w,
-                Err(e) => return log::line(&format!("Kumo panel failed: {e}")),
-            },
+        let once = &handle.state::<crate::state::Tomo>().kumo.window;
+        let window = match get_or_build(once, || handle.get_webview_window(LABEL), || build(&handle)) {
+            Ok(w) => w,
+            Err(e) => return log::line(&format!("Kumo panel failed: {e}")),
         };
         let blurred = lock(&handle.state::<crate::state::Tomo>().kumo.last_blur).is_some_and(|t| t.elapsed() < BLUR_GRACE);
         if window.is_visible().unwrap_or(false) && (window.is_focused().unwrap_or(false) || blurred) {
