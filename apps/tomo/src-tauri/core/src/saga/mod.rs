@@ -1,0 +1,128 @@
+//! Saga (探), the PDF search: a local index of the PDFs under a folder (`index`, `extract`) with a
+//! semantic index beside it (`semantic`), and Claude in three roles (`planner`, `ranker`, `answerer`)
+//! over raw HTTP (`claude`). Each role degrades to local search when Claude is missing or fails.
+//! Snippets from folders excluded from Claude never leave the machine.
+
+pub mod answerer;
+pub mod claude;
+pub mod extract;
+pub mod index;
+pub mod planner;
+pub mod ranker;
+pub mod semantic;
+
+pub use claude::Claude;
+pub use index::{Hit, Index, Query, Scan};
+pub use planner::{Plan, PlanCache};
+pub use semantic::Embedder;
+
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// The reason a hit from an excluded folder shows instead of Claude's.
+pub const PRIVATE_REASON: &str = "Not sent to Claude (excluded folder)";
+/// How many documents a search shows (and sends to the ranker).
+const RESULTS: usize = 10;
+/// How many documents each list (words, expansion, semantic) brings to the fusion.
+const POOL: usize = 30;
+/// Claude's expansion counts less than the question's own words.
+const EXPANDED_WEIGHT: f64 = 0.6;
+/// How many pages an answer reads.
+const ANSWER_PAGES: usize = 5;
+
+/// An earlier question in the same thread, with Claude's answer if there was one.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Turn {
+    pub question: String,
+    #[serde(default)]
+    pub answer: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Found {
+    pub plan: Plan,
+    pub hits: Vec<Hit>,
+    /// Why Claude did not help this time (no key, an error), shown under the results.
+    pub note: Option<String>,
+}
+
+/// Whether `path` lies in one of the folders kept from Claude (case-insensitive, whole folder names).
+pub fn excluded(path: &str, exclude: &[String]) -> bool {
+    let norm = |p: &str| p.replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    let path = norm(path);
+    exclude
+        .iter()
+        .map(|e| norm(e))
+        .filter(|e| !e.is_empty())
+        .any(|e| path.strip_prefix(&e).is_some_and(|rest| rest.starts_with('\\')))
+}
+
+/// Kami's command line for a hit: `--page=N` first, so an older Kami (which ignores flags) still opens the file.
+pub fn kami_args(path: &Path, page: u32) -> Vec<String> {
+    vec![format!("--page={page}"), path.to_string_lossy().into_owned()]
+}
+
+/// What a search can use. Only the index is required: without Claude it searches the question's
+/// words, without the embedder it skips the semantic list.
+pub struct Tools<'a> {
+    pub index: &'a Index,
+    pub claude: Option<&'a Claude>,
+    pub embedder: Option<&'a dyn Embedder>,
+    pub plans: &'a PlanCache,
+    /// Folders kept from Claude.
+    pub exclude: &'a [String],
+}
+
+/// Plans the query (Claude, or the words of the question), searches three ways (the question's words,
+/// Claude's expansion, the semantic index), fuses the lists and lets Claude rank and explain the top.
+/// Never fails for Claude's sake: the note says what was missing.
+pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Found {
+    let mut note = None;
+    let plan = match tools.claude.map(|c| planner::plan(c, tools.plans, question, history, today)) {
+        Some(Ok(plan)) => plan,
+        Some(Err(e)) => {
+            note = Some(e);
+            Plan::local(question)
+        }
+        None => {
+            note = Some("Claude is not set up: searching the words of your question.".into());
+            Plan::local(question)
+        }
+    };
+    let mut fail = |e: String| {
+        note.get_or_insert(e);
+        Vec::new()
+    };
+    let words = tools.index.search(&plan.query(), POOL).unwrap_or_else(&mut fail);
+    let expanded = tools.index.search(&plan.expanded(), POOL).unwrap_or_else(&mut fail);
+    let semantic = match tools.embedder.map(|e| e.query(question)) {
+        Some(Ok(v)) => tools.index.semantic(&v, &plan.query(), POOL).unwrap_or_else(&mut fail),
+        Some(Err(e)) => fail(e),
+        None => Vec::new(),
+    };
+    let mut hits = semantic::fuse(&[(1.0, &words), (EXPANDED_WEIGHT, &expanded), (1.0, &semantic)], RESULTS);
+    for hit in &mut hits {
+        hit.private = excluded(&hit.path, tools.exclude);
+        if hit.private {
+            hit.reason = PRIVATE_REASON.into();
+        }
+    }
+    if let (Some(c), false) = (tools.claude, hits.is_empty()) {
+        if let Err(e) = ranker::rank(c, question, &mut hits) {
+            note.get_or_insert(e);
+        }
+    }
+    Found { plan, hits, note }
+}
+
+/// Streams Claude's answer from the snippets of the best five `hits` through `on_text` and returns the sources its
+/// `[n]` citations point to (source 1 is the first). Hits from excluded folders are left out here,
+/// whatever the caller marked, since the caller is the page.
+pub fn answer(claude: &Claude, question: &str, hits: &[Hit], history: &[Turn], exclude: &[String], on_text: &mut dyn FnMut(&str)) -> Result<Vec<Hit>, String> {
+    let sources: Vec<Hit> = hits.iter().filter(|h| !excluded(&h.path, exclude)).take(ANSWER_PAGES).cloned().collect();
+    if sources.is_empty() {
+        return Err("No document that Claude may read matches. Try other words.".into());
+    }
+    answerer::answer(claude, question, &sources, history, on_text)?;
+    Ok(sources)
+}

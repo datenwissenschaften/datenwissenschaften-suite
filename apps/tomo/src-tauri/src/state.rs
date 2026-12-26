@@ -1,11 +1,11 @@
 //! Tomo's state and its settings file `%APPDATA%\com.datenwissenschaften.tomo\settings.json`, which
 //! holds the section switches. A section runs only while switched on (test mode until then).
 
-use crate::{hotkeys, ichi, kanade, kumo, log, popup, shizuka, tray};
+use crate::{hotkeys, ichi, kanade, kumo, log, popup, saga, shizuka, tray};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Manager};
-use tomo_core::settings::Settings;
+use tomo_core::settings::{SagaSettings, Settings};
 
 pub struct Tomo {
     pub settings: Mutex<Settings>,
@@ -16,6 +16,7 @@ pub struct Tomo {
     pub kanade: kanade::Service,
     pub ichi: ichi::Service,
     pub kumo: kumo::Panel,
+    pub saga: saga::Service,
     pub look: Mutex<tray::Look>,
 }
 
@@ -48,6 +49,7 @@ pub fn setup(handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         kanade: kanade::Service::start(handle),
         ichi: ichi::Service::default(),
         kumo: kumo::Panel::default(),
+        saga: saga::Service::default(),
         look: Mutex::new(tray::Look::default()),
     });
     popup::create(handle)?;
@@ -57,19 +59,35 @@ pub fn setup(handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Switches a section and saves the switches.
-pub fn set_section(handle: &AppHandle, name: &str, on: bool) -> Result<(), String> {
+/// Changes the settings and saves them.
+fn save(handle: &AppHandle, change: impl FnOnce(&mut Settings) -> Result<(), String>) -> Result<(), String> {
     let tomo = handle.state::<Tomo>();
     let text = {
         let mut settings = lock(&tomo.settings);
-        settings.set(name, on)?;
+        change(&mut settings)?;
         settings.to_json()
     };
     std::fs::create_dir_all(tomo.settings_file.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     std::fs::write(&tomo.settings_file, text).map_err(|e| e.to_string())?;
     *lock(&tomo.settings_error) = None;
+    Ok(())
+}
+
+/// Switches a section and saves the switches.
+pub fn set_section(handle: &AppHandle, name: &str, on: bool) -> Result<(), String> {
+    save(handle, |s| s.set(name, on))?;
     log::line(&format!("section {name} switched {}", if on { "on" } else { "off" }));
     apply(handle);
+    Ok(())
+}
+
+/// Saga's folder and the folders it keeps from Claude.
+pub fn set_saga(handle: &AppHandle, saga: SagaSettings) -> Result<(), String> {
+    save(handle, |s| {
+        s.saga = saga;
+        Ok(())
+    })?;
+    log::line("Saga settings saved");
     Ok(())
 }
 
@@ -80,6 +98,7 @@ fn apply(handle: &AppHandle) {
     tomo.shizuka.set_on(handle, s.shizuka);
     tomo.kanade.set_on(s.kanade);
     tomo.ichi.set_on(s.ichi);
+    tomo.saga.set_on(handle, s.saga);
     hotkeys::sync(handle, s);
     tray::refresh_menu(handle);
 }

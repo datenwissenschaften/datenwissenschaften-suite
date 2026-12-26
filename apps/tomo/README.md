@@ -11,6 +11,7 @@ WebView2 (`src/`).
 | Kanade (奏) | Audio | `kanade.pyw` | Switches the sound output, keeps the microphone as the default, mutes it |
 | Ichi (位置) | Windows | `ichi.pyw` | Opens chosen apps maximized on a chosen display |
 | Kumo (雲) | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
+| Saga (探) | Saga | (new) | Finds PDFs by meaning, explains each hit and answers questions with cited pages, via Claude |
 
 - **Tray icon:** left click opens the pop-up, right click has a menu (modes, feedback, next output,
   mute, the panel, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
@@ -18,16 +19,18 @@ WebView2 (`src/`).
   Tomo pins its icon next to the clock on its first start (Windows 11 hides new icons in the
   overflow); if you move it into the overflow yourself, it stays there.
 - **Test mode:** every section starts **off**, with its hotkeys unregistered, until it is switched on
-  in its tab. While a section is off, the old tool stays in charge and Tomo only shows readings
-  (bridge telemetry, audio devices, displays and rules). The switches live in
+  in its tab. Saga is the exception: it replaces no old tool, so it starts on. While a section is off,
+  the old tool stays in charge and Tomo only shows readings (bridge telemetry, audio devices, displays
+  and rules). The switches live in
   `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
 
   ```json
-  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false } }
+  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true },
+    "saga": { "root": "", "excludeFromClaude": [] } }
   ```
 
-  A file Tomo can't read (unknown keys, broken JSON) is refused: everything stays off and the pop-up
-  says why.
+  A file Tomo can't read (unknown keys, broken JSON) is refused: everything but Saga stays off and
+  the pop-up says why.
 - **Autostart:** the installer adds an HKCU Run entry (`Tomo`); the uninstaller removes it.
 - **Self-updating:** `suite-updater` downloads a new release at start and installs it only when Tomo
   exits, so never while the Kumo panel is open.
@@ -40,6 +43,7 @@ WebView2 (`src/`).
 | Ctrl+Alt+F11 | Kanade: next output (for all roles, so calls follow) |
 | Ctrl+Alt+M | Kanade: mute or unmute the microphone |
 | Ctrl+Alt+K | Kumo: show or hide the panel |
+| Ctrl+Alt+F | Saga: show or hide its window |
 
 In the panel: Ctrl+C copies a selection, Ctrl+V or a right click pastes, Shift+Enter is a new line,
 Ctrl + / − / 0 zoom, Enter after Claude exits starts it again.
@@ -104,6 +108,54 @@ Code's own `CLAUDECODE`/`CLAUDE_CODE_*` variables are not passed on). Font JetBr
 with the DOM renderer. Closing it only hides it. `TOMO_PANEL_COMMAND=cmd.exe` runs another program instead.
 The pop-up's *Show panel* also works while the section is off; the section switch only controls Ctrl+Alt+K.
 
+## Saga (PDF search)
+
+Saga (探, from *sagasu*, to search): Ctrl+Alt+F opens its one window (centred on the monitor under the
+mouse). Ask in plain language, for example "the insurance renewal from last year" or "How much did I pay for PI insurance in 2025?".
+
+1. **Plan:** Claude Haiku 5.5 turns the question into keywords, a date range and folder hints, and in
+   the same call expands it: synonyms, German and English variants ("car insurance": Kfz-Versicherung,
+   Autoversicherung), likely senders and document types (structured JSON). Follow-up questions see the
+   earlier ones. The same question again (same day, same thread) reuses the plan without a call.
+2. **Search, three ways:** the question's words in the full-text index (SQLite FTS5, BM25), Claude's
+   expansion in the same index (weighted 0.6), and the semantic index (cosine similarity of the
+   question to every passage). Reciprocal rank fusion merges the three lists by document. Filters that
+   leave nothing are dropped.
+3. **Rank:** Claude Haiku 5.5 orders the fused top 10 and gives each a one-line reason.
+4. **Answer:** for a question that asks for a fact (or on *A* / *Answer from these*), Claude Opus 5.5
+   reads the 5 best pages and streams two or three sentences that cite `[n]`; a citation opens the
+   source in Kami at the page.
+
+Keys: Enter sends, ↓ ↑ move through results and citations, Enter opens one in Kami
+(`--page=N`), *A* answers from that question's results, Ctrl+N starts a new search, Esc goes back to the
+question box, or hides the window when the box is empty.
+
+- **Index:** `%LOCALAPPDATA%\Tomo\saga-index.sqlite`, text per page from the PDF's text layer. Pages
+  without text go to Tesseract (English) when it is installed (PATH or `Program Files\Tesseract-OCR`);
+  JPEG and JPEG 2000 scans only. PDFs that need a password are skipped; Dropbox files that are only
+  online are skipped rather than downloaded. The update compares mtime and size, runs in the background
+  when the section is switched on and whenever the window opens, and reads changed files on at most
+  half the cores.
+- **Folder:** the Saga tab's *Folder* (empty means `%USERPROFILE%\Dropbox`).
+- **Semantic index:** [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
+  (intfloat, MIT, 384 dimensions, 100 languages with German and English among the strongest), the
+  official int8 ONNX export (118 MB, plus a 17 MB tokenizer) pinned to revision `614241f6` and checked
+  by SHA-256. It downloads on first use into `%LOCALAPPDATA%\Tomo\models` (progress in the Saga window
+  and tab); until it is ready, Saga searches with words only. Pages are split into passages of about
+  280 words with 40 words of overlap and embedded after the text index, incrementally, on one thread in
+  Windows' background mode (low CPU and I/O priority). The vectors sit in the same SQLite file and are
+  searched by brute force.
+- **What Claude sees:** the question, earlier questions in the thread, and for each hit its file name,
+  date, page and a snippet (about 24 words for ranking, 64 for answers). Never a whole file. Folders under
+  *Exclude folders from Claude* are never sent; their hits still show, marked "Not sent to Claude".
+- **API key:** Windows Credential Manager, generic credential `com.datenwissenschaften.tomo.saga.anthropic`
+  (entered in the Saga tab, or
+  `cmdkey /generic:com.datenwissenschaften.tomo.saga.anthropic /user:anthropic /pass`, which asks for
+  it). It is never logged and never sent to a page. `ANTHROPIC_API_KEY` in the environment takes
+  precedence. Without a key Saga searches the words of the question, without reasons or answers.
+- **Development:** `ANTHROPIC_BASE_URL` points Tomo at another endpoint (a local mock), `TOMO_KAMI_EXE`
+  at another Kami.
+
 ## Dropped from the old tools
 
 - `shizukaw` and `kanade --list` (Kanso: no CLI scripts). Their functions are the pop-up and the status API.
@@ -135,6 +187,8 @@ See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` 
   rules, control loop, audio situation, disk alarm and settings; Kanade's output cycling, name cleaning
   and config; Ichi's display selection and rules; the panel's place; Tomo's section switches. Specified
   in `tests/features/*.feature` (cucumber-rs), plus a property test that biases stay within ±1.5.
-- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`), the tray, the
+  `saga/`: the PDF index, the Claude client and its three roles (planner, ranker, answerer).
+- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`, `saga/`), the tray, the
   pop-up, hotkeys and the settings file.
-- `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm) and the question window (`ask.js`).
+- `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm), Saga (`saga.js`)
+  and the question window (`ask.js`).

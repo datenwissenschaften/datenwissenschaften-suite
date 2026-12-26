@@ -5,6 +5,9 @@ mod control;
 mod control_checks;
 mod kanade;
 mod learning;
+mod mock;
+mod saga;
+mod sample;
 mod settings;
 mod shizuka;
 
@@ -57,6 +60,7 @@ pub struct W {
     shizuka_settings: Option<ShizukaSettings>,
     panel_build_ms: u64,
     panel_windows: u32,
+    saga: saga::Saga,
 }
 
 pub fn tier(name: &str) -> Tier {

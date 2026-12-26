@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Saga</title>
+  <link rel="stylesheet" href="saga.css">
+</head>
+<body>
+  <header data-tauri-drag-region>
+    <span class="brand" data-tauri-drag-region><b>探</b> Saga</span>
+    <span id="status" class="status" role="status" aria-live="polite"></span>
+    <button id="new" title="New search (Ctrl+N)">New search</button>
+    <button id="close" class="icon" title="Hide (Esc)" aria-label="Hide Saga">×</button>
+  </header>
+  <main id="thread" role="log" aria-label="Questions and results">
+    <div id="empty" class="empty">
+      <p>Ask about your PDFs, for example</p>
+      <p><em>the insurance renewal from last year</em> or <em>How much did I pay for the car service in 2024?</em></p>
+    </div>
+  </main>
+  <form id="ask">
+    <label for="q" class="sr-only">Question</label>
+    <textarea id="q" rows="1" autocomplete="off" spellcheck="false"
+      placeholder="Ask or search… (Enter to send, Shift+Enter for a new line)"></textarea>
+  </form>
+  <footer class="keys">Enter send · ↓ ↑ results · Enter open in Kami · A answer · Ctrl+N new search · Esc back or hide</footer>
+  <script src="saga.js"></script>
+</body>
+</html>

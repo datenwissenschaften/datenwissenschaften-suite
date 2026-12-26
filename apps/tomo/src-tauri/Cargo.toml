@@ -4,7 +4,7 @@ version.workspace = true
 authors.workspace = true
 license.workspace = true
 edition.workspace = true
-description = "Tomo: one tray companion for Shizuka, Kanade, Ichi and Kumo"
+description = "Tomo: one tray companion for Shizuka, Kanade, Ichi, Kumo and Saga"
 publish = false
 
 [lib]
@@ -25,6 +25,9 @@ tauri-plugin-updater = "2"
 suite-updater = { path = "../../../crates/updater" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+keyring = { version = "3", features = ["windows-native"] }
+# Saga's local embeddings: ONNX Runtime (fetched at build time over rustls) with a pure-Rust tokenizer regex.
+fastembed = { version = "8.1", default-features = false, features = ["ort-download-binaries-rustls-tls", "fancy-regex"] }
 portable-pty = "0.9"
 tiny_http = "0.12"
 winreg = "0.55"

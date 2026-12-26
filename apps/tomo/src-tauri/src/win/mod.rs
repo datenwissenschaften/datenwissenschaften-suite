@@ -8,7 +8,10 @@ use windows::Win32::Foundation::{CloseHandle, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::Win32::System::SystemInformation::GetLocalTime;
-use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::System::Threading::{
+    GetCurrentThread, OpenProcess, QueryFullProcessImageNameW, SetThreadPriority, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    THREAD_MODE_BACKGROUND_BEGIN, THREAD_MODE_BACKGROUND_END,
+};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 /// Joins the calling thread to the multithreaded COM apartment (Core Audio needs COM).
@@ -89,4 +92,22 @@ pub fn primary_work_area() -> Rect {
         );
     }
     rect(info.rcWork)
+}
+
+/// Windows' background mode for the calling thread (low CPU, I/O and memory priority) until dropped.
+pub struct BackgroundMode;
+
+impl BackgroundMode {
+    pub fn begin() -> BackgroundMode {
+        // SAFETY: the pseudo handle of the calling thread needs no closing.
+        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) };
+        BackgroundMode
+    }
+}
+
+impl Drop for BackgroundMode {
+    fn drop(&mut self) {
+        // SAFETY: as in begin.
+        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END) };
+    }
 }

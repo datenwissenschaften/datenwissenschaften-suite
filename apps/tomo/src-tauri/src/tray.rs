@@ -3,7 +3,7 @@
 
 use crate::kanade::Action;
 use crate::state::{lock, Tomo};
-use crate::{kumo, log, popup, tray_icon};
+use crate::{kumo, log, popup, saga, tray_icon};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
@@ -75,6 +75,7 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &[
             &item("open", "Open Tomo", true)?,
             &item("panel", "Kumo panel\tCtrl+Alt+K", true)?,
+            &item("saga", "Saga (PDF search)\tCtrl+Alt+F", s.saga)?,
             &line()?,
             &item("mode:auto", "Auto", s.shizuka)?,
             &item("mode:quiet", "Quiet", s.shizuka)?,
@@ -100,6 +101,10 @@ fn on_menu(handle: &AppHandle, id: &str) {
         }
         "panel" => {
             kumo::toggle(handle);
+            Ok(())
+        }
+        "saga" => {
+            saga::toggle(handle);
             Ok(())
         }
         "next" => tomo.kanade.send(Action::Next),

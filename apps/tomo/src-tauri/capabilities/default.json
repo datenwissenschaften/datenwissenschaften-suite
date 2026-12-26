@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What Tomo's pop-up, Kumo panel and question window may call",
-  "windows": ["popup", "panel", "ask"],
+  "description": "What Tomo's pop-up, Kumo panel, Saga window and question window may call",
+  "windows": ["popup", "panel", "saga", "ask"],
   "permissions": [
     "core:default",
     "core:window:allow-hide",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
   ]
 }

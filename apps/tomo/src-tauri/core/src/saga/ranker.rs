@@ -1,0 +1,69 @@
+//! Role 2: Claude orders the hits by how well they answer the question and says why in one line.
+//! It sees the file name, date, page and a short snippet of each hit, nothing more.
+
+use super::{Claude, Hit};
+use serde::Deserialize;
+use serde_json::json;
+
+const SYSTEM: &str = "You rank search hits from a person's own PDF archive. For each hit that is relevant \
+to the question, give a reason of at most 12 words saying what the page shows that matters (an amount, \
+a date, a sender). Order the hits from most to least relevant and leave out irrelevant ones. \
+Use the hit ids you were given.";
+
+#[derive(Deserialize)]
+struct Ranked {
+    results: Vec<Reason>,
+}
+
+#[derive(Deserialize)]
+struct Reason {
+    id: usize,
+    reason: String,
+}
+
+/// Reorders `hits` in place: Claude's choice first with its reasons, then the rest in local order.
+/// Hits from excluded folders are not sent and keep their place after the ranked ones.
+pub fn rank(claude: &Claude, question: &str, hits: &mut Vec<Hit>) -> Result<(), String> {
+    let listing: Vec<String> = hits
+        .iter()
+        .enumerate()
+        .filter(|(_, h)| !h.private)
+        .map(|(i, h)| {
+            format!(
+                "id {i}: {} | {} | page {} | {}",
+                h.file,
+                h.date.as_deref().unwrap_or("no date"),
+                h.page,
+                h.snippet
+            )
+        })
+        .collect();
+    if listing.is_empty() {
+        return Ok(());
+    }
+    let schema = json!({
+        "type": "object",
+        "properties": {"results": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"id": {"type": "integer"}, "reason": {"type": "string"}},
+            "required": ["id", "reason"],
+            "additionalProperties": false
+        }}},
+        "required": ["results"],
+        "additionalProperties": false
+    });
+    let user = format!("Question: {question}\nHits:\n{}", listing.join("\n"));
+    let ranked: Ranked = serde_json::from_value(claude.json(SYSTEM, &user, schema, 2048)?).map_err(|_| "Claude's ranking was incomplete".to_string())?;
+    let mut order: Vec<usize> = Vec::new();
+    for r in ranked.results {
+        if r.id < hits.len() && !hits[r.id].private && !order.contains(&r.id) {
+            hits[r.id].reason = r.reason;
+            order.push(r.id);
+        }
+    }
+    let rest: Vec<usize> = (0..hits.len()).filter(|i| !order.contains(i)).collect();
+    order.extend(rest);
+    let mut old: Vec<Option<Hit>> = hits.drain(..).map(Some).collect();
+    hits.extend(order.into_iter().filter_map(|i| old[i].take()));
+    Ok(())
+}

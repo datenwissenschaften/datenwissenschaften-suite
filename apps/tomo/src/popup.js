@@ -33,8 +33,9 @@ const run = (cmd, args) => invoke(cmd, args).then(() => (showError(''), refresh(
 
 function sectionSwitch(name, label, oldTool) {
   const on = data.sections[name];
+  const off = oldTool ? `Off (test mode): ${oldTool} stays in charge.` : 'Off.';
   return el('div', { class: 'switch' },
-    el('div', {}, el('strong', {}, label), el('small', {}, on ? 'On: Tomo is in charge.' : `Off (test mode): ${oldTool} stays in charge.`)),
+    el('div', {}, el('strong', {}, label), el('small', {}, on ? 'On: Tomo is in charge.' : off)),
     el('button', { class: `toggle${on ? ' on' : ''}`, title: on ? 'Switch off' : 'Switch on', onclick: () => run('section_set', { name, on: !on }) }));
 }
 
@@ -115,26 +116,78 @@ function panel() {
   ];
 }
 
+// Typed values outlive the re-render that a status change (the index growing) causes.
+const draft = {};
+const field = (key, value, attrs) => {
+  const node = el(attrs.rows ? 'textarea' : 'input', { id: key, ...attrs, oninput: (e) => { draft[key] = e.target.value; } });
+  node.value = draft[key] ?? value;
+  return node;
+};
+
+function saga() {
+  const s = data.saga;
+  const st = s.status;
+  const last = st.last;
+  const excluded = s.settings.excludeFromClaude.join('\n');
+  const saveSettings = () => run('saga_settings_set', {
+    root: draft.root ?? s.settings.root,
+    excludeFromClaude: (draft.exclude ?? excluded).split('\n'),
+  }).then(() => { delete draft.root; delete draft.exclude; });
+  const saveKey = () => run('saga_key_set', { key: draft.key ?? '' }).then(() => { delete draft.key; });
+  return [
+    sectionSwitch('saga', 'Saga', null),
+    el('div', { class: 'row' },
+      el('button', { onclick: () => run('saga_toggle') }, 'Open Saga  (Ctrl+Alt+F)'),
+      el('button', { disabled: st.updating, onclick: () => run('saga_reindex') }, st.updating ? `Indexing ${st.done} of ${st.total}` : 'Update index')),
+    el('div', { class: 'card' },
+      kv('Indexed', last ? `${last.files.toLocaleString()} PDFs, ${last.pages.toLocaleString()} pages` : 'not yet'),
+      last && kv('Last update', `${last.read} read in ${(last.ms / 1000).toFixed(1)} s`),
+      last && kv('Skipped', `${last.encrypted} need a password, ${last.failed} unreadable, ${last.onlineOnly} online-only`),
+      kv('OCR (Tesseract)', s.tesseract ? 'installed' : 'not installed: scanned pages stay unread'),
+      kv('Search by meaning', st.embedding[1] ? `embedding ${st.embedding[0]} of ${st.embedding[1]} PDFs`
+        : st.model === 'ready' ? `ready, ${st.chunks.toLocaleString()} passages` : st.model || 'model not downloaded yet'),
+      st.error && kv('Problem', st.error)),
+    el('h3', {}, 'Folder'),
+    el('label', { for: 'root', class: 'stack' }, 'PDFs under this folder (empty: Dropbox)',
+      field('root', s.settings.root, { type: 'text', placeholder: s.root, spellcheck: 'false' })),
+    el('label', { for: 'exclude', class: 'stack' }, 'Exclude folders from Claude (one per line; their hits stay local)',
+      field('exclude', excluded, { rows: 3, spellcheck: 'false' })),
+    el('div', { class: 'row' }, el('button', { onclick: saveSettings }, 'Save folders')),
+    el('h3', {}, 'Claude'),
+    el('div', { class: 'card' }, kv('API key', s.hasKey ? `stored (Credential Manager: ${s.keyTarget})` : 'none: search works, without reasons and answers')),
+    el('label', { for: 'key', class: 'stack' }, s.hasKey ? 'Replace the key' : 'Anthropic API key',
+      field('key', '', { type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off' })),
+    el('div', { class: 'row' },
+      el('button', { onclick: saveKey }, 'Save key'),
+      el('button', { disabled: !s.hasKey, onclick: () => run('saga_key_forget') }, 'Forget key')),
+    el('p', { class: 'hint' }, `Index: ${s.indexFile}. Only snippets of the best hits go to Claude, never whole files.`),
+  ];
+}
+
 const VIEWS = {
   fan: () => [sectionSwitch('shizuka', 'Shizuka', 'Shizuka'), data.shizuka ? fanOn(data.shizuka) : fanOff()],
   audio,
   windows,
   panel,
+  saga,
 };
 
 function render() {
   const anyOn = Object.values(data.sections).some(Boolean);
   const mode = document.getElementById('mode');
-  mode.textContent = anyOn ? `${Object.values(data.sections).filter(Boolean).length} of 4 on` : 'Test mode: all off';
+  const count = Object.values(data.sections);
+  mode.textContent = anyOn ? `${count.filter(Boolean).length} of ${count.length} on` : 'Test mode: all off';
   mode.className = `pill${anyOn ? '' : ' test'}`;
   if (data.settingsError) showError(data.settingsError);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  const focused = document.activeElement?.id;
   document.getElementById('view').replaceChildren(...[VIEWS[tab]()].flat(Infinity));
+  if (focused) document.getElementById(focused)?.focus();
 }
 
 async function refresh() {
   try {
-    const next = await invoke('overview');
+    const next = { ...(await invoke('overview')), saga: await invoke('saga_overview') };
     // Re-render only on a change, so a click isn't lost to a rebuilt button.
     if (JSON.stringify(next) === JSON.stringify(data)) return;
     data = next;
