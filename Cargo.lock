@@ -3025,7 +3025,7 @@ dependencies = [
 
 [[package]]
 name = "kami"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "image",
  "percent-encoding",
@@ -5350,7 +5350,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "suite-updater"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "tauri",
  "tauri-plugin-updater",
@@ -5358,7 +5358,7 @@ dependencies = [
 
 [[package]]
 name = "sumi"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "notify",
  "portable-pty",
@@ -5380,7 +5380,7 @@ dependencies = [
 
 [[package]]
 name = "sumi-core"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "cucumber",
  "futures",
@@ -6231,7 +6231,7 @@ dependencies = [
 
 [[package]]
 name = "toki"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -6252,7 +6252,7 @@ dependencies = [
 
 [[package]]
 name = "toki-core"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "chrono",
  "cucumber",
@@ -6353,7 +6353,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tomo"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "fastembed",
  "keyring",
@@ -6376,7 +6376,7 @@ dependencies = [
 
 [[package]]
 name = "tomo-core"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "cucumber",
  "futures",
