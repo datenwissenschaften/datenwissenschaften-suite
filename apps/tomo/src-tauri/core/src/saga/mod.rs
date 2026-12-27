@@ -21,6 +21,8 @@ use std::path::Path;
 
 /// The reason a hit from an excluded folder shows instead of Claude's.
 pub const PRIVATE_REASON: &str = "Not sent to Claude (excluded folder)";
+/// The reason a hit from a local-only folder shows; the window adds a "local only" badge.
+pub const LOCAL_REASON: &str = "Not sent to Claude (local-only folder)";
 /// How many documents a search shows (and sends to the ranker).
 const RESULTS: usize = 10;
 /// How many documents each list (words, expansion, semantic) brings to the fusion.
@@ -73,6 +75,8 @@ pub struct Tools<'a> {
     pub exclude: &'a [String],
     /// Folders never indexed (expanded). The next update drops their rows; until then search drops their hits.
     pub never_index: &'a [String],
+    /// Local-only roots (expanded): indexed, but never sent to Claude.
+    pub local_only: &'a [String],
 }
 
 /// Plans the query (Claude, or the words of the question), searches three ways (the question's words,

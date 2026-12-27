@@ -29,6 +29,8 @@ pub struct Saga {
     today: String,
     exclude: Vec<String>,
     never: Vec<String>,
+    /// Local-only roots, beside the root in the temp folder (as another drive would be).
+    local: Vec<PathBuf>,
     history: Vec<Turn>,
     question: String,
     found: Option<Found>,
@@ -153,7 +155,8 @@ fn update(w: &mut W) {
         None => Index::open(&db).expect("the index opens"),
     };
     let ocr = (!s.no_ocr).then_some(&s.ocr as &dyn Ocr);
-    s.scan = index.update(&s.root, &s.never, ocr, &|_, _| {}).expect("the update runs");
+    let local = local_strings(s);
+    s.scan = index.update(&s.root, &local, &s.never, ocr, &|_, _| {}).expect("the update runs");
     if s.model_ready {
         s.embedded = index.embed_pending(&FakeEmbedder, &|_, _| {}).expect("embedding runs");
     }
@@ -392,6 +395,7 @@ fn asked_before(w: &mut W, question: String) {
 fn ask(w: &mut W, question: String) {
     let claude = claude(w);
     let s = s(w);
+    let local = local_strings(s);
     let tools = Tools {
         index: s.index.as_ref().expect("an index"),
         claude: claude.as_ref(),
@@ -399,6 +403,7 @@ fn ask(w: &mut W, question: String) {
         plans: &s.plans,
         exclude: &s.exclude,
         never_index: &s.never,
+        local_only: &local,
     };
     let found = saga::find(&tools, &question, &s.history, &s.today);
     s.question = question;
@@ -411,11 +416,100 @@ fn ask_answer(w: &mut W) {
     let s = s(w);
     let hits = s.found.as_ref().expect("a search").hits.clone();
     let (mut text, mut chunks) = (String::new(), 0);
-    let sources = saga::answer(&claude, &s.question, &hits, &s.history, &s.exclude, &mut |t| {
+    // As the app does: everything kept from Claude, local-only roots included.
+    let kept = [s.exclude.clone(), local_strings(s)].concat();
+    let sources = saga::answer(&claude, &s.question, &hits, &s.history, &kept, &mut |t| {
         text.push_str(t);
         chunks += 1;
     });
     (s.answer, s.chunks, s.sources) = (text, chunks, Some(sources));
+}
+
+fn local_strings(s: &Saga) -> Vec<String> {
+    s.local.iter().map(|p| p.to_string_lossy().into_owned()).collect()
+}
+
+fn local_root(w: &mut W) -> PathBuf {
+    s(w).local.first().cloned().expect("a local-only folder")
+}
+
+#[given(expr = "the local-only folder {string} with the generated PDFs:")]
+fn local_folder(w: &mut W, name: String, step: &Step) {
+    let _ = file(w, "x");
+    let dir = s(w).dir.as_ref().expect("a temp folder").path().join(name);
+    for row in step.table.as_ref().expect("a table").rows.iter().skip(1) {
+        sample::text_pdf(&dir.join(row[0].replace('/', "\\")), &row[1].split(" // ").collect::<Vec<_>>());
+    }
+    s(w).local.push(dir);
+}
+
+#[given(expr = "the local-only folder holds the generated PDF {string} saying {string}")]
+fn local_pdf(w: &mut W, rel: String, text: String) {
+    sample::text_pdf(&local_root(w).join(rel.replace('/', "\\")), &[&text]);
+}
+
+#[given(expr = "the folder {string} in the local-only folder is never indexed")]
+fn local_never(w: &mut W, rel: String) {
+    let folder = local_root(w).join(rel.replace('/', "\\"));
+    s(w).never.push(folder.to_string_lossy().into_owned());
+}
+
+/// Renamed away, as locking a Cryptomator vault takes its drive away.
+#[given("the local-only folder is gone")]
+#[when("the local-only folder is gone")]
+fn local_gone(w: &mut W) {
+    let dir = local_root(w);
+    std::fs::rename(&dir, dir.with_extension("locked")).expect("renamed away");
+}
+
+#[when("the local-only folder is back")]
+fn local_back(w: &mut W) {
+    let dir = local_root(w);
+    std::fs::rename(dir.with_extension("locked"), &dir).expect("renamed back");
+}
+
+/// The page sends hits back with the answer request; their flags must not matter.
+#[when("the page marks every hit as sendable")]
+fn page_marks(w: &mut W) {
+    for hit in &mut s(w).found.as_mut().expect("a search").hits {
+        (hit.private, hit.local) = (false, false);
+    }
+}
+
+#[then(expr = "{string} is among the results marked local only")]
+fn among_local(w: &mut W, name: String) {
+    let hits = hits(w);
+    let hit = hits.iter().find(|h| h.file == name).unwrap_or_else(|| panic!("{name} not among {hits:?}"));
+    assert!(hit.local && hit.private, "{hit:?}");
+    assert_eq!(hit.reason, saga::LOCAL_REASON);
+}
+
+#[then("no result is from the local-only folder")]
+fn none_local(w: &mut W) {
+    let local = local_strings(s(w));
+    let hits = hits(w);
+    assert!(!hits.is_empty(), "the search found nothing at all");
+    assert!(hits.iter().all(|h| !saga::excluded(&h.path, &local) && !h.local), "{hits:?}");
+}
+
+/// The folder's path (also as JSON escapes it) and name, and every file name and stem in it.
+#[then("no request to Claude contained anything from the local-only folder")]
+fn nothing_local_sent(w: &mut W) {
+    let root = local_root(w);
+    let path = root.to_string_lossy().into_owned();
+    let mut needles = vec![path.replace('\\', "\\\\"), path];
+    needles.push(root.file_name().expect("a name").to_string_lossy().into_owned());
+    for e in walkdir::WalkDir::new(&root).into_iter().filter_map(Result::ok).filter(|e| e.file_type().is_file()) {
+        needles.push(e.file_name().to_string_lossy().into_owned());
+        needles.push(e.path().file_stem().expect("a stem").to_string_lossy().into_owned());
+    }
+    let all = requests(w);
+    assert!(!all.is_empty(), "Claude was asked nothing");
+    for r in &all {
+        for n in &needles {
+            assert!(!r.raw.contains(n.as_str()), "a request contained {n}: {}", r.raw);
+        }
+    }
 }
 
 fn hits(w: &mut W) -> Vec<Hit> {
@@ -561,6 +655,30 @@ fn is_excluded(w: &mut W, path: String) {
 #[then(expr = "{string} is not excluded from Claude")]
 fn not_excluded(w: &mut W, path: String) {
     assert!(!saga::excluded(&path, &settings(w).saga.exclude_from_claude));
+}
+
+#[then("no folder is local only")]
+fn none_local_only(w: &mut W) {
+    assert!(settings(w).saga.local_only_roots.is_empty());
+}
+
+fn home() -> &'static Path {
+    Path::new(r"C:\Users\someone")
+}
+
+#[then(expr = "{string} is local only")]
+fn is_local_only(w: &mut W, path: String) {
+    assert!(saga::excluded(&path, &settings(w).saga.local_only(home())));
+}
+
+#[then(expr = "{string} is not local only")]
+fn not_local_only(w: &mut W, path: String) {
+    assert!(!saga::excluded(&path, &settings(w).saga.local_only(home())));
+}
+
+#[then(expr = "{string} is kept from Claude")]
+fn is_kept(w: &mut W, path: String) {
+    assert!(saga::excluded(&path, &settings(w).saga.kept_from_claude(home())));
 }
 
 #[then("the client folders are never indexed")]

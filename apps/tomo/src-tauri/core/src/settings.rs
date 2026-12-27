@@ -23,7 +23,8 @@ pub struct Settings {
     pub saga: SagaSettings,
 }
 
-/// Where Saga looks for PDFs, which folders it never indexes and which it keeps from Claude.
+/// Where Saga looks for PDFs, which folders it never indexes, which it keeps from Claude and which
+/// further folders it indexes for local search only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default, rename_all = "camelCase")]
 pub struct SagaSettings {
@@ -32,13 +33,18 @@ pub struct SagaSettings {
     pub exclude_from_claude: Vec<String>,
     /// Never read, OCR'd, embedded or shown (client data, ISO 27001). `%VAR%` is expanded.
     pub exclude_from_index: Vec<String>,
+    /// Indexed beside `root`, but nothing from them (not even a file name) ever goes to Claude. A folder
+    /// that is gone (a locked vault) leaves the index at the next update. `%VAR%` is expanded. Empty: none.
+    pub local_only_roots: Vec<String>,
 }
 
 /// Never indexed while `excludeFromIndex` is missing, so installs from before 3.4.1 get them too.
-pub const CLIENT_FOLDERS: [&str; 2] = [
+pub const CLIENT_FOLDERS: [&str; 3] = [
     r"%USERPROFILE%\Dropbox\Documents\Business\Clients",
     // A Cryptomator vault (encrypted); its unlocked drive is outside Saga's folder and never walked.
     r"%USERPROFILE%\Dropbox\Documents\Business\Clients-Vault",
+    // The unlocked vault's client folder, so a local-only root on that drive never takes it in.
+    r"D:\Clients",
 ];
 
 impl Default for SagaSettings {
@@ -47,6 +53,7 @@ impl Default for SagaSettings {
             root: String::new(),
             exclude_from_claude: Vec::new(),
             exclude_from_index: CLIENT_FOLDERS.map(String::from).to_vec(),
+            local_only_roots: Vec::new(),
         }
     }
 }
@@ -54,11 +61,17 @@ impl Default for SagaSettings {
 impl SagaSettings {
     /// The folders never to index, `%USERPROFILE%` expanded to `home` and other `%VAR%`s from the environment.
     pub fn never_index(&self, home: &std::path::Path) -> Vec<String> {
-        self.exclude_from_index
-            .iter()
-            .map(|f| expand(f.trim(), home))
-            .filter(|f| !f.is_empty())
-            .collect()
+        expand_all(&self.exclude_from_index, home)
+    }
+
+    /// The local-only roots, expanded like `never_index`.
+    pub fn local_only(&self, home: &std::path::Path) -> Vec<String> {
+        expand_all(&self.local_only_roots, home)
+    }
+
+    /// Every folder nothing may be sent to Claude from: excluded from Claude, local-only or never indexed.
+    pub fn kept_from_claude(&self, home: &std::path::Path) -> Vec<String> {
+        [expand_all(&self.exclude_from_claude, home), self.local_only(home), self.never_index(home)].concat()
     }
 
     pub fn root(&self, home: &std::path::Path) -> std::path::PathBuf {
@@ -119,6 +132,10 @@ impl Settings {
         *slot = on;
         Ok(())
     }
+}
+
+fn expand_all(folders: &[String], home: &std::path::Path) -> Vec<String> {
+    folders.iter().map(|f| expand(f.trim(), home)).filter(|f| !f.is_empty()).collect()
 }
 
 /// `%NAME%` replaced by its value; an unknown name stays as written.

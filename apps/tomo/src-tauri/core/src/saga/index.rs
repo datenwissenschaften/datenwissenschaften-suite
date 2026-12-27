@@ -72,6 +72,9 @@ pub struct Hit {
     /// In a folder kept from Claude.
     #[serde(default)]
     pub private: bool,
+    /// In a local-only folder: always private too, shown with a "local only" badge.
+    #[serde(default)]
+    pub local: bool,
 }
 
 struct Found {
@@ -102,7 +105,7 @@ impl Index {
 
     /// Brings the index in line with the PDFs under `root`, never entering the `never` folders: rows from
     /// before a folder was added there leave like those of deleted files. `progress` gets (done, to read).
-    pub fn update(&mut self, root: &Path, never: &[String], ocr: Option<&dyn Ocr>, progress: &dyn Fn(usize, usize)) -> Result<Scan, String> {
+    pub fn update(&mut self, root: &Path, _local_only: &[String], never: &[String], ocr: Option<&dyn Ocr>, progress: &dyn Fn(usize, usize)) -> Result<Scan, String> {
         let started = Instant::now();
         let mut scan = Scan::default();
         let found = walk(root, never, &mut scan);
