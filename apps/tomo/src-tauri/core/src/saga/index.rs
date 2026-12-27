@@ -72,6 +72,9 @@ pub struct Hit {
     /// In a folder kept from Claude.
     #[serde(default)]
     pub private: bool,
+    /// In a local-only folder: always private too, shown with a "local only" badge.
+    #[serde(default)]
+    pub local: bool,
 }
 
 struct Found {
@@ -100,12 +103,24 @@ impl Index {
             .unwrap_or((0, 0))
     }
 
-    /// Brings the index in line with the PDFs under `root`, never entering the `never` folders: rows from
-    /// before a folder was added there leave like those of deleted files. `progress` gets (done, to read).
-    pub fn update(&mut self, root: &Path, never: &[String], ocr: Option<&dyn Ocr>, progress: &dyn Fn(usize, usize)) -> Result<Scan, String> {
+    /// Brings the index in line with the PDFs under `root` and the `local_only` roots, never entering the
+    /// `never` folders: rows from before a folder was added there leave like those of deleted files, and so
+    /// do those of a local-only root that is gone (a locked vault). `progress` gets (done, to read).
+    pub fn update(
+        &mut self,
+        root: &Path,
+        local_only: &[String],
+        never: &[String],
+        ocr: Option<&dyn Ocr>,
+        progress: &dyn Fn(usize, usize),
+    ) -> Result<Scan, String> {
         let started = Instant::now();
         let mut scan = Scan::default();
-        let found = walk(root, never, &mut scan);
+        let roots: Vec<&Path> = std::iter::once(root).chain(local_only.iter().map(Path::new)).collect();
+        let mut found: Vec<Found> = roots.iter().flat_map(|r| walk(r, never, &mut scan)).collect();
+        // Nested roots find a file twice.
+        found.sort_by(|a, b| a.path.cmp(&b.path));
+        found.dedup_by(|a, b| a.path == b.path);
         let known: HashMap<String, (i64, i64, i64)> = {
             let mut stmt = self.db.prepare("SELECT path, id, mtime, size FROM docs").map_err(|e| e.to_string())?;
             let rows = stmt
@@ -145,7 +160,7 @@ impl Index {
             drop(send);
             let mut tx = self.db.transaction().map_err(|e| e.to_string())?;
             for (done, (f, outcome)) in receive.into_iter().enumerate() {
-                store(&tx, root, f, outcome, &mut scan)?;
+                store(&tx, &roots, f, outcome, &mut scan)?;
                 scan.read += 1;
                 if (done + 1) % BATCH == 0 {
                     tx.commit().map_err(|e| e.to_string())?;
@@ -424,7 +439,7 @@ fn remove(tx: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn store(tx: &Connection, root: &Path, f: &Found, outcome: Outcome, scan: &mut Scan) -> Result<(), String> {
+fn store(tx: &Connection, roots: &[&Path], f: &Found, outcome: Outcome, scan: &mut Scan) -> Result<(), String> {
     let path = key(&f.path);
     if let Ok(id) = tx.query_row("SELECT id FROM docs WHERE path = ?1", [&path], |r| r.get::<_, i64>(0)) {
         remove(tx, id)?;
@@ -447,9 +462,9 @@ fn store(tx: &Connection, root: &Path, f: &Found, outcome: Outcome, scan: &mut S
     .map_err(|e| e.to_string())?;
     let id = tx.last_insert_rowid();
     // Folder and file names are searchable too ("insurance", "2024").
-    let rel = f
-        .path
-        .strip_prefix(root)
+    let rel = roots
+        .iter()
+        .find_map(|r| f.path.strip_prefix(r).ok())
         .unwrap_or(&f.path)
         .to_string_lossy()
         .replace(['\\', '/', '_', '-'], " ");

@@ -8,6 +8,7 @@ Feature: Saga's settings and how a hit opens
     And Saga's folder for the home "C:\Users\someone" is "C:\Users\someone\Dropbox"
     And no folder is excluded from Claude
     And the client folders are never indexed
+    And no folder is local only
 
   Scenario: A settings file from before 3.4.1 gets the client folders never to index
     Given the Tomo settings:
@@ -25,6 +26,19 @@ Feature: Saga's settings and how a hit opens
     And "C:\Users\someone\Dropbox\Documents\Business\Clients-Vault\d\x.pdf" is never indexed
     And "C:\Users\someone\Dropbox\Documents\Business\Clients2\offer.pdf" is indexed
     And "C:\Users\someone\Dropbox\Documents\Business\Invoices\7.pdf" is indexed
+    And "D:\Clients\ACME\offer.pdf" is never indexed
+
+  Scenario: Local-only folders are expanded and always kept from Claude
+    Given the Tomo settings:
+      """
+      {"sections": {"saga": true}, "saga": {"localOnlyRoots": ["%USERPROFILE%\\Company", "D:\\Company"]}}
+      """
+    Then "C:\Users\someone\Company\Taxes\2025.pdf" is local only
+    And "d:\company\insurance\policy.pdf" is local only
+    And "D:\Company\insurance\policy.pdf" is kept from Claude
+    And "D:\Companies\policy.pdf" is not local only
+    And "D:\Clients\ACME\offer.pdf" is never indexed
+    And Saga's settings survive a save and load
 
   Scenario: A settings file from before Saga switches it on
     Given the Tomo settings:

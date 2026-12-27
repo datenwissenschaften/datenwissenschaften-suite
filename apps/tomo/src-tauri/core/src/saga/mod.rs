@@ -1,7 +1,7 @@
 //! Saga (探), the PDF search: a local index of the PDFs under a folder (`index`, `extract`) with a
 //! semantic index beside it (`semantic`), and Claude in three roles (`planner`, `ranker`, `answerer`)
 //! over raw HTTP (`claude`). Each role degrades to local search when Claude is missing or fails.
-//! Snippets from folders excluded from Claude never leave the machine.
+//! Snippets from folders excluded from Claude and from local-only roots never leave the machine.
 
 pub mod answerer;
 pub mod claude;
@@ -21,6 +21,8 @@ use std::path::Path;
 
 /// The reason a hit from an excluded folder shows instead of Claude's.
 pub const PRIVATE_REASON: &str = "Not sent to Claude (excluded folder)";
+/// The reason a hit from a local-only folder shows; the window adds a "local only" badge.
+pub const LOCAL_REASON: &str = "Not sent to Claude (local-only folder)";
 /// How many documents a search shows (and sends to the ranker).
 const RESULTS: usize = 10;
 /// How many documents each list (words, expansion, semantic) brings to the fusion.
@@ -73,6 +75,8 @@ pub struct Tools<'a> {
     pub exclude: &'a [String],
     /// Folders never indexed (expanded). The next update drops their rows; until then search drops their hits.
     pub never_index: &'a [String],
+    /// Local-only roots (expanded): indexed, but never sent to Claude.
+    pub local_only: &'a [String],
 }
 
 /// Plans the query (Claude, or the words of the question), searches three ways (the question's words,
@@ -102,13 +106,19 @@ pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Fou
         Some(Err(e)) => fail(e),
         None => Vec::new(),
     };
+    // A local-only root that is gone (a locked vault) shows nothing, even before the next update drops it.
+    let gone: Vec<String> = tools.local_only.iter().filter(|r| !Path::new(r).is_dir()).cloned().collect();
     for list in [&mut words, &mut expanded, &mut semantic] {
-        list.retain(|h| !excluded(&h.path, tools.never_index));
+        list.retain(|h| !excluded(&h.path, tools.never_index) && !excluded(&h.path, &gone));
     }
     let mut hits = semantic::fuse(&[(1.0, &words), (EXPANDED_WEIGHT, &expanded), (1.0, &semantic)], RESULTS);
     for hit in &mut hits {
-        hit.private = excluded(&hit.path, tools.exclude);
-        if hit.private {
+        // Private keeps a hit out of the ranker; local-only hits are private whatever `exclude` says.
+        hit.local = excluded(&hit.path, tools.local_only);
+        hit.private = hit.local || excluded(&hit.path, tools.exclude);
+        if hit.local {
+            hit.reason = LOCAL_REASON.into();
+        } else if hit.private {
             hit.reason = PRIVATE_REASON.into();
         }
     }

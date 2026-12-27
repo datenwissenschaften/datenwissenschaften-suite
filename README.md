@@ -7,7 +7,7 @@ Quiet Windows apps that share one repository, one version and one release:
 | [**Kami**](apps/kami/README.md) (紙, paper) | PDF and image reader that fills forms, built on pdf.js | `.pdf`, PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG, TIFF |
 | [**Sumi**](apps/sumi/README.md) (墨, ink) | Markdown editor for pandoc projects, with live preview and builds | `.dwriter` projects, `.md`, `.markdown`, folders |
 | [**Toki**](apps/toki/README.md) (時, time) | Time tracking for client work: day and week entry, a month dashboard with budgets and unbilled hours, performance reports as PDF | its own data file (SQLite) |
-| [**Tomo**](apps/tomo/README.md) (友, companion) | Tray companion: Shizuka (fan and power), Kanade (audio output and microphone), Ichi (window placement), Kumo (drop-down Claude Code panel, formerly Klaus) and Saga (探, PDF search with Claude, Ctrl+Alt+F). Starts in test mode with every section but Saga off | — |
+| [**Tomo**](apps/tomo/README.md) (友, companion) | Tray companion: Shizuka (fan and power), Kanade (audio output and microphone), Ichi (window placement), Kumo (drop-down Claude Code panel, formerly Klaus) and Saga (探, PDF search with Claude, Ctrl+Alt+F, with optional local-only folders Claude never sees). Starts in test mode with every section but Saga off | — |
 
 Both are [Tauri 2](https://tauri.app) apps: Rust for the window and files, the UI in the system's WebView2.
 They install per user (no admin rights) and update themselves.

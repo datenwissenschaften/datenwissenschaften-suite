@@ -25,6 +25,7 @@ Tomo README (section "Saga").
 | Without Claude | No key, no network or an API error: the search still works locally (words of the question, no reasons, no answers) and says why. |
 | Privacy | Claude may see every indexed document. "Exclude folders from Claude" (empty by default) keeps snippets from those folders out of every request; such hits still show locally. |
 | Client data (ISO 27001, 2026-12-27) | No AI use on client data, and no client data in Saga at all. Settings key `saga.excludeFromIndex` (Rust `exclude_from_index`), "Never index (client data)" in the Saga tab: files under those folders are never read, OCR'd, embedded or shown. The walk does not enter them, so the next update drops their existing rows and vectors; until then search leaves them out. When the key is missing (every install before 3.4.1) it is `%USERPROFILE%\Dropbox\Documents\Business\Clients` and `...\Clients-Vault` (a future Cryptomator vault). `%VAR%` is expanded; matching is case-insensitive by whole folder names (`Clients2` is not under `Clients`). A mounted Cryptomator vault is its own drive letter or a linked folder, and Saga never leaves its folder or follows links, so it is not walked unless Saga's folder is set to it; there is no detection by volume label. |
+| Local-only folders (3.5.0, 2026-12-27) | Settings key `saga.localOnlyRoots` (Rust `local_only_roots`), empty by default (opt-in), "Local-only folders" in the Saga tab. Each is indexed beside Saga's folder (FTS and local vectors) and always treated as excluded from Claude: no text, snippet, title, file name or path from it is sent to the planner, ranker or answer; its hits show a "local only" badge. Never-index folders win inside it. A local-only folder that is gone (a locked Cryptomator vault, so its drive is missing) is dropped from the index at the next update, and search leaves its hits out before that, so nothing stale shows. `%VAR%` is expanded. Example: `D:\Company` on an unlocked vault drive, with `D:\Clients` never indexed (a default since 3.5.0). Enable only once the disk with `%LOCALAPPDATA%\Tomo` is encrypted, since the index holds the text in plain form. Tests: `saga_local_only.feature`. |
 | Key | Windows Credential Manager, generic credential **`com.datenwissenschaften.tomo.saga.anthropic`**, entered once in the Saga tab. Never logged, never sent to a page. `ANTHROPIC_API_KEY` in the environment wins (tests, development). |
 | Kami | `DatenwissenschaftenKami.exe --page=N <file>`. An older Kami ignores the flag and opens page 1. |
 | UI | A chat-style thread: question, result cards (file, page, snippet, Claude's reason), a streamed answer with clickable `[n]` citations, follow-ups, "New search", keyboard only, light and dark. |
@@ -47,6 +48,9 @@ Tomo README (section "Saga").
 | Keyboard-only window | Experiment: keyboard-only, metric share of sessions without a mouse click |
 
 ## Open items (Martin)
+
+0. Local-only folders (3.5.0): after BitLocker is on, add `"localOnlyRoots": ["D:\\Company"]` to `saga` in
+   `%APPDATA%\com.datenwissenschaften.tomo\settings.json` (or the Saga tab), unlock the vault and open Saga.
 
 1. Store the API key: Saga tab → *Anthropic API key*, or
    `cmdkey /generic:com.datenwissenschaften.tomo.saga.anthropic /user:anthropic /pass` (asks for it).

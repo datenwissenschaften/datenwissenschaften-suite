@@ -48,6 +48,10 @@ mark { background: var(--mark); color: var(--fg); border-radius: 3px; padding: 0
 .reason::before { content: "Claude: "; color: var(--red); }
 .reason.private::before { content: ""; }
 .reason.private { color: var(--muted); font-style: italic; }
+.badge {
+  margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px;
+  color: var(--muted); font-size: 11px; font-weight: 400; white-space: nowrap;
+}
 .answer-btn { margin-top: 8px; }
 .answer {
   margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--red); background: var(--card);

@@ -52,7 +52,7 @@ function card(hit, n) {
       onclick: () => open(hit.path, hit.page),
     },
     el('span', { class: 'top' },
-      el('span', { class: 'file' }, hit.file),
+      el('span', { class: 'file' }, hit.file, hit.local && el('span', { class: 'badge' }, 'local only')),
       el('span', { class: 'meta' }, `p. ${hit.page}${hit.date ? ` · ${hit.date}` : ''} · ${folder(hit.path)}`)),
     el('span', { class: 'snippet' }, snippet(hit.snippet)),
     hit.reason && el('span', { class: `reason${hit.private ? ' private' : ''}` }, hit.reason)));
