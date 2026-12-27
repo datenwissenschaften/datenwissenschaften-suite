@@ -48,7 +48,10 @@ pub async fn saga_find(handle: AppHandle, question: String, history: Vec<Turn>) 
     let today = win::local_time().1[..10].to_string();
     blocking(move || {
         let tomo = handle.state::<Tomo>();
-        let exclude = lock(&tomo.settings).saga.exclude_from_claude.clone();
+        let (exclude, never) = {
+            let saga = &lock(&tomo.settings).saga;
+            (saga.exclude_from_claude.clone(), saga.never_index(&home()))
+        };
         let embedder = lock(&tomo.saga.embedder).clone();
         let (index, claude) = (Index::open(&index_file())?, super::claude());
         let tools = saga::Tools {
@@ -57,6 +60,7 @@ pub async fn saga_find(handle: AppHandle, question: String, history: Vec<Turn>) 
             embedder: embedder.as_deref().map(|e| e as &dyn saga::Embedder),
             plans: &tomo.saga.plans,
             exclude: &exclude,
+            never_index: &never,
         };
         Ok(saga::find(&tools, question.trim(), &history, &today))
     })
@@ -73,7 +77,11 @@ struct Delta<'a> {
 /// sources its `[n]` citations point to.
 #[tauri::command]
 pub async fn saga_answer(handle: AppHandle, tomo: State<'_, Tomo>, id: u32, question: String, hits: Vec<Hit>, history: Vec<Turn>) -> Res<Vec<Hit>> {
-    let exclude = lock(&tomo.settings).saga.exclude_from_claude.clone();
+    // The page may still hold hits found before a folder became never-indexed: those never go to Claude either.
+    let exclude = {
+        let saga = &lock(&tomo.settings).saga;
+        [saga.exclude_from_claude.clone(), saga.never_index(&home())].concat()
+    };
     blocking(move || {
         let claude = super::claude().ok_or("Claude is not set up: add the API key in Tomo → Saga.")?;
         saga::answer(&claude, question.trim(), &hits, &history, &exclude, &mut |text| {
@@ -104,17 +112,14 @@ pub fn saga_open(tomo: State<Tomo>, path: String, page: u32) -> Res<()> {
 }
 
 #[tauri::command]
-pub async fn saga_settings_set(handle: AppHandle, root: String, exclude_from_claude: Vec<String>) -> Res<()> {
-    let exclude_from_claude = exclude_from_claude
-        .into_iter()
-        .map(|e| e.trim().to_string())
-        .filter(|e| !e.is_empty())
-        .collect();
+pub async fn saga_settings_set(handle: AppHandle, root: String, exclude_from_claude: Vec<String>, exclude_from_index: Vec<String>) -> Res<()> {
+    let clean = |folders: Vec<String>| folders.into_iter().map(|e| e.trim().to_string()).filter(|e| !e.is_empty()).collect();
     state::set_saga(
         &handle,
         SagaSettings {
             root: root.trim().to_string(),
-            exclude_from_claude,
+            exclude_from_claude: clean(exclude_from_claude),
+            exclude_from_index: clean(exclude_from_index),
         },
     )?;
     update(&handle);

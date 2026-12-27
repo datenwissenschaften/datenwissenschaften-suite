@@ -12,7 +12,7 @@ use tomo_core::saga::extract::Ocr;
 use tomo_core::saga::index::Embedded;
 use tomo_core::saga::semantic::{self, ModelFile};
 use tomo_core::saga::{self, Claude, Embedder, Found, Hit, Index, PlanCache, Query, Scan, Tools, Turn};
-use tomo_core::settings::Settings;
+use tomo_core::settings::{Settings, CLIENT_FOLDERS};
 
 const KEY: &str = "sk-ant-test-0000";
 
@@ -28,6 +28,7 @@ pub struct Saga {
     no_claude: bool,
     today: String,
     exclude: Vec<String>,
+    never: Vec<String>,
     history: Vec<Turn>,
     question: String,
     found: Option<Found>,
@@ -152,7 +153,7 @@ fn update(w: &mut W) {
         None => Index::open(&db).expect("the index opens"),
     };
     let ocr = (!s.no_ocr).then_some(&s.ocr as &dyn Ocr);
-    s.scan = index.update(&s.root, ocr, &|_, _| {}).expect("the update runs");
+    s.scan = index.update(&s.root, &s.never, ocr, &|_, _| {}).expect("the update runs");
     if s.model_ready {
         s.embedded = index.embed_pending(&FakeEmbedder, &|_, _| {}).expect("embedding runs");
     }
@@ -330,13 +331,53 @@ fn declines(w: &mut W) {
     mock(w).script.lock().unwrap().refuse = true;
 }
 
-#[given(expr = "the folders {string} are excluded from Claude")]
-fn exclude(w: &mut W, folders: String) {
+fn under_root(w: &mut W, folders: &str) -> Vec<String> {
     let root = s(w).root.clone();
-    s(w).exclude = list(&folders)
+    list(folders)
         .iter()
         .map(|f| root.join(f.replace('/', "\\")).to_string_lossy().into_owned())
+        .collect()
+}
+
+#[given(expr = "the folders {string} are excluded from Claude")]
+fn exclude(w: &mut W, folders: String) {
+    s(w).exclude = under_root(w, &folders);
+}
+
+#[given(expr = "the folders {string} are never indexed")]
+#[when(expr = "the folders {string} are never indexed")]
+fn never(w: &mut W, folders: String) {
+    s(w).never = under_root(w, &folders);
+}
+
+#[given(expr = "the folder {string} links to an outside folder whose PDF says {string}")]
+fn junction(w: &mut W, rel: String, text: String) {
+    let link = file(w, &rel);
+    let outside = s(w).dir.as_ref().expect("a temp folder").path().join("outside");
+    sample::text_pdf(&outside.join("vault.pdf"), &[&text]);
+    std::fs::create_dir_all(link.parent().expect("a parent")).expect("the parent folder");
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(&link)
+        .arg(&outside)
+        .output()
+        .expect("mklink runs");
+    assert!(made.status.success(), "{made:?}");
+}
+
+#[then(expr = "only {string} have vectors")]
+fn only_vectors(w: &mut W, names: String) {
+    let query = FakeEmbedder.query("anything").expect("a vector");
+    let mut files: Vec<String> = index(w)
+        .semantic(&query, &Query::default(), 1000)
+        .expect("semantic search runs")
+        .into_iter()
+        .map(|h| h.file)
         .collect();
+    files.sort();
+    let mut want = list(&names);
+    want.sort();
+    assert_eq!(files, want);
 }
 
 #[given(expr = "I asked {string} before")]
@@ -357,6 +398,7 @@ fn ask(w: &mut W, question: String) {
         embedder: s.model_ready.then_some(&FakeEmbedder as &dyn Embedder),
         plans: &s.plans,
         exclude: &s.exclude,
+        never_index: &s.never,
     };
     let found = saga::find(&tools, &question, &s.history, &s.today);
     s.question = question;
@@ -519,6 +561,25 @@ fn is_excluded(w: &mut W, path: String) {
 #[then(expr = "{string} is not excluded from Claude")]
 fn not_excluded(w: &mut W, path: String) {
     assert!(!saga::excluded(&path, &settings(w).saga.exclude_from_claude));
+}
+
+#[then("the client folders are never indexed")]
+fn client_folders(w: &mut W) {
+    assert_eq!(settings(w).saga.exclude_from_index, CLIENT_FOLDERS.map(String::from).to_vec());
+}
+
+fn never_indexed(w: &W, path: &str) -> bool {
+    saga::excluded(path, &settings(w).saga.never_index(Path::new(r"C:\Users\someone")))
+}
+
+#[then(expr = "{string} is never indexed")]
+fn is_never_indexed(w: &mut W, path: String) {
+    assert!(never_indexed(w, &path));
+}
+
+#[then(expr = "{string} is indexed")]
+fn is_indexed(w: &mut W, path: String) {
+    assert!(!never_indexed(w, &path));
 }
 
 #[then("Saga's settings survive a save and load")]

@@ -46,7 +46,7 @@ pub struct Found {
     pub note: Option<String>,
 }
 
-/// Whether `path` lies in one of the folders kept from Claude (case-insensitive, whole folder names).
+/// Whether `path` is one of the `exclude` folders or lies in one (case-insensitive, whole folder names).
 pub fn excluded(path: &str, exclude: &[String]) -> bool {
     let norm = |p: &str| p.replace('/', "\\").trim_end_matches('\\').to_lowercase();
     let path = norm(path);
@@ -54,7 +54,7 @@ pub fn excluded(path: &str, exclude: &[String]) -> bool {
         .iter()
         .map(|e| norm(e))
         .filter(|e| !e.is_empty())
-        .any(|e| path.strip_prefix(&e).is_some_and(|rest| rest.starts_with('\\')))
+        .any(|e| path.strip_prefix(&e).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\')))
 }
 
 /// Kami's command line for a hit: `--page=N` first, so an older Kami (which ignores flags) still opens the file.
@@ -71,6 +71,8 @@ pub struct Tools<'a> {
     pub plans: &'a PlanCache,
     /// Folders kept from Claude.
     pub exclude: &'a [String],
+    /// Folders never indexed (expanded). The next update drops their rows; until then search drops their hits.
+    pub never_index: &'a [String],
 }
 
 /// Plans the query (Claude, or the words of the question), searches three ways (the question's words,
@@ -93,13 +95,16 @@ pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Fou
         note.get_or_insert(e);
         Vec::new()
     };
-    let words = tools.index.search(&plan.query(), POOL).unwrap_or_else(&mut fail);
-    let expanded = tools.index.search(&plan.expanded(), POOL).unwrap_or_else(&mut fail);
-    let semantic = match tools.embedder.map(|e| e.query(question)) {
+    let mut words = tools.index.search(&plan.query(), POOL).unwrap_or_else(&mut fail);
+    let mut expanded = tools.index.search(&plan.expanded(), POOL).unwrap_or_else(&mut fail);
+    let mut semantic = match tools.embedder.map(|e| e.query(question)) {
         Some(Ok(v)) => tools.index.semantic(&v, &plan.query(), POOL).unwrap_or_else(&mut fail),
         Some(Err(e)) => fail(e),
         None => Vec::new(),
     };
+    for list in [&mut words, &mut expanded, &mut semantic] {
+        list.retain(|h| !excluded(&h.path, tools.never_index));
+    }
     let mut hits = semantic::fuse(&[(1.0, &words), (EXPANDED_WEIGHT, &expanded), (1.0, &semantic)], RESULTS);
     for hit in &mut hits {
         hit.private = excluded(&hit.path, tools.exclude);
