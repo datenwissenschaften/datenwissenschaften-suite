@@ -48,9 +48,9 @@ pub async fn saga_find(handle: AppHandle, question: String, history: Vec<Turn>) 
     let today = win::local_time().1[..10].to_string();
     blocking(move || {
         let tomo = handle.state::<Tomo>();
-        let (exclude, never) = {
+        let (exclude, never, local) = {
             let saga = &lock(&tomo.settings).saga;
-            (saga.exclude_from_claude.clone(), saga.never_index(&home()))
+            (saga.kept_from_claude(&home()), saga.never_index(&home()), saga.local_only(&home()))
         };
         let embedder = lock(&tomo.saga.embedder).clone();
         let (index, claude) = (Index::open(&index_file())?, super::claude());
@@ -61,6 +61,7 @@ pub async fn saga_find(handle: AppHandle, question: String, history: Vec<Turn>) 
             plans: &tomo.saga.plans,
             exclude: &exclude,
             never_index: &never,
+            local_only: &local,
         };
         Ok(saga::find(&tools, question.trim(), &history, &today))
     })
@@ -77,11 +78,9 @@ struct Delta<'a> {
 /// sources its `[n]` citations point to.
 #[tauri::command]
 pub async fn saga_answer(handle: AppHandle, tomo: State<'_, Tomo>, id: u32, question: String, hits: Vec<Hit>, history: Vec<Turn>) -> Res<Vec<Hit>> {
-    // The page may still hold hits found before a folder became never-indexed: those never go to Claude either.
-    let exclude = {
-        let saga = &lock(&tomo.settings).saga;
-        [saga.exclude_from_claude.clone(), saga.never_index(&home())].concat()
-    };
+    // The hits come from the page, so their flags don't count: the folders decide. That covers hits found
+    // before a folder became never-indexed, and every hit from a local-only root.
+    let exclude = lock(&tomo.settings).saga.kept_from_claude(&home());
     blocking(move || {
         let claude = super::claude().ok_or("Claude is not set up: add the API key in Tomo → Saga.")?;
         saga::answer(&claude, question.trim(), &hits, &history, &exclude, &mut |text| {
@@ -91,14 +90,17 @@ pub async fn saga_answer(handle: AppHandle, tomo: State<'_, Tomo>, id: u32, ques
     .await
 }
 
-/// Opens a hit in Kami at its page. Only PDFs under the search folder open: the path comes from the page.
+/// Opens a hit in Kami at its page. Only PDFs under Saga's folders open: the path comes from the page.
 #[tauri::command]
 pub fn saga_open(tomo: State<Tomo>, path: String, page: u32) -> Res<()> {
-    let root = lock(&tomo.settings).saga.root(&home());
+    let roots = {
+        let saga = &lock(&tomo.settings).saga;
+        [vec![saga.root(&home())], saga.local_only(&home()).into_iter().map(PathBuf::from).collect()].concat()
+    };
     let file = std::fs::canonicalize(&path).map_err(|_| format!("{path} is gone"))?;
-    let inside = std::fs::canonicalize(&root).is_ok_and(|r| file.starts_with(r));
+    let inside = roots.iter().any(|r| std::fs::canonicalize(r).is_ok_and(|r| file.starts_with(r)));
     if !inside || !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-        return Err("Only PDFs in Saga's folder open from here.".into());
+        return Err("Only PDFs in Saga's folders open from here.".into());
     }
     let kami = std::env::var_os("TOMO_KAMI_EXE").map(PathBuf::from).unwrap_or_else(|| {
         let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
@@ -112,7 +114,13 @@ pub fn saga_open(tomo: State<Tomo>, path: String, page: u32) -> Res<()> {
 }
 
 #[tauri::command]
-pub async fn saga_settings_set(handle: AppHandle, root: String, exclude_from_claude: Vec<String>, exclude_from_index: Vec<String>) -> Res<()> {
+pub async fn saga_settings_set(
+    handle: AppHandle,
+    root: String,
+    exclude_from_claude: Vec<String>,
+    exclude_from_index: Vec<String>,
+    local_only_roots: Vec<String>,
+) -> Res<()> {
     let clean = |folders: Vec<String>| folders.into_iter().map(|e| e.trim().to_string()).filter(|e| !e.is_empty()).collect();
     state::set_saga(
         &handle,
@@ -120,6 +128,7 @@ pub async fn saga_settings_set(handle: AppHandle, root: String, exclude_from_cla
             root: root.trim().to_string(),
             exclude_from_claude: clean(exclude_from_claude),
             exclude_from_index: clean(exclude_from_index),
+            local_only_roots: clean(local_only_roots),
         },
     )?;
     update(&handle);

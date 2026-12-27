@@ -499,7 +499,11 @@ fn nothing_local_sent(w: &mut W) {
     let path = root.to_string_lossy().into_owned();
     let mut needles = vec![path.replace('\\', "\\\\"), path];
     needles.push(root.file_name().expect("a name").to_string_lossy().into_owned());
-    for e in walkdir::WalkDir::new(&root).into_iter().filter_map(Result::ok).filter(|e| e.file_type().is_file()) {
+    for e in walkdir::WalkDir::new(&root)
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_file())
+    {
         needles.push(e.file_name().to_string_lossy().into_owned());
         needles.push(e.path().file_stem().expect("a stem").to_string_lossy().into_owned());
     }

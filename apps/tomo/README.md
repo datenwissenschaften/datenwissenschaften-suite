@@ -28,7 +28,9 @@ WebView2 (`src/`).
   { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true },
     "saga": { "root": "", "excludeFromClaude": [],
               "excludeFromIndex": ["%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients",
-                                   "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault"] } }
+                                   "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault",
+                                   "D:\\Clients"],
+              "localOnlyRoots": [] } }
   ```
 
   A file Tomo can't read (unknown keys, broken JSON) is refused: everything but Saga stays off and
@@ -157,7 +159,22 @@ question box, or hides the window when the box is empty.
   (`Clients2` is not under `Clients`). A folder added later leaves the index, with its passages, at the
   next update, and search hides it until then. Saga never follows links or junctions and stays under its
   folder, so a mounted Cryptomator vault (a drive letter or a linked folder) is not read; there is no
-  detection by volume label.
+  detection by volume label. `D:\Clients` (a vault's client folder once unlocked as drive D:) is in the
+  defaults since 3.5.0.
+- **Local-only folders** (`localOnlyRoots`, *Local-only folders* in the Saga tab, empty by default): more
+  folders to index beside Saga's folder, for example `D:\Company` on an unlocked Cryptomator vault. Their
+  PDFs are found by words and by meaning like any other, but nothing from them reaches Claude: no text,
+  snippet, title, file name or path goes into the planner, ranker or answer requests, whatever the page
+  sends back. Their hits carry a "local only" badge. Never-index folders win inside them. When a
+  local-only folder is gone (the vault is locked and its drive letter disappears), search leaves its hits
+  out at once and the next update removes its rows and passages; unlocking brings them back at the next
+  update. `%VAR%` is expanded. The index in `%LOCALAPPDATA%\Tomo` holds their text unencrypted, so use
+  this only on an encrypted disk. A Tomo before 3.5.0 refuses a settings file with this key. To switch it
+  on, add to `saga` in the settings file:
+
+  ```json
+  "localOnlyRoots": ["D:\\Company"]
+  ```
 - **API key:** Windows Credential Manager, generic credential `com.datenwissenschaften.tomo.saga.anthropic`
   (entered in the Saga tab, or
   `cmdkey /generic:com.datenwissenschaften.tomo.saga.anthropic /user:anthropic /pass`, which asks for

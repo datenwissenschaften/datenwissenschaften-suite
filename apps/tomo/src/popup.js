@@ -130,11 +130,13 @@ function saga() {
   const last = st.last;
   const excluded = s.settings.excludeFromClaude.join('\n');
   const never = s.settings.excludeFromIndex.join('\n');
+  const local = s.settings.localOnlyRoots.join('\n');
   const saveSettings = () => run('saga_settings_set', {
     root: draft.root ?? s.settings.root,
     excludeFromClaude: (draft.exclude ?? excluded).split('\n'),
     excludeFromIndex: (draft.never ?? never).split('\n'),
-  }).then(() => { delete draft.root; delete draft.exclude; delete draft.never; });
+    localOnlyRoots: (draft.local ?? local).split('\n'),
+  }).then(() => { delete draft.root; delete draft.exclude; delete draft.never; delete draft.local; });
   const saveKey = () => run('saga_key_set', { key: draft.key ?? '' }).then(() => { delete draft.key; });
   return [
     sectionSwitch('saga', 'Saga', null),
@@ -158,6 +160,11 @@ function saga() {
       + 'A folder added here leaves the index at the next update. Saga never follows links, so a mounted Cryptomator vault is not read.'),
     el('label', { for: 'exclude', class: 'stack' }, 'Exclude folders from Claude (one per line; their hits stay local)',
       field('exclude', excluded, { rows: 3, spellcheck: 'false' })),
+    el('label', { for: 'local', class: 'stack' }, 'Local-only folders (searched too, never sent to Claude; one per line)',
+      field('local', local, { rows: 2, spellcheck: 'false', placeholder: 'e.g. D:\\Company' })),
+    el('p', { class: 'hint' }, 'Indexed beside the folder above, but no text, snippet or file name from them reaches Claude. '
+      + 'A folder that is gone (a locked vault) leaves the index at the next update and is never searched meanwhile. '
+      + 'The index keeps their text on this PC, so use them only on an encrypted disk.'),
     el('div', { class: 'row' }, el('button', { onclick: saveSettings }, 'Save folders')),
     el('h3', {}, 'Claude'),
     el('div', { class: 'card' }, kv('API key', s.hasKey ? `stored (Credential Manager: ${s.keyTarget})` : 'none: search works, without reasons and answers')),

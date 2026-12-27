@@ -49,7 +49,7 @@ Tomo README (section "Saga").
 
 ## Open items (Martin)
 
-0. Local-only folders (3.5.0): after BitLocker is on, add `"localOnlyRoots": ["D:\Company"]` to `saga` in
+0. Local-only folders (3.5.0): after BitLocker is on, add `"localOnlyRoots": ["D:\\Company"]` to `saga` in
    `%APPDATA%\com.datenwissenschaften.tomo\settings.json` (or the Saga tab), unlock the vault and open Saga.
 
 1. Store the API key: Saga tab → *Anthropic API key*, or
