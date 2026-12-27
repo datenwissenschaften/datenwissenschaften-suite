@@ -4,7 +4,7 @@ version.workspace = true
 authors.workspace = true
 license.workspace = true
 edition.workspace = true
-description = "Tomo: one tray companion for Shizuka, Kanade, Ichi, Kumo and Saga"
+description = "Tomo: one tray companion for Shizuka, Kanade, Ichi, Kumo, Saga, Fumi and Hako"
 publish = false
 
 [lib]
@@ -38,6 +38,10 @@ features = [
   "Win32_Devices_FunctionDiscovery",
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
+  "Win32_Security_Cryptography",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
   "Win32_Storage_FileSystem",

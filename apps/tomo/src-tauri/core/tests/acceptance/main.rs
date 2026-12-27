@@ -5,6 +5,7 @@ mod control;
 mod control_checks;
 mod fumi;
 mod fumi_net;
+mod hako;
 mod kanade;
 mod learning;
 mod mock;
@@ -64,6 +65,7 @@ pub struct W {
     panel_windows: u32,
     saga: saga::Saga,
     fumi: fumi::Fumi,
+    hako: hako::Hako,
 }
 
 pub fn tier(name: &str) -> Tier {

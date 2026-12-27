@@ -1,4 +1,4 @@
-//! Tomo's own settings: which sections run, Saga's folders and Fumi's switches. Every section starts off (test mode), so Tomo never
+//! Tomo's own settings: which sections run, Saga's folders, Fumi's switches and Hako's caps. Every section starts off (test mode), so Tomo never
 //! fights the old tools over fans, audio defaults or hotkeys until a section is switched on.
 
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ pub struct Sections {
     pub saga: bool,
     /// Fumi, the mail sorting and Xolo forwarding. Off until switched on.
     pub fumi: bool,
+    /// Hako, the clipboard history on Ctrl+Alt+V. Off until switched on: it reads everything copied.
+    pub hako: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +26,26 @@ pub struct Settings {
     pub sections: Sections,
     pub saga: SagaSettings,
     pub fumi: FumiSettings,
+    pub hako: HakoSettings,
+}
+
+/// Hako's caps and the apps whose clips it never keeps (exe names, any case).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default, rename_all = "camelCase")]
+pub struct HakoSettings {
+    pub max_items: u32,
+    pub max_days: u32,
+    pub exclude_apps: Vec<String>,
+}
+
+impl Default for HakoSettings {
+    fn default() -> HakoSettings {
+        HakoSettings {
+            max_items: 200,
+            max_days: 30,
+            exclude_apps: ["bitwarden.exe", "1password.exe", "keepass.exe", "keepassxc.exe"].map(String::from).to_vec(),
+        }
+    }
 }
 
 /// How often Fumi runs and what it may change. Both switches start off: a run then only reports what it
@@ -118,11 +140,12 @@ impl Default for Sections {
             kumo: false,
             saga: true,
             fumi: false,
+            hako: false,
         }
     }
 }
 
-pub const SECTIONS: [&str; 6] = ["shizuka", "kanade", "ichi", "kumo", "saga", "fumi"];
+pub const SECTIONS: [&str; 7] = ["shizuka", "kanade", "ichi", "kumo", "saga", "fumi", "hako"];
 
 impl Settings {
     /// No file means first start (all off but Saga); a file that doesn't parse is refused.
@@ -130,6 +153,9 @@ impl Settings {
         let s: Settings = text.map_or(Ok(Settings::default()), |t| serde_json::from_str(t).map_err(|e| format!("Tomo settings: {e}")))?;
         if s.fumi.interval_minutes == 0 {
             return Err("Tomo settings: fumi.intervalMinutes must be at least 1".into());
+        }
+        if s.hako.max_items == 0 || s.hako.max_days == 0 {
+            return Err("Tomo settings: hako.maxItems must be at least 1, and so must hako.maxDays".into());
         }
         Ok(s)
     }
@@ -146,6 +172,7 @@ impl Settings {
             "kumo" => self.sections.kumo,
             "saga" => self.sections.saga,
             "fumi" => self.sections.fumi,
+            "hako" => self.sections.hako,
             _ => false,
         }
     }
@@ -159,6 +186,7 @@ impl Settings {
             "kumo" => &mut self.sections.kumo,
             "saga" => &mut self.sections.saga,
             "fumi" => &mut self.sections.fumi,
+            "hako" => &mut self.sections.hako,
             _ => return Err(format!("There is no section {section}.")),
         };
         *slot = on;
