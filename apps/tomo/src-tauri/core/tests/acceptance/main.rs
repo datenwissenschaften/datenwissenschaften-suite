@@ -3,6 +3,8 @@
 mod asking;
 mod control;
 mod control_checks;
+mod fumi;
+mod fumi_net;
 mod kanade;
 mod learning;
 mod mock;
@@ -61,6 +63,7 @@ pub struct W {
     panel_build_ms: u64,
     panel_windows: u32,
     saga: saga::Saga,
+    fumi: fumi::Fumi,
 }
 
 pub fn tier(name: &str) -> Tier {
@@ -91,5 +94,9 @@ pub fn status(w: &W) -> Value {
 }
 
 fn main() {
-    futures::executor::block_on(W::cucumber().fail_on_skipped().run_and_exit("tests/features"));
+    // The runner's futures outgrow Windows' 1 MB main-thread stack in debug builds.
+    let runner = std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| futures::executor::block_on(W::cucumber().fail_on_skipped().run_and_exit("tests/features")));
+    runner.expect("the test thread starts").join().expect("the test thread ends");
 }

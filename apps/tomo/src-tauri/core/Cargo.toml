@@ -5,7 +5,7 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 publish = false
-description = "Tomo's decisions (Shizuka, Kanade, Ichi, Kumo, Saga), free of any UI and of the Windows API"
+description = "Tomo's decisions (Shizuka, Kanade, Ichi, Kumo, Saga, Fumi), free of any UI and of the Windows API"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -14,7 +14,11 @@ lopdf = { version = "0.48", default-features = false }
 regex = "1"
 # The suite's TLS stack (as the updater's): rustls with ring, no second crypto provider to build.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Fumi: IMAP over TLS with the Windows certificate store (as reqwest), MIME and header decoding, the rules file.
+rustls-platform-verifier = "0.7"
+mail-parser = { version = "0.11", features = ["full_encoding"] }
+toml = "1"
 rusqlite = { version = "0.44", features = ["bundled"] }
 sha2 = "0.11"
 walkdir = "2"

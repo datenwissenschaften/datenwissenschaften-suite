@@ -1,4 +1,4 @@
-// The pop-up: one tab per section. Each tab starts with its switch; while a section is off
+// The pop-up: one tab per section (Mail is Fumi). Each tab starts with its switch; while a section is off
 // (test mode) the old tool stays in charge and Tomo only shows readings.
 
 import { invoke } from '@tauri-apps/api/core';
@@ -177,12 +177,58 @@ function saga() {
   ];
 }
 
+function mail() {
+  const f = data.fumi;
+  const s = f.settings;
+  const st = f.status;
+  const set = (change) => run('fumi_settings_set', { ...s, ...change });
+  const sw = (key, label, on, off) => el('div', { class: 'switch' },
+    el('div', {}, el('strong', {}, label), el('small', {}, s[key] ? on : off)),
+    el('button', { class: `toggle${s[key] ? ' on' : ''}`, title: s[key] ? 'Switch off' : 'Switch on', onclick: () => set({ [key]: !s[key] }) }));
+  const loadLogins = () => invoke('fumi_load_logins').then((msg) => { showError(''); draft.fumiNote = msg; refresh(); }, showError);
+  const login = (name, user) => kv(name, user ? `stored: ${user}` : 'none');
+  const box = (b) => {
+    const moved = Object.entries(b.moved);
+    const failedLogin = b.errors.some((e) => e.includes('login failed'));
+    return el('div', { class: 'card' },
+      el('div', { class: 'kv' }, el('strong', {}, b.name), el('span', {}, `${b.left.toLocaleString()} left in the inbox`)),
+      moved.length ? moved.map(([folder, n]) => kv(`${b.sorted ? 'Moved' : 'Would move'} to ${folder}`, n.toLocaleString())) : kv(b.sorted ? 'Moved' : 'Would move', 'nothing'),
+      b.forwards.map((x) => kv(`${x.date} ${x.from}`, `${x.state}: ${x.vendor}, ${x.parts.join(', ')}`, { title: x.subject })),
+      b.errors.map((e) => kv('Problem', e)),
+      failedLogin && el('div', { class: 'row' }, el('button', { onclick: loadLogins }, 'Reload logins from Vaultwarden')));
+  };
+  return [
+    sectionSwitch('fumi', 'Fumi', 'sort_mail.py'),
+    sw('sortMail', 'Move mail', 'On: inbox mail moves into the topic folders.', 'Off (dry run): Fumi only says what it would move.'),
+    sw('forwardInvoices', 'Forward invoices to Xolo', 'On: new company invoices go to Xolo.', 'Off (dry run): Fumi only lists what it would send.'),
+    el('div', { class: 'row' },
+      el('button', { disabled: st.running, onclick: () => run('fumi_run') }, st.running ? 'Sorting…' : 'Sort now'),
+      el('label', { for: 'fumiInterval' }, 'every',
+        field('fumiInterval', String(s.intervalMinutes), { type: 'text', size: 3, onchange: (e) => set({ intervalMinutes: Number(e.target.value) || 10 }).then(() => delete draft.fumiInterval) }), 'min')),
+    el('div', { class: 'card' },
+      kv('Last run', st.running ? 'running now' : st.lastRun || 'not yet'),
+      (f.rulesError || st.error) && kv('Problem', f.rulesError || st.error),
+      st.report?.stopped && kv('Stopped', st.report.stopped)),
+    (st.report?.mailboxes || []).map(box),
+    el('h3', {}, 'Logins'),
+    el('div', { class: 'card' }, login('Fastmail', f.logins.fastmail), login('iCloud', f.logins.icloud)),
+    el('div', { class: 'row' },
+      el('button', { onclick: loadLogins }, 'Load logins from Vaultwarden'),
+      el('button', { disabled: !f.logins.fastmail && !f.logins.icloud, onclick: () => run('fumi_forget_logins') }, 'Forget logins')),
+    draft.fumiNote && el('p', { class: 'hint' }, draft.fumiNote),
+    el('p', { class: 'hint' }, `Vaultwarden items: ${f.vaultItems.filter(Boolean).join(', ') || 'none named'}. Needs an unlocked bw (BW_SESSION or %USERPROFILE%\.bw_session); `
+      + `the logins then live in Credential Manager (${f.targets.join(', ')}).`),
+    el('p', { class: 'hint' }, `Rules: ${f.rulesFile} (re-read at every run). Sent-log: ${f.sentLog}. No mail text goes to an AI.`),
+  ];
+}
+
 const VIEWS = {
   fan: () => [sectionSwitch('shizuka', 'Shizuka', 'Shizuka'), data.shizuka ? fanOn(data.shizuka) : fanOff()],
   audio,
   windows,
   panel,
   saga,
+  mail,
 };
 
 function render() {
@@ -200,7 +246,7 @@ function render() {
 
 async function refresh() {
   try {
-    const next = { ...(await invoke('overview')), saga: await invoke('saga_overview') };
+    const next = { ...(await invoke('overview')), saga: await invoke('saga_overview'), fumi: await invoke('fumi_overview') };
     // Re-render only on a change, so a click isn't lost to a rebuilt button.
     if (JSON.stringify(next) === JSON.stringify(data)) return;
     data = next;

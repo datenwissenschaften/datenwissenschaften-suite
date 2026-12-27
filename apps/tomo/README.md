@@ -12,6 +12,7 @@ WebView2 (`src/`).
 | Ichi (位置) | Windows | `ichi.pyw` | Opens chosen apps maximized on a chosen display |
 | Kumo (雲) | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
 | Saga (探) | Saga | (new) | Finds PDFs by meaning, explains each hit and answers questions with cited pages, via Claude |
+| Fumi (文) | Mail | `sort_mail.py` | Sorts the Fastmail and iCloud inboxes by local rules and forwards new company invoices to Xolo |
 
 - **Tray icon:** left click opens the pop-up, right click has a menu (modes, feedback, next output,
   mute, the panel, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
@@ -25,7 +26,8 @@ WebView2 (`src/`).
   `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
 
   ```json
-  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true },
+  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true, "fumi": false },
+    "fumi": { "intervalMinutes": 10, "sortMail": false, "forwardInvoices": false },
     "saga": { "root": "", "excludeFromClaude": [],
               "excludeFromIndex": ["%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients",
                                    "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault",
@@ -183,6 +185,99 @@ question box, or hides the window when the box is empty.
 - **Development:** `ANTHROPIC_BASE_URL` points Tomo at another endpoint (a local mock), `TOMO_KAMI_EXE`
   at another Kami.
 
+## Fumi (Mail)
+
+Fumi (文, letter) keeps two inboxes sorted, Fastmail (JMAP) and a personal iCloud mailbox (IMAP), with the
+same rules and the same folders, and forwards new company invoices to the accounting service Xolo. It
+replaces `sort_mail.py`. It is rule-based: no mail text goes to Claude or any other AI.
+
+- **When:** every *every … min* (default 10) while the section is on, on *Sort now* in the Mail tab, and on
+  *Sort mail now* in the tray menu. One run at a time. The tab shows the last run per mailbox: what moved (or
+  would move) where, what is left in the inbox, each invoice with its state, and any problem.
+- **Dry run first:** *Move mail* and *Forward invoices to Xolo* both start **off**. While off, a run only
+  reports ("would move 120 to Shopping", "would send"): it creates no folders, sets no flags and sends no mail.
+  Settings: `fumi` in `settings.json`:
+
+  ```json
+  "fumi": { "intervalMinutes": 10, "sortMail": false, "forwardInvoices": false }
+  ```
+- **Rules:** `%APPDATA%\com.datenwissenschaften.tomo\fumi.toml`, local only (it names clients, recruiters
+  and private addresses, so it never goes into this repository). Re-read at every run. Patterns are Rust
+  regexes over lower-cased text. First match wins: an invoice subject (`invoice`, unless `not_invoice`) → an
+  Apple relay sender by name and subject (`relay`) → the full sender address, optionally with a name/subject
+  pattern (`senders`) → the sender domain (`domains`, a pattern starts at a domain part, so `ups\.com` matches
+  mail.ups.com but not moqups.com) → the subject (`subjects`, never for replies and forwards: `conversation`).
+  Unmatched mail stays in the inbox; nothing is ever deleted. Missing folders (`Work/Jobs` nests) are created.
+
+  ```toml
+  [fastmail]
+  vault_item = "Fumi – Fastmail API token"
+
+  [icloud]
+  vault_item = "Fumi – iCloud app password"
+  host = "imap.mail.me.com"
+  port = 993
+
+  [sorting]
+  invoice_folder = "Invoices"
+  invoice = '\b(invoice|\w*rechnung|receipt)\b'
+  not_invoice = '^\s*(re|aw)\s*:|reminder|erinnerung'
+  conversation = '^\s*(re|aw|fwd?|wg)\s*:'
+
+  [[sorting.domains]]
+  folder = "Shopping"
+  match = ['shop\.example', 'parcels\.example']
+
+  [[sorting.subjects]]
+  folder = "Notifications"
+  match = ['verification code', 'password reset']
+
+  [xolo]
+  inbox = "books@xolo.example"
+  identity = "me@company.example"
+  since = "2026-12-28"
+  keyword = "$xolo"
+
+  [[xolo.vendors]]
+  name = "Hoster"
+  sender = '^billing@hoster\.example$'
+
+  [[xolo.vendors]]
+  name = "Webspace"
+  sender = '[@.]webspace\.example$'
+  subject = 'payment successful'
+  body = true          # the mail body is the invoice
+
+  [[xolo.vendors]]
+  name = "Music"
+  sender = '^invoice@music\.example$'
+  hold = "waiting for corrected invoices"   # listed, never sent
+  ```
+- **Xolo:** only mail received on or after `xolo.since` (UTC), from a `xolo.vendors` sender, with an invoice
+  subject (or the vendor's own `subject`), never from Drafts, Sent, Trash or Junk, at most 45 days back.
+  With a PDF it goes as the PDF (of several, only those named invoice or Rechnung); a `body = true` vendor
+  without a PDF goes as the mail body. It is sent from `xolo.identity` with Fastmail's EmailSubmission, also
+  for iCloud mail, whose parts are uploaded to Fastmail first. Subject "Invoice from <vendor>".
+- **Never twice:** Fumi sends, then writes the SHA-256 of each sent part to the sent-log
+  `%LOCALAPPDATA%\Tomo\fumi-sent.tsv`, then marks the original (`$xolo` keyword on Fastmail, `$xolo` IMAP flag on
+  iCloud; the mark travels with the mail when it is moved). Content already in the sent-log is not sent again
+  (the same invoice in both mailboxes, a resent receipt), and its mail is marked. A failed submission marks
+  nothing, so the next run tries again. A failed mark after a send stops the run with a notification; the
+  sent-log still keeps that invoice from going twice.
+- **iCloud:** IMAP over TLS with the Windows certificate store, the app-specific password. Reads with
+  EXAMINE and `BODY.PEEK`, so nothing turns read. iCloud has no MOVE, so a move is `UID COPY`, `\Deleted` and
+  `UID EXPUNGE` of just those UIDs. Within one Tomo session only new inbox mail is read again (mail Fumi has
+  classified but not moved yet is remembered), so dry runs every 10 minutes stay small.
+- **Logins:** Vaultwarden is the source of truth: the items named in `fumi.toml` (username = the Fastmail
+  account or the IMAP user, password = the API token or the app-specific password). Tomo cannot keep the vault
+  unlocked, so *Load logins from Vaultwarden* in the Mail tab runs `bw get item <name>` (needs an unlocked
+  Bitwarden CLI at that moment: `BW_SESSION`, else `%USERPROFILE%\.bw_session`) and copies both into Windows
+  Credential Manager (DPAPI, per user): `com.datenwissenschaften.tomo.fumi.fastmail` and
+  `com.datenwissenschaften.tomo.fumi.icloud`, with the account as the user name. Fumi reads only Credential
+  Manager. A refused login shows "login failed – reload from Vaultwarden". Secrets never reach the log, the page
+  or the repository.
+- **Log:** one line per mailbox and run in `tomo.log` (counts only).
+
 ## Dropped from the old tools
 
 - `shizukaw` and `kanade --list` (Kanso: no CLI scripts). Their functions are the pop-up and the status API.
@@ -215,7 +310,8 @@ See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` 
   and config; Ichi's display selection and rules; the panel's place; Tomo's section switches. Specified
   in `tests/features/*.feature` (cucumber-rs), plus a property test that biases stay within ±1.5.
   `saga/`: the PDF index, the Claude client and its three roles (planner, ranker, answerer).
-- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`, `saga/`), the tray, the
+  `fumi/`: the mail rules, a run (sort, forward, sent-log), the JMAP and IMAP clients.
+- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`, `saga/`, `fumi/`), the tray, the
   pop-up, hotkeys and the settings file.
 - `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm), Saga (`saga.js`)
   and the question window (`ask.js`).

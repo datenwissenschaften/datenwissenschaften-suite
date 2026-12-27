@@ -1,4 +1,4 @@
-//! Tomo's own settings: which sections run. Every section starts off (test mode), so Tomo never
+//! Tomo's own settings: which sections run, Saga's folders and Fumi's switches. Every section starts off (test mode), so Tomo never
 //! fights the old tools over fans, audio defaults or hotkeys until a section is switched on.
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,8 @@ pub struct Sections {
     pub kumo: bool,
     /// Saga, the PDF search on Ctrl+Alt+F. On unless switched off.
     pub saga: bool,
+    /// Fumi, the mail sorting and Xolo forwarding. Off until switched on.
+    pub fumi: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +23,29 @@ pub struct Sections {
 pub struct Settings {
     pub sections: Sections,
     pub saga: SagaSettings,
+    pub fumi: FumiSettings,
+}
+
+/// How often Fumi runs and what it may change. Both switches start off: a run then only reports what it
+/// would move and send (a dry run).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default, rename_all = "camelCase")]
+pub struct FumiSettings {
+    pub interval_minutes: u32,
+    /// Move inbox mail into the topic folders.
+    pub sort_mail: bool,
+    /// Send new company invoices to Xolo.
+    pub forward_invoices: bool,
+}
+
+impl Default for FumiSettings {
+    fn default() -> FumiSettings {
+        FumiSettings {
+            interval_minutes: 10,
+            sort_mail: false,
+            forward_invoices: false,
+        }
+    }
 }
 
 /// Where Saga looks for PDFs, which folders it never indexes, which it keeps from Claude and which
@@ -92,16 +117,21 @@ impl Default for Sections {
             ichi: false,
             kumo: false,
             saga: true,
+            fumi: false,
         }
     }
 }
 
-pub const SECTIONS: [&str; 5] = ["shizuka", "kanade", "ichi", "kumo", "saga"];
+pub const SECTIONS: [&str; 6] = ["shizuka", "kanade", "ichi", "kumo", "saga", "fumi"];
 
 impl Settings {
     /// No file means first start (all off but Saga); a file that doesn't parse is refused.
     pub fn from_json(text: Option<&str>) -> Result<Settings, String> {
-        text.map_or(Ok(Settings::default()), |t| serde_json::from_str(t).map_err(|e| format!("Tomo settings: {e}")))
+        let s: Settings = text.map_or(Ok(Settings::default()), |t| serde_json::from_str(t).map_err(|e| format!("Tomo settings: {e}")))?;
+        if s.fumi.interval_minutes == 0 {
+            return Err("Tomo settings: fumi.intervalMinutes must be at least 1".into());
+        }
+        Ok(s)
     }
 
     pub fn to_json(&self) -> String {
@@ -115,6 +145,7 @@ impl Settings {
             "ichi" => self.sections.ichi,
             "kumo" => self.sections.kumo,
             "saga" => self.sections.saga,
+            "fumi" => self.sections.fumi,
             _ => false,
         }
     }
@@ -127,6 +158,7 @@ impl Settings {
             "ichi" => &mut self.sections.ichi,
             "kumo" => &mut self.sections.kumo,
             "saga" => &mut self.sections.saga,
+            "fumi" => &mut self.sections.fumi,
             _ => return Err(format!("There is no section {section}.")),
         };
         *slot = on;

@@ -4,7 +4,7 @@ Feature: Tomo starts in test mode
 
   Scenario: First start: every section is off
     Given there is no Tomo settings file
-    Then the sections "shizuka, kanade, ichi, kumo" are off
+    Then the sections "shizuka, kanade, ichi, kumo, fumi" are off
 
   Scenario: Only the switched-on section runs
     Given the Tomo settings:
@@ -59,3 +59,24 @@ Feature: Tomo starts in test mode
     Given building the Kumo panel takes 300 ms
     When the hotkey and the tray open the Kumo panel at the same time
     Then there is 1 Kumo panel window
+
+  Scenario: Fumi only reports until moving and forwarding are switched on
+    Given there is no Tomo settings file
+    Then Fumi runs every 10 minutes, moving no mail and forwarding no invoices
+
+  Scenario: Fumi's switches survive a save and load
+    Given the Tomo settings:
+      """
+      {"sections": {"fumi": true}, "fumi": {"intervalMinutes": 15, "sortMail": true}}
+      """
+    Then the section "fumi" is on
+    And Fumi runs every 15 minutes, moving mail and forwarding no invoices
+    When I switch "fumi" on and save
+    Then the section "fumi" is on after loading again
+
+  Scenario: An interval below one minute is refused
+    Given the Tomo settings:
+      """
+      {"fumi": {"intervalMinutes": 0}}
+      """
+    Then the settings are refused with "intervalMinutes"
