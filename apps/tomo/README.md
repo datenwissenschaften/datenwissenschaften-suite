@@ -37,9 +37,12 @@ WebView2 (`src/`).
 
   A file Tomo can't read (unknown keys, broken JSON) is refused: everything but Saga stays off and
   the pop-up says why.
-- **Autostart:** the installer adds an HKCU Run entry (`Tomo`); the uninstaller removes it.
-- **Self-updating:** `suite-updater` downloads a new release at start and installs it only when Tomo
-  exits, so never while the Kumo panel is open.
+- **Autostart:** the installer adds a Run entry (`Tomo`, HKLM when installed for all users, else HKCU); the
+  uninstaller removes it.
+- **Updates:** installed for all users, Tomo carries the suite's SYSTEM updater (`suite-update.exe`, see the suite
+  README, "Updates"), which updates Tomo at boot or after Tomo quits, never while it runs. Installed per user,
+  `suite-updater` downloads a new release at start and installs it only when Tomo exits, so never while the Kumo
+  panel is open.
 - **Log:** `%LOCALAPPDATA%\com.datenwissenschaften.tomo\tomo.log`.
 
 ## Shortcuts (only while their section is on)

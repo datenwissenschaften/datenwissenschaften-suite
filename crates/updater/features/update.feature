@@ -28,3 +28,16 @@ Feature: Quiet self-update
     Given a debug build started with make kami or make sumi
     When it exits
     Then the installed app is left as it is
+
+  Scenario: Installed for all users, the app leaves the install to the SYSTEM task
+    Given the app is installed for all users and older than the latest release
+    When the user, a standard user, closes the app's last window
+    Then the app starts the task "\Datenwissenschaften\Suite Update"
+    And the task installs the newer version without asking for a password
+    And the next start runs the newer version with the same settings
+
+  Scenario: A per-user copy gives way to the copy for all users
+    Given the app is installed per user and an administrator installs it for all users
+    When the user next starts the copy for all users, or closes the per-user copy
+    Then the per-user copy is uninstalled quietly and its settings stay
+    And shortcuts, file types and autostart lead to the copy for all users

@@ -49,11 +49,13 @@ check: build    ## everything CI runs
 	$(MAKE) test
 
 # Signs the update artifacts: needs TAURI_SIGNING_PRIVATE_KEY (key path or contents) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+# Tomo's installer carries the SYSTEM updater (suite-update.exe), so that is built first.
 dist:           ## every Windows installer plus update signatures in target/release/bundle/nsis
+	cargo build --release --locked -p suite-machine-update
 	cd apps/kami && npm run dist
 	cd apps/sumi && npm run dist
 	cd apps/toki && npm run dist
 	cd apps/tomo && npm run dist
 
-install: dist   ## build and install every app for the current user, silently
-	powershell -NoProfile -Command "Get-ChildItem target/release/bundle/nsis/*-setup.exe | ForEach-Object { Start-Process $$_.FullName /S -Wait }"
+install: dist   ## build and install every app for all users, silently (from an admin shell)
+	powershell -NoProfile -Command "Get-ChildItem target/release/bundle/nsis/*-setup.exe | ForEach-Object { Start-Process $$_.FullName '/S /AllUsers' -Wait }"

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["apps/kami/src-tauri", "apps/sumi/src-tauri", "apps/sumi/src-tauri/core", "apps/toki/src-tauri", "apps/toki/src-tauri/core","apps/tomo/src-tauri", "apps/tomo/src-tauri/core", "crates/updater"]
+members = ["apps/kami/src-tauri", "apps/sumi/src-tauri", "apps/sumi/src-tauri/core", "apps/toki/src-tauri", "apps/toki/src-tauri/core","apps/tomo/src-tauri", "apps/tomo/src-tauri/core", "crates/updater", "crates/machine-update"]
 
 # One version for the whole suite: both apps are released together under one tag.
 [workspace.package]

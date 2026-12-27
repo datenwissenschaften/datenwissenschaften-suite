@@ -5349,11 +5349,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "suite-machine-update"
+version = "3.6.0"
+dependencies = [
+ "base64 0.22.1",
+ "cucumber",
+ "futures",
+ "humantime",
+ "minisign-verify",
+ "reqwest",
+ "rustls",
+ "semver",
+ "serde_json",
+ "winreg 0.55.0",
+]
+
+[[package]]
 name = "suite-updater"
 version = "3.6.0"
 dependencies = [
+ "suite-machine-update",
  "tauri",
  "tauri-plugin-updater",
+ "winreg 0.55.0",
 ]
 
 [[package]]

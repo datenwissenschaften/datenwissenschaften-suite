@@ -2,3 +2,5 @@
 *.png binary
 *.ico binary
 *.icns binary
+# Signed test installers: their bytes must not change, or the signatures no longer match.
+crates/machine-update/features/fixtures/* binary

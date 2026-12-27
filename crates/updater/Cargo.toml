@@ -5,8 +5,10 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 publish = false
-description = "Quiet self-update for the suite's apps: download at start, install when the app exits"
+description = "Quiet updates for the suite's apps: per user they install themselves when the app exits, for all users they hand over to the SYSTEM task"
 
 [dependencies]
 tauri = "2"
 tauri-plugin-updater = "2"
+suite-machine-update = { path = "../machine-update" }
+winreg = "0.55"
