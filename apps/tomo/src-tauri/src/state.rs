@@ -1,11 +1,11 @@
 //! Tomo's state and its settings file `%APPDATA%\com.datenwissenschaften.tomo\settings.json`, which
 //! holds the section switches. A section runs only while switched on (test mode until then).
 
-use crate::{hotkeys, ichi, kanade, kumo, log, popup, saga, shizuka, tray};
+use crate::{fumi, hotkeys, ichi, kanade, kumo, log, popup, saga, shizuka, tray};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Manager};
-use tomo_core::settings::{SagaSettings, Settings};
+use tomo_core::settings::{FumiSettings, SagaSettings, Settings};
 
 pub struct Tomo {
     pub settings: Mutex<Settings>,
@@ -17,6 +17,7 @@ pub struct Tomo {
     pub ichi: ichi::Service,
     pub kumo: kumo::Panel,
     pub saga: saga::Service,
+    pub fumi: fumi::Service,
     pub look: Mutex<tray::Look>,
 }
 
@@ -50,6 +51,7 @@ pub fn setup(handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         ichi: ichi::Service::default(),
         kumo: kumo::Panel::default(),
         saga: saga::Service::default(),
+        fumi: fumi::Service::default(),
         look: Mutex::new(tray::Look::default()),
     });
     popup::create(handle)?;
@@ -91,6 +93,19 @@ pub fn set_saga(handle: &AppHandle, saga: SagaSettings) -> Result<(), String> {
     Ok(())
 }
 
+/// Fumi's interval and its two switches (moving mail, forwarding invoices).
+pub fn set_fumi(handle: &AppHandle, fumi: FumiSettings) -> Result<(), String> {
+    save(handle, |s| {
+        s.fumi = fumi;
+        Ok(())
+    })?;
+    log::line(&format!(
+        "Fumi settings saved: every {} min, moving mail {}, forwarding invoices {}",
+        fumi.interval_minutes, fumi.sort_mail, fumi.forward_invoices
+    ));
+    Ok(())
+}
+
 /// Starts what is on and stops what is off: services, hotkeys and the tray menu.
 fn apply(handle: &AppHandle) {
     let tomo = handle.state::<Tomo>();
@@ -99,6 +114,7 @@ fn apply(handle: &AppHandle) {
     tomo.kanade.set_on(s.kanade);
     tomo.ichi.set_on(s.ichi);
     tomo.saga.set_on(handle, s.saga);
+    tomo.fumi.set_on(handle, s.fumi);
     hotkeys::sync(handle, s);
     tray::refresh_menu(handle);
 }

@@ -138,3 +138,12 @@ fn panel_opened_twice(w: &mut W) {
 fn panel_windows(w: &mut W, n: u32) {
     assert_eq!(w.panel_windows, n);
 }
+
+#[then(regex = r"^Fumi runs every (\d+) minutes, (moving no mail|moving mail) and (forwarding no invoices|forwarding invoices)$")]
+fn fumi_settings(w: &mut W, minutes: u32, sort: String, forward: String) {
+    let f = tomo(w).fumi;
+    assert_eq!(
+        (f.interval_minutes, f.sort_mail, f.forward_invoices),
+        (minutes, sort == "moving mail", forward == "forwarding invoices")
+    );
+}
