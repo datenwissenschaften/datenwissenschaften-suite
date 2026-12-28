@@ -688,10 +688,11 @@ async function saveAll() {
 // ------------------------------------------------------------ External edits
 
 api.onFsChanged(async (paths) => {
-  const changed = new Set(paths);
+  // Windows paths compare case-insensitively: a file may have been opened with another spelling.
+  const changed = new Set(paths.map((p) => p.toLowerCase()));
   refreshTreeSoon();
   for (const tab of S.tabs) {
-    if (!changed.has(tab.path)) continue;
+    if (!changed.has(tab.path.toLowerCase())) continue;
     let raw;
     try {
       raw = await api.readFile(tab.path);
@@ -714,7 +715,7 @@ api.onFsChanged(async (paths) => {
     }
     renderTabs();
   }
-  if (S.preview.open && S.preview.path && changed.has(S.preview.path)) reloadPreviewSoon();
+  if (S.preview.open && S.preview.path && changed.has(S.preview.path.toLowerCase())) reloadPreviewSoon();
   if ([...changed].some((p) => /build\.(ps1|sh|cmd)$|Makefile$|defaults.*\.ya?ml$|\.lua$/i.test(p))) refreshProject();
 });
 const refreshTreeSoon = debounce(refreshTree, 150);

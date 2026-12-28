@@ -5,12 +5,15 @@ use cucumber::gherkin::Step;
 use cucumber::{given, then, when, World};
 use std::fs;
 use std::path::{PathBuf, MAIN_SEPARATOR_STR};
+use std::sync::mpsc;
+use std::time::Duration;
 use sumi_core::access::Access;
 use sumi_core::pipeline::{self, Invocation, Plan, ProjectInfo};
 use sumi_core::project::{self, Session};
 use sumi_core::sign;
 use sumi_core::target::{self, Target};
 use sumi_core::tree::{self, Node};
+use sumi_core::watch;
 use tempfile::TempDir;
 
 #[derive(Debug, World)]
@@ -30,6 +33,8 @@ struct W {
     signed: Option<Result<PathBuf, String>>,
     form: Vec<u8>,
     shown: String,
+    watcher: Option<Box<dyn std::any::Any>>,
+    changes: Option<mpsc::Receiver<Vec<PathBuf>>>,
 }
 
 impl W {
@@ -49,6 +54,8 @@ impl W {
             signed: None,
             form: Vec::new(),
             shown: String::new(),
+            watcher: None,
+            changes: None,
         }
     }
 
@@ -446,6 +453,48 @@ fn service_answers(w: &mut W, status: u16, body: String) {
 #[then(expr = "Sumi shows {string}")]
 fn sumi_shows(w: &mut W, message: String) {
     assert_eq!(w.shown, message);
+}
+
+// ------------------------------------------------------------------ changes made outside
+
+#[when(expr = "I watch {string}")]
+fn watch_path(w: &mut W, rel: String) {
+    let (tx, rx) = mpsc::channel();
+    let watcher = watch::watch(&w.path(&rel), move |paths| {
+        let _ = tx.send(paths);
+    });
+    w.watcher = watcher.map(|x| Box::new(x) as Box<dyn std::any::Any>);
+    w.changes = Some(rx);
+}
+
+#[when(expr = "another program writes {string}")]
+fn write_outside(w: &mut W, rel: String) {
+    fs::write(w.path(&rel), "changed outside").expect("write");
+}
+
+#[when(expr = "another program replaces {string}")]
+fn replace_outside(w: &mut W, rel: String) {
+    let tmp = w.path("save.tmp");
+    fs::write(&tmp, "changed outside").expect("write");
+    fs::rename(tmp, w.path(&rel)).expect("rename");
+}
+
+/// Every path reported until a second passes without a report.
+fn reported(w: &W) -> Vec<PathBuf> {
+    let rx = w.changes.as_ref().expect("watched");
+    std::iter::from_fn(|| rx.recv_timeout(Duration::from_secs(1)).ok()).flatten().collect()
+}
+
+#[then(expr = "the change of {string} is reported")]
+fn change_reported(w: &mut W, rel: String) {
+    let found = reported(w);
+    assert!(found.contains(&w.path(&rel)), "{found:?}");
+}
+
+#[then(expr = "only the change of {string} is reported")]
+fn only_change_reported(w: &mut W, rel: String) {
+    let found = reported(w);
+    assert!(!found.is_empty() && found.iter().all(|p| *p == w.path(&rel)), "{found:?}");
 }
 
 fn main() {
