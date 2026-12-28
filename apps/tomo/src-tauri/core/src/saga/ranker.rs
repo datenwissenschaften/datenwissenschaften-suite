@@ -7,7 +7,8 @@ use serde_json::json;
 
 const SYSTEM: &str = "You rank search hits from a person's own PDF archive. For each hit that is relevant \
 to the question, give a reason of at most 12 words saying what the page shows that matters (an amount, \
-a date, a sender). Order the hits from most to least relevant and leave out irrelevant ones. \
+a date, a sender). Order the hits from most to least relevant, the newest first among equally relevant ones, and leave out \
+irrelevant ones. \
 Use the hit ids you were given.";
 
 #[derive(Deserialize)]
@@ -21,8 +22,8 @@ struct Reason {
     reason: String,
 }
 
-/// Reorders `hits` in place: Claude's choice first with its reasons, then the rest in local order.
-/// Hits from excluded folders are not sent and keep their place after the ranked ones.
+/// Reorders `hits` in place: Claude's choice first with its reasons, then the hits from excluded folders (not
+/// sent, so Claude can't judge them), then what Claude left out as irrelevant.
 pub fn rank(claude: &Claude, question: &str, hits: &mut Vec<Hit>) -> Result<(), String> {
     let listing: Vec<String> = hits
         .iter()
@@ -61,7 +62,8 @@ pub fn rank(claude: &Claude, question: &str, hits: &mut Vec<Hit>) -> Result<(), 
             order.push(r.id);
         }
     }
-    let rest: Vec<usize> = (0..hits.len()).filter(|i| !order.contains(i)).collect();
+    let mut rest: Vec<usize> = (0..hits.len()).filter(|i| !order.contains(i)).collect();
+    rest.sort_by_key(|&i| !hits[i].private);
     order.extend(rest);
     let mut old: Vec<Option<Hit>> = hits.drain(..).map(Some).collect();
     hits.extend(order.into_iter().filter_map(|i| old[i].take()));

@@ -10,12 +10,12 @@ WebView2 (`src/`).
 | Shizuka (静か) | Fan | the Python Shizuka | Picks the ASUS fan profile and Windows power mode from CPU load and learns how much noise is fine where |
 | Kanade (奏) | Audio | `kanade.pyw` | Switches the sound output, keeps the microphone as the default, mutes it |
 | Ichi (位置) | Windows | `ichi.pyw` | Opens chosen apps maximized on a chosen display |
-| Kumo (雲) | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
 | Saga (探) | Saga | (new) | Finds PDFs by meaning, explains each hit and answers questions with cited pages, via Claude |
 | Fumi (文) | Mail | `sort_mail.py` | Sorts the Fastmail and iCloud inboxes by local rules and forwards new company invoices to Xolo |
+| Hako (箱) | Clips | PasteBar | A clipboard history: Ctrl+Alt+V shows the recent clips as cards, Enter pastes |
 
 - **Tray icon:** left click opens the pop-up, right click has a menu (modes, feedback, next output,
-  mute, the panel, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
+  mute, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
   and a red badge a muted microphone.
   Tomo pins its icon next to the clock on its first start (Windows 11 hides new icons in the
   overflow); if you move it into the overflow yourself, it stays there.
@@ -26,8 +26,10 @@ WebView2 (`src/`).
   `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
 
   ```json
-  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true, "fumi": false },
+  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "saga": true, "fumi": false, "hako": false },
     "fumi": { "intervalMinutes": 10, "sortMail": false, "forwardInvoices": false },
+    "hako": { "maxItems": 200, "maxDays": 30,
+              "excludeApps": ["bitwarden.exe", "1password.exe", "keepass.exe", "keepassxc.exe"] },
     "saga": { "root": "", "excludeFromClaude": [],
               "excludeFromIndex": ["%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients",
                                    "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault",
@@ -37,9 +39,13 @@ WebView2 (`src/`).
 
   A file Tomo can't read (unknown keys, broken JSON) is refused: everything but Saga stays off and
   the pop-up says why.
-- **Autostart:** the installer adds an HKCU Run entry (`Tomo`); the uninstaller removes it.
-- **Self-updating:** `suite-updater` downloads a new release at start and installs it only when Tomo
-  exits, so never while the Kumo panel is open.
+- **Autostart:** the installer adds a Run entry (`Tomo`, HKLM when installed for all users, else HKCU); the
+  uninstaller removes it.
+- **Updates:** installed for all users, Tomo carries the suite's SYSTEM updater (`suite-update.exe`, see the suite
+  README, "Updates"), which updates Tomo at boot or after Tomo quits, never while it runs. Installed per user,
+  `suite-updater` downloads a new release at start or within 4 hours and installs it only when Tomo exits. While a
+  version waits, Tomo shows it: a white dot on the tray icon, its tooltip and menu, and a bar in the pop-up
+  (*Restart to update*, or a hint to quit when installed for all users).
 - **Log:** `%LOCALAPPDATA%\com.datenwissenschaften.tomo\tomo.log`.
 
 ## Shortcuts (only while their section is on)
@@ -48,11 +54,8 @@ WebView2 (`src/`).
 | --- | --- |
 | Ctrl+Alt+F11 | Kanade: next output (for all roles, so calls follow) |
 | Ctrl+Alt+M | Kanade: mute or unmute the microphone |
-| Ctrl+Alt+K | Kumo: show or hide the panel |
 | Ctrl+Alt+F | Saga: show or hide its window |
-
-In the panel: Ctrl+C copies a selection, Ctrl+V or a right click pastes, Shift+Enter is a new line,
-Ctrl + / − / 0 zoom, Enter after Claude exits starts it again.
+| Ctrl+Alt+V | Hako: show or hide the clip strip (Office's Paste Special shortcut while Hako is on) |
 
 ## Shizuka (Fan)
 
@@ -106,14 +109,6 @@ Displays: `portrait` (taller than wide), `primary`, `laptop` (the one non-primar
 once, checked again after 0.4, 1.2 and 3 s (Electron apps restore their own bounds), so moving it by
 hand afterwards sticks. A display that isn't connected leaves the window where it opened.
 
-## Kumo (Panel)
-
-A frameless panel at the top of the monitor under the mouse, 55 % of its height. It runs
-`%USERPROFILE%\.claude\launchers\claude-home.cmd` in a pseudo console with `CLAUDE_PANEL=1` (Claude
-Code's own `CLAUDECODE`/`CLAUDE_CODE_*` variables are not passed on). Font JetBrainsMono NFM 13, xterm
-with the DOM renderer. Closing it only hides it. `TOMO_PANEL_COMMAND=cmd.exe` runs another program instead.
-The pop-up's *Show panel* also works while the section is off; the section switch only controls Ctrl+Alt+K.
-
 ## Saga (PDF search)
 
 Saga (探, from *sagasu*, to search): Ctrl+Alt+F opens its one window (centred on the monitor under the
@@ -158,7 +153,8 @@ question box, or hides the window when the box is empty.
   embedded or shown, so nothing from them can reach Claude. While the key is missing (every settings
   file from before 3.4.1) it holds `%USERPROFILE%\Dropbox\Documents\Business\Clients` and
   `...\Clients-Vault`. `%VAR%` is expanded and matching is case-insensitive by whole folder names
-  (`Clients2` is not under `Clients`). A folder added later leaves the index, with its passages, at the
+  (`Clients2` is not under `Clients`). When Saga's folder is set elsewhere (Dropbox moved, e.g. to
+  `C:\Dropbox`), a folder under `%USERPROFILE%\Dropbox` also counts under Saga's folder. A folder added later leaves the index, with its passages, at the
   next update, and search hides it until then. Saga never follows links or junctions and stays under its
   folder, so a mounted Cryptomator vault (a drive letter or a linked folder) is not read; there is no
   detection by volume label. `D:\Clients` (a vault's client folder once unlocked as drive D:) is in the
@@ -278,16 +274,39 @@ replaces `sort_mail.py`. It is rule-based: no mail text goes to Claude or any ot
   or the repository.
 - **Log:** one line per mailbox and run in `tomo.log` (counts only).
 
+## Hako (Clips)
+
+Hako (箱, box) replaces PasteBar. While the section is on, Windows tells Tomo about every clipboard change (no
+polling) and Hako keeps text, links (a single http(s) address), images (as PNG, at most 20 MB) and file lists
+(the paths, not the files). Text over 1 MB is not kept. The same content again moves its card to the front.
+
+- **Strip:** Ctrl+Alt+V opens a strip along the bottom of the monitor under the mouse: one card per clip, pinned
+  first, then newest first, each with its type, source app, time and a preview. Typing searches the text, file
+  names and the app (every word must match). ← → (Tab) choose, Enter or a double click pastes into the app that
+  was in front, Ctrl+P pins or unpins, Delete deletes, Esc clears the search, then hides. Clicking elsewhere hides.
+- **Never kept:** clips an app marks as private for clipboard tools (`ExcludeClipboardContentFromMonitorProcessing`,
+  `CanIncludeInClipboardHistory` = 0, `Clipboard Viewer Ignore`: password managers and password fields set them),
+  and clips copied by an app in `hako.excludeApps` (exe names, any case). Hako reads only these marks and the
+  owner app before deciding, so a private clip's content is never read.
+- **Caps:** `hako.maxItems` (200) and `hako.maxDays` (30) for unpinned clips; pinned ones stay until unpinned or
+  deleted. *Clear history* in the Clips tab deletes the unpinned clips, *Clear, pinned too* all.
+- **At rest:** `%LOCALAPPDATA%\Tomo\hako\`: `history.dat` and one `<id>.dat` per image, each sealed with DPAPI for
+  the signed-in Windows account (only that account on this PC opens them). A history that doesn't open (another
+  account, a copied disk) is set aside as `history.dat.bad` and Hako starts empty. No network: Hako sends nothing
+  anywhere, and nothing goes to Claude.
+- **Log:** `tomo.log` says when Hako pastes (the type only) and when the history is cleared, never content.
+
 ## Dropped from the old tools
 
 - `shizukaw` and `kanade --list` (Kanso: no CLI scripts). Their functions are the pop-up and the status API.
 - Scrolling on the Seelen toolbar item (Seelen UI is uninstalled).
-- Kumo's WebGL renderer option (the DOM renderer is the one in use).
+- Kumo (formerly Klaus), the drop-down Claude Code panel: gone since 3.7.0, Claude Desktop replaces it. A `kumo`
+  switch in an older settings file is ignored.
 
 ## Cutover (with Martin)
 
 1. Install Tomo (`make install` or the setup from the release). It starts in test mode next to Shizuka,
-   Kanade, Ichi and Klaus. Check the tray icon and the readings in each tab.
+   Kanade and Ichi. Check the tray icon and the readings in each tab.
 2. One section at a time, stop the old tool, then switch the section on in Tomo and check it:
    1. **Ichi:** quit `ichi.pyw` (Task Manager, `pythonw.exe`), remove its autostart, switch Windows on,
       open Mailspring.
@@ -295,9 +314,6 @@ replaces `sort_mail.py`. It is rule-based: no mail text goes to Claude or any ot
       on, try Ctrl+Alt+F11 and Ctrl+Alt+M.
    3. **Shizuka:** quit Shizuka (tray, Quit), disable the scheduled task "Shizuka" (not "Shizuka
       bridge"), switch Fan on, check the fan readings and `http://127.0.0.1:47131/status`.
-3. **Klaus last**, outside a Claude session running in Klaus: quit Klaus, remove its autostart and
-   uninstall it, then switch Panel on and press Ctrl+Alt+K.
-
 ## Develop
 
 See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` runs it from source
@@ -307,11 +323,12 @@ See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` 
 
 - `src-tauri/core/` (`tomo-core`): the decisions without Windows. Shizuka's governor, model, asking
   rules, control loop, audio situation, disk alarm and settings; Kanade's output cycling, name cleaning
-  and config; Ichi's display selection and rules; the panel's place; Tomo's section switches. Specified
+  and config; Ichi's display selection and rules; Tomo's section switches. Specified
   in `tests/features/*.feature` (cucumber-rs), plus a property test that biases stay within ±1.5.
   `saga/`: the PDF index, the Claude client and its three roles (planner, ranker, answerer).
   `fumi/`: the mail rules, a run (sort, forward, sent-log), the JMAP and IMAP clients.
-- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`, `saga/`, `fumi/`), the tray, the
+  `hako/`: the clipboard history (what may be kept, caps, search, pins, the sealed files) and its pictures.
+- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `saga/`, `fumi/`, `hako/`), the tray, the
   pop-up, hotkeys and the settings file.
-- `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm), Saga (`saga.js`)
-  and the question window (`ask.js`).
+- `src/`: the pop-up (`popup.js`), Saga (`saga.js`), the Hako strip
+  (`hako.js`) and the question window (`ask.js`).

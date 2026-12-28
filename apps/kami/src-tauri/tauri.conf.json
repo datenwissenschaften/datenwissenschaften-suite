@@ -61,7 +61,7 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser",
+        "installMode": "both",
         "displayLanguageSelector": false,
         "installerHooks": "windows/hooks.nsh"
       }

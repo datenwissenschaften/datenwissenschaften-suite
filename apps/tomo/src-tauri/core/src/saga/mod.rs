@@ -23,12 +23,15 @@ use std::path::Path;
 pub const PRIVATE_REASON: &str = "Not sent to Claude (excluded folder)";
 /// The reason a hit from a local-only folder shows; the window adds a "local only" badge.
 pub const LOCAL_REASON: &str = "Not sent to Claude (local-only folder)";
-/// How many documents a search shows (and sends to the ranker).
+/// How many documents a search returns.
 const RESULTS: usize = 10;
+/// How many documents the ranker picks them from.
+const CANDIDATES: usize = 20;
 /// How many documents each list (words, expansion, semantic) brings to the fusion.
 const POOL: usize = 30;
-/// Claude's expansion counts less than the question's own words.
-const EXPANDED_WEIGHT: f64 = 0.6;
+/// Nearness in meaning counts half: that list is always full, however far off its documents are, and would
+/// otherwise bury what the words and Claude's expansion match exactly.
+const MEANING_WEIGHT: f64 = 0.5;
 /// How many pages an answer reads.
 const ANSWER_PAGES: usize = 5;
 
@@ -111,7 +114,7 @@ pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Fou
     for list in [&mut words, &mut expanded, &mut semantic] {
         list.retain(|h| !excluded(&h.path, tools.never_index) && !excluded(&h.path, &gone));
     }
-    let mut hits = semantic::fuse(&[(1.0, &words), (EXPANDED_WEIGHT, &expanded), (1.0, &semantic)], RESULTS);
+    let mut hits = semantic::fuse(&[(1.0, &words), (1.0, &expanded), (MEANING_WEIGHT, &semantic)], CANDIDATES);
     for hit in &mut hits {
         // Private keeps a hit out of the ranker; local-only hits are private whatever `exclude` says.
         hit.local = excluded(&hit.path, tools.local_only);
@@ -127,6 +130,7 @@ pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Fou
             note.get_or_insert(e);
         }
     }
+    hits.truncate(RESULTS);
     Found { plan, hits, note }
 }
 

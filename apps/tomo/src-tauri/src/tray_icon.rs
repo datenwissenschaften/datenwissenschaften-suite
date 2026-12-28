@@ -1,4 +1,5 @@
-//! Draws the tray icon's state onto the app icon: a dot for Shizuka's tier, a badge for a muted mic.
+//! Draws the tray icon's state onto the app icon: a dot for Shizuka's tier, a badge for a muted mic,
+//! a white dot for a waiting update.
 
 use tauri::image::Image;
 use tomo_core::shizuka::tier::Tier;
@@ -39,7 +40,7 @@ fn disc(cx: f32, cy: f32, r: f32) -> impl Fn(f32, f32) -> bool {
     move |x, y| (x - cx).powi(2) + (y - cy).powi(2) <= r * r
 }
 
-pub fn render(tier: Option<Tier>, muted: Option<bool>) -> Image<'static> {
+pub fn render(tier: Option<Tier>, muted: Option<bool>, waiting: bool) -> Image<'static> {
     let base = Image::from_bytes(BASE).expect("the bundled icon is a PNG");
     let (size, mut rgba) = (base.width(), base.rgba().to_vec());
     let s = size as f32;
@@ -51,6 +52,10 @@ pub fn render(tier: Option<Tier>, muted: Option<bool>) -> Image<'static> {
         paint(&mut rgba, size, DARK, disc(s - 7.0, 7.0, 7.0));
         paint(&mut rgba, size, RED, disc(s - 7.0, 7.0, 5.5));
         paint(&mut rgba, size, WHITE, |x, y| (x - (s - 7.0)).abs() <= 3.5 && (y - 7.0).abs() <= 1.0);
+    }
+    if waiting {
+        paint(&mut rgba, size, DARK, disc(7.0, 7.0, 7.0));
+        paint(&mut rgba, size, WHITE, disc(7.0, 7.0, 5.5));
     }
     Image::new_owned(rgba, size, size)
 }

@@ -9,16 +9,15 @@ Feature: Saga keeps a local index of the PDFs under its folder
       | Personal/Car/Service invoice.pdf                 | Oil change and brake pads. Total EUR 380.00 // Second page about winter tyres |
       | Personal/Letters/letter.pdf                      | Tallinn, 02.11.2023. Dear customer, your tenancy ends.        |
 
-  Scenario: Every page of every PDF is indexed
+  Scenario: Every page is indexed and dated by file name or text, and filters narrow the hits
     When the index is updated
     Then 3 files and 4 pages are indexed
     And searching "brake" finds "Service invoice.pdf" at page 1
     And searching "tyres" finds "Service invoice.pdf" at page 2
-
-  Scenario: The date comes from the file name, or else from the text
-    When the index is updated
-    Then "2025-03-14 Policy renewal.pdf" is dated "2025-03-14"
+    And "2025-03-14 Policy renewal.pdf" is dated "2025-03-14"
     And "letter.pdf" is dated "2023-11-02"
+    And searching "EUR" from "2025-01-01" to "2025-12-31" finds only "2025-03-14 Policy renewal.pdf"
+    And searching "EUR" in the folder "car" finds only "Service invoice.pdf"
 
   Scenario: Unchanged files are not read again
     Given the index is updated
@@ -58,11 +57,6 @@ Feature: Saga keeps a local index of the PDFs under its folder
     When the index is updated
     Then 4 files and 5 pages are indexed
     And searching "pharmacy" finds nothing
-
-  Scenario: Filters narrow the hits by date and folder
-    When the index is updated
-    Then searching "EUR" from "2025-01-01" to "2025-12-31" finds only "2025-03-14 Policy renewal.pdf"
-    And searching "EUR" in the folder "car" finds only "Service invoice.pdf"
 
   Scenario: Files outside a new root leave the index
     Given the index is updated

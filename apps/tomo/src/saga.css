@@ -1,4 +1,4 @@
-/* The Saga window: Kumo's dark surface, a light variant that follows Windows, the red accent. */
+/* The Saga window: a dark surface, a light variant that follows Windows, the red accent. */
 :root {
   --bg: #141417; --card: #1c1c21; --line: #2c2c33; --fg: #ececee; --muted: #9a9aa3; --red: #ff0d35;
   --mark: #ff0d3533; --focus: #b9a6ff; --note: #f5c26b;
@@ -52,7 +52,7 @@ mark { background: var(--mark); color: var(--fg); border-radius: 3px; padding: 0
   margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px;
   color: var(--muted); font-size: 11px; font-weight: 400; white-space: nowrap;
 }
-.answer-btn { margin-top: 8px; }
+.answer-btn, .more { margin: 8px 8px 0 0; }
 .answer {
   margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--red); background: var(--card);
   border-radius: 0 10px 10px 0; white-space: pre-wrap;

@@ -30,7 +30,9 @@ const SYSTEM: &str = "You turn a person's question about their own PDF archive (
 contracts, letters, tax papers; English, German or Estonian) into a full-text search. \
 keywords: 2 to 6 distinctive words from the question that will literally appear in the wanted pages. \
 synonyms: up to 10 other words for the same things, in German and English, including German compounds \
-(car insurance: Kfz-Versicherung, Autoversicherung, Kfz-Haftpflicht). \
+(car insurance: Kfz-Versicherung, Autoversicherung, Kfz-Haftpflicht) and the official terms the papers \
+themselves use (Abmeldung of a vehicle: Außerbetriebsetzung, Stilllegung; Estonian company confirmation: \
+registry card, registrikaart, business register). \
 senders: up to 5 companies or people likely to have sent such a document, else []. \
 doc_types: up to 5 names of the kind of document in German and English (invoice, Rechnung, policy, Police), else []. \
 date_from/date_to: an ISO date range when the question implies one (resolve 'last year' against today), else \"\". \

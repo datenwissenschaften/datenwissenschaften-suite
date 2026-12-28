@@ -9,6 +9,8 @@ use tiny_http::{Header, Response, Server};
 pub struct Script {
     pub plan: Option<String>,
     pub reason: Option<String>,
+    /// The ranker keeps only the hit with this file name; all of them while unset.
+    pub relevant: Option<String>,
     pub answer: Option<String>,
     pub fail: Option<u16>,
     pub refuse: bool,
@@ -71,8 +73,14 @@ fn sse(script: &Script) -> String {
 }
 
 /// The ranker's reply: every hit id it was shown, in order, with the scripted reason.
-fn ranking(body: &Value, reason: &str) -> String {
-    let user = body["messages"][0]["content"].as_str().unwrap_or_default();
+fn ranking(body: &Value, reason: &str, relevant: &str) -> String {
+    let user: String = body["messages"][0]["content"]
+        .as_str()
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| l.contains(relevant))
+        .collect::<Vec<_>>()
+        .join("\n");
     let results: Vec<Value> = user
         .lines()
         .filter_map(|l| l.strip_prefix("id ")?.split(':').next()?.parse::<usize>().ok())
@@ -119,7 +127,11 @@ impl Mock {
                         None => (500, "{}".into(), "application/json"),
                     }
                 } else {
-                    (200, ranking(&body, script.reason.as_deref().unwrap_or("")), "application/json")
+                    (
+                        200,
+                        ranking(&body, script.reason.as_deref().unwrap_or(""), script.relevant.as_deref().unwrap_or("")),
+                        "application/json",
+                    )
                 };
                 let header = Header::from_bytes("Content-Type", kind).expect("a header");
                 let _ = req.respond(Response::from_string(text).with_status_code(status).with_header(header));

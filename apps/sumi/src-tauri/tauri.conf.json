@@ -54,7 +54,7 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "both"
       }
     },
     "createUpdaterArtifacts": true,

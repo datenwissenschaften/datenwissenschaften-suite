@@ -1,4 +1,4 @@
-// The pop-up: one tab per section (Mail is Fumi). Each tab starts with its switch; while a section is off
+// The pop-up: one tab per section (Mail is Fumi, Clips is Hako). Each tab starts with its switch; while a section is off
 // (test mode) the old tool stays in charge and Tomo only shows readings.
 
 import { invoke } from '@tauri-apps/api/core';
@@ -102,17 +102,6 @@ function windows() {
     el('h3', {}, 'Displays'),
     el('div', { class: 'card' }, displays.map((d) => kv(`${d.width} × ${d.height} at ${d.left}, ${d.top}${d.primary ? ' (primary)' : ''}`, d.selectors.join(', ') || '–'))),
     el('p', { class: 'hint' }, 'Rules: %LOCALAPPDATA%\\Ichi\\rules.json, read when Ichi is switched on.'),
-  ];
-}
-
-function panel() {
-  return [
-    sectionSwitch('kumo', 'Kumo', 'Klaus'),
-    el('div', { class: 'row' },
-      el('button', { onclick: () => run('panel_toggle') }, 'Show panel'),
-      el('button', { onclick: () => run('panel_restart') }, 'Restart Claude')),
-    el('p', { class: 'hint' }, 'Ctrl+Alt+K (while on) shows or hides Claude Code at the top of the screen under the mouse. '
-      + 'It runs %USERPROFILE%\\.claude\\launchers\\claude-home.cmd with CLAUDE_PANEL=1.'),
   ];
 }
 
@@ -222,13 +211,44 @@ function mail() {
   ];
 }
 
+function clips() {
+  const h = data.hako;
+  const s = h.settings;
+  const apps = s.excludeApps.join('\n');
+  const save = () => run('hako_settings_set', { settings: {
+    maxItems: Number(draft.hakoItems ?? s.maxItems) || 200,
+    maxDays: Number(draft.hakoDays ?? s.maxDays) || 30,
+    excludeApps: (draft.hakoApps ?? apps).split('\n').map((a) => a.trim()).filter(Boolean),
+  } }).then(() => { delete draft.hakoItems; delete draft.hakoDays; delete draft.hakoApps; });
+  return [
+    sectionSwitch('hako', 'Hako', null),
+    el('div', { class: 'row' },
+      el('button', { disabled: !data.sections.hako, onclick: () => run('hako_toggle') }, 'Open Hako  (Ctrl+Alt+V)')),
+    el('div', { class: 'card' },
+      kv('Clips', `${h.clips.toLocaleString()} kept, ${h.pinned.toLocaleString()} pinned`)),
+    el('div', { class: 'row' },
+      el('button', { disabled: h.clips === h.pinned, onclick: () => run('hako_clear', { pinnedToo: false }) }, 'Clear history'),
+      el('button', { disabled: !h.clips, onclick: () => run('hako_clear', { pinnedToo: true }) }, 'Clear, pinned too')),
+    el('h3', {}, 'Keep'),
+    el('div', { class: 'row' },
+      el('label', { for: 'hakoItems' }, 'at most', field('hakoItems', String(s.maxItems), { type: 'text', size: 4 }), 'clips'),
+      el('label', { for: 'hakoDays' }, 'for', field('hakoDays', String(s.maxDays), { type: 'text', size: 3 }), 'days')),
+    el('label', { for: 'hakoApps', class: 'stack' }, 'Never keep clips from these apps (exe names, one per line)',
+      field('hakoApps', apps, { rows: 4, spellcheck: 'false' })),
+    el('div', { class: 'row' }, el('button', { onclick: save }, 'Save')),
+    el('p', { class: 'hint' }, 'Never kept either: what an app marks as private for clipboard tools (password managers, '
+      + 'password fields). Pinned clips stay beyond the caps until unpinned or deleted.'),
+    el('p', { class: 'hint' }, `History: ${h.folder}, sealed with Windows DPAPI for your account. Nothing leaves this PC.`),
+  ];
+}
+
 const VIEWS = {
   fan: () => [sectionSwitch('shizuka', 'Shizuka', 'Shizuka'), data.shizuka ? fanOn(data.shizuka) : fanOff()],
   audio,
   windows,
-  panel,
   saga,
   mail,
+  clips,
 };
 
 function render() {
@@ -237,6 +257,10 @@ function render() {
   const count = Object.values(data.sections);
   mode.textContent = anyOn ? `${count.filter(Boolean).length} of ${count.length} on` : 'Test mode: all off';
   mode.className = `pill${anyOn ? '' : ' test'}`;
+  const [text, button] = data.update ?? [];
+  const update = document.getElementById('update');
+  update.hidden = !text;
+  update.replaceChildren(...[text, button && el('button', { onclick: () => invoke('update_now').catch(showError) }, button)].filter(Boolean));
   if (data.settingsError) showError(data.settingsError);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   const focused = document.activeElement?.id;
@@ -246,7 +270,7 @@ function render() {
 
 async function refresh() {
   try {
-    const next = { ...(await invoke('overview')), saga: await invoke('saga_overview'), fumi: await invoke('fumi_overview') };
+    const next = { ...(await invoke('overview')), saga: await invoke('saga_overview'), fumi: await invoke('fumi_overview'), hako: await invoke('hako_overview') };
     // Re-render only on a change, so a click isn't lost to a rebuilt button.
     if (JSON.stringify(next) === JSON.stringify(data)) return;
     data = next;

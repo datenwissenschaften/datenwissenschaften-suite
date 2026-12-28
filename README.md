@@ -7,25 +7,39 @@ Quiet Windows apps that share one repository, one version and one release:
 | [**Kami**](apps/kami/README.md) (紙, paper) | PDF and image reader that fills forms, built on pdf.js | `.pdf`, PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG, TIFF |
 | [**Sumi**](apps/sumi/README.md) (墨, ink) | Markdown editor for pandoc projects, with live preview and builds | `.dwriter` projects, `.md`, `.markdown`, folders |
 | [**Toki**](apps/toki/README.md) (時, time) | Time tracking for client work: day and week entry, a month dashboard with budgets and unbilled hours, performance reports as PDF | its own data file (SQLite) |
-| [**Tomo**](apps/tomo/README.md) (友, companion) | Tray companion: Shizuka (fan and power), Kanade (audio output and microphone), Ichi (window placement), Kumo (drop-down Claude Code panel, formerly Klaus) Saga (探, PDF search with Claude, Ctrl+Alt+F, with optional local-only folders Claude never sees) and Fumi (文, sorts the Fastmail and iCloud inboxes and forwards new company invoices to the accountant). Starts in test mode with every section but Saga off | — |
+| [**Tomo**](apps/tomo/README.md) (友, companion) | Tray companion: Shizuka (fan and power), Kanade (audio output and microphone), Ichi (window placement), Saga (探, PDF search with Claude, Ctrl+Alt+F, with optional local-only folders Claude never sees) Fumi (文, sorts the Fastmail and iCloud inboxes and forwards new company invoices to the accountant) and Hako (箱, a private clipboard history on Ctrl+Alt+V, sealed on this PC). Starts in test mode with every section but Saga off | — |
 
 Both are [Tauri 2](https://tauri.app) apps: Rust for the window and files, the UI in the system's WebView2.
-They install per user (no admin rights) and update themselves.
+They install for all users (or per user without admin rights) and update themselves.
 
 ## Install
 
 Download the `<App>_<version>_x64-setup.exe` installers you want from the
-[latest release](https://github.com/datenwissenschaften/datenwissenschaften-suite/releases/latest) and run them.
+[latest release](https://github.com/datenwissenschaften/datenwissenschaften-suite/releases/latest) and run them
+once **as an administrator**, Tomo first: they install to `C:\Program Files\<App>` for everyone (silently:
+`<App>_<version>_x64-setup.exe /S /AllUsers`), and Tomo's installer sets up the updater below. Run by a standard
+user, the same installers install just for that user, in `%LOCALAPPDATA%\<App>`. A per-user copy removes itself
+once the same app is installed for all users; its settings (`%APPDATA%\<identifier>`) stay.
 To make them the default apps, pick them once in Settings → Apps → Default apps (Windows only lets you do that
 yourself).
 
 ## Updates
 
-At start, each app checks the latest release in the background and downloads a newer version. The installer
-runs quietly when you close the app's last window, so an update never interrupts work or drops unsaved changes.
-Updates are signed: the apps carry the public key and refuse an installer whose signature doesn't match.
-Prereleases (`vX.Y.Z-dev.N`) are never offered. The behaviour is specified in
-[`crates/updater/features/update.feature`](crates/updater/features/update.feature).
+Nobody types a password for an update, and an update never interrupts work or drops unsaved changes.
+
+- **Installed for all users:** the scheduled task `\Datenwissenschaften\Suite Update` runs
+  `C:\Program Files\Tomo\suite-update.exe` ([`crates/machine-update`](crates/machine-update)) as SYSTEM at boot,
+  every 4 hours and whenever one of the apps exits (users may start the task, nothing else). For each app installed
+  for all users it fetches the latest stable release, downloads a newer installer into its own folder (admins
+  only), verifies it and installs it quietly, but only while that app isn't running. Log:
+  `C:\Program Files\Tomo\suite-update.log`.
+- **Installed per user:** at start and every 4 hours the app checks the latest release in the background and
+  downloads a newer version; the installer runs quietly when you close the app's last window.
+
+Updates are signed: the public key is built in, and an installer is refused unless its signature matches and names
+that app's installer and the announced version. Prereleases (`vX.Y.Z-dev.N`) are never installed. The behaviour is
+specified in [`crates/updater/features/update.feature`](crates/updater/features/update.feature) and
+[`crates/machine-update/features/machine_update.feature`](crates/machine-update/features/machine_update.feature).
 
 ## Develop
 
@@ -41,11 +55,11 @@ make tomo           # run Tomo from source (test mode)
 make check          # rustfmt, Clippy, the Gherkin acceptance suite and unit tests
 make secrets        # gitleaks over the whole history (runs before every push; needs gitleaks 8.30.1)
 make dist           # all installers in target\release\bundle\nsis (needs the signing key, below)
-make install        # build and install all for the current user, silently
+make install        # build and install all for all users, silently (admin shell)
 ```
 
 Layout: `apps/*` are the apps (each has `src/` for the page and `src-tauri/` for Rust),
-`crates/updater` is the self-update they all share, and the root `Cargo.toml` is one Cargo workspace with the
+`crates/updater` is the self-update they all share, `crates/machine-update` the SYSTEM updater, and the root `Cargo.toml` is one Cargo workspace with the
 suite's version.
 
 ## Release

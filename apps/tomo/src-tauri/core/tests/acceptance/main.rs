@@ -5,6 +5,7 @@ mod control;
 mod control_checks;
 mod fumi;
 mod fumi_net;
+mod hako;
 mod kanade;
 mod learning;
 mod mock;
@@ -12,6 +13,7 @@ mod saga;
 mod sample;
 mod settings;
 mod shizuka;
+mod update;
 
 use cucumber::World;
 use serde_json::Value;
@@ -64,6 +66,8 @@ pub struct W {
     panel_windows: u32,
     saga: saga::Saga,
     fumi: fumi::Fumi,
+    waiting: Option<tomo_core::update::Waiting>,
+    hako: hako::Hako,
 }
 
 pub fn tier(name: &str) -> Tier {

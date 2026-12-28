@@ -1,4 +1,4 @@
-//! Tomo's own settings: which sections run, Saga's folders and Fumi's switches. Every section starts off (test mode), so Tomo never
+//! Tomo's own settings: which sections run, Saga's folders, Fumi's switches and Hako's caps. Every section starts off (test mode), so Tomo never
 //! fights the old tools over fans, audio defaults or hotkeys until a section is switched on.
 
 use serde::{Deserialize, Serialize};
@@ -9,13 +9,16 @@ pub struct Sections {
     pub shizuka: bool,
     pub kanade: bool,
     pub ichi: bool,
-    /// The panel; `klaus` is its name in settings files written before the rename.
-    #[serde(alias = "klaus")]
+    /// The Claude Code panel left in 3.7.0. Settings files from before still name it (first as `klaus`): read, never
+    /// used or written.
+    #[serde(alias = "klaus", skip_serializing)]
     pub kumo: bool,
     /// Saga, the PDF search on Ctrl+Alt+F. On unless switched off.
     pub saga: bool,
     /// Fumi, the mail sorting and Xolo forwarding. Off until switched on.
     pub fumi: bool,
+    /// Hako, the clipboard history on Ctrl+Alt+V. Off until switched on: it reads everything copied.
+    pub hako: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +27,26 @@ pub struct Settings {
     pub sections: Sections,
     pub saga: SagaSettings,
     pub fumi: FumiSettings,
+    pub hako: HakoSettings,
+}
+
+/// Hako's caps and the apps whose clips it never keeps (exe names, any case).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default, rename_all = "camelCase")]
+pub struct HakoSettings {
+    pub max_items: u32,
+    pub max_days: u32,
+    pub exclude_apps: Vec<String>,
+}
+
+impl Default for HakoSettings {
+    fn default() -> HakoSettings {
+        HakoSettings {
+            max_items: 200,
+            max_days: 30,
+            exclude_apps: ["bitwarden.exe", "1password.exe", "keepass.exe", "keepassxc.exe"].map(String::from).to_vec(),
+        }
+    }
 }
 
 /// How often Fumi runs and what it may change. Both switches start off: a run then only reports what it
@@ -86,7 +109,20 @@ impl Default for SagaSettings {
 impl SagaSettings {
     /// The folders never to index, `%USERPROFILE%` expanded to `home` and other `%VAR%`s from the environment.
     pub fn never_index(&self, home: &std::path::Path) -> Vec<String> {
-        expand_all(&self.exclude_from_index, home)
+        self.follow_dropbox(expand_all(&self.exclude_from_index, home), home)
+    }
+
+    /// A folder under `%USERPROFILE%\Dropbox` also counts under Saga's folder when Dropbox moved there,
+    /// so the client folders stay excluded after the move.
+    fn follow_dropbox(&self, folders: Vec<String>, home: &std::path::Path) -> Vec<String> {
+        let (dropbox, root) = (home.join("Dropbox"), self.root(home));
+        let moved = |f: &String| {
+            (root != dropbox)
+                .then(|| std::path::Path::new(f).strip_prefix(&dropbox).ok())
+                .flatten()
+                .map(|rest| root.join(rest).to_string_lossy().into_owned())
+        };
+        folders.iter().flat_map(|f| std::iter::once(f.clone()).chain(moved(f))).collect()
     }
 
     /// The local-only roots, expanded like `never_index`.
@@ -96,7 +132,12 @@ impl SagaSettings {
 
     /// Every folder nothing may be sent to Claude from: excluded from Claude, local-only or never indexed.
     pub fn kept_from_claude(&self, home: &std::path::Path) -> Vec<String> {
-        [expand_all(&self.exclude_from_claude, home), self.local_only(home), self.never_index(home)].concat()
+        [
+            self.follow_dropbox(expand_all(&self.exclude_from_claude, home), home),
+            self.local_only(home),
+            self.never_index(home),
+        ]
+        .concat()
     }
 
     pub fn root(&self, home: &std::path::Path) -> std::path::PathBuf {
@@ -118,11 +159,12 @@ impl Default for Sections {
             kumo: false,
             saga: true,
             fumi: false,
+            hako: false,
         }
     }
 }
 
-pub const SECTIONS: [&str; 6] = ["shizuka", "kanade", "ichi", "kumo", "saga", "fumi"];
+pub const SECTIONS: [&str; 6] = ["shizuka", "kanade", "ichi", "saga", "fumi", "hako"];
 
 impl Settings {
     /// No file means first start (all off but Saga); a file that doesn't parse is refused.
@@ -130,6 +172,9 @@ impl Settings {
         let s: Settings = text.map_or(Ok(Settings::default()), |t| serde_json::from_str(t).map_err(|e| format!("Tomo settings: {e}")))?;
         if s.fumi.interval_minutes == 0 {
             return Err("Tomo settings: fumi.intervalMinutes must be at least 1".into());
+        }
+        if s.hako.max_items == 0 || s.hako.max_days == 0 {
+            return Err("Tomo settings: hako.maxItems must be at least 1, and so must hako.maxDays".into());
         }
         Ok(s)
     }
@@ -143,9 +188,9 @@ impl Settings {
             "shizuka" => self.sections.shizuka,
             "kanade" => self.sections.kanade,
             "ichi" => self.sections.ichi,
-            "kumo" => self.sections.kumo,
             "saga" => self.sections.saga,
             "fumi" => self.sections.fumi,
+            "hako" => self.sections.hako,
             _ => false,
         }
     }
@@ -156,9 +201,9 @@ impl Settings {
             "shizuka" => &mut self.sections.shizuka,
             "kanade" => &mut self.sections.kanade,
             "ichi" => &mut self.sections.ichi,
-            "kumo" => &mut self.sections.kumo,
             "saga" => &mut self.sections.saga,
             "fumi" => &mut self.sections.fumi,
+            "hako" => &mut self.sections.hako,
             _ => return Err(format!("There is no section {section}.")),
         };
         *slot = on;

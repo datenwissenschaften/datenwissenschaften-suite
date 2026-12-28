@@ -1,23 +1,25 @@
 //! The one tray icon next to the clock: left click opens the pop-up, right click has a menu.
-//! A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance), a red badge a muted microphone.
+//! A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance), a red badge a muted microphone,
+//! a white dot a new version waiting for a restart.
 
 use crate::kanade::Action;
 use crate::state::{lock, Tomo};
-use crate::{fumi, kumo, log, popup, saga, tray_icon};
+use crate::{fumi, hako, log, popup, saga, tray_icon};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Listener, Manager, Wry};
 use tauri_plugin_notification::NotificationExt;
+use tomo_core::update::Waiting;
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
 use winreg::RegKey;
 
-pub use crate::tray_look::{fan_tip, set_muted, set_tier, sound_tip, Look};
+pub use crate::tray_look::{fan_tip, set_muted, set_tier, set_waiting, sound_tip, Look};
 
 pub(crate) const ID: &str = "tomo";
 
 pub fn create(handle: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id(ID)
-        .icon(tray_icon::render(None, None))
+        .icon(tray_icon::render(None, None, false))
         .tooltip("Tomo")
         .menu(&menu(handle)?)
         .show_menu_on_left_click(false)
@@ -34,7 +36,31 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|handle, event| on_menu(handle, event.id.as_ref()))
         .build(handle)?;
     std::thread::spawn(pin_next_to_clock);
+    let h = handle.clone();
+    handle.listen(suite_updater::READY, move |_| show_waiting(&h));
+    // An update found before the listener was there.
+    show_waiting(handle);
     Ok(())
+}
+
+/// The new version that waits for Tomo to restart or quit.
+pub fn waiting(handle: &AppHandle) -> Option<Waiting> {
+    suite_updater::waiting(handle).map(|(version, restarts)| Waiting { version, restarts })
+}
+
+fn show_waiting(handle: &AppHandle) {
+    let Some(waiting) = waiting(handle) else { return };
+    log::line(&format!("update: {}", waiting.tip()));
+    set_waiting(handle, waiting);
+    refresh_menu(handle);
+}
+
+/// Restarts into the waiting version; installed for all users, Tomo only quits and the SYSTEM task installs it.
+pub fn update_now(handle: &AppHandle) {
+    match waiting(handle) {
+        Some(w) if w.restarts => suite_updater::restart(handle),
+        _ => handle.exit(0),
+    }
 }
 
 /// Windows 11 hides new tray icons in the overflow. Once Explorer has listed Tomo under
@@ -70,13 +96,13 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let s = lock(&handle.state::<Tomo>().settings).sections;
     let item = |id: &str, text: &str, on: bool| MenuItem::with_id(handle, id, text, on, None::<&str>);
     let line = || PredefinedMenuItem::separator(handle);
-    Menu::with_items(
+    let menu = Menu::with_items(
         handle,
         &[
             &item("open", "Open Tomo", true)?,
-            &item("panel", "Kumo panel\tCtrl+Alt+K", true)?,
             &item("saga", "Saga (PDF search)\tCtrl+Alt+F", s.saga)?,
             &item("fumi", "Sort mail now", s.fumi)?,
+            &item("hako", "Hako (clipboard)	Ctrl+Alt+V", s.hako)?,
             &line()?,
             &item("mode:auto", "Auto", s.shizuka)?,
             &item("mode:quiet", "Quiet", s.shizuka)?,
@@ -90,7 +116,11 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &line()?,
             &item("quit", "Quit Tomo", true)?,
         ],
-    )
+    )?;
+    if let Some(waiting) = waiting(handle) {
+        menu.prepend_items(&[&item("update", &waiting.menu(), true)?, &line()?])?;
+    }
+    Ok(menu)
 }
 
 fn on_menu(handle: &AppHandle, id: &str) {
@@ -98,10 +128,6 @@ fn on_menu(handle: &AppHandle, id: &str) {
     let result = match id {
         "open" => {
             popup::show(handle);
-            Ok(())
-        }
-        "panel" => {
-            kumo::toggle(handle);
             Ok(())
         }
         "saga" => {
@@ -112,8 +138,16 @@ fn on_menu(handle: &AppHandle, id: &str) {
             fumi::run_now(handle);
             Ok(())
         }
+        "hako" => {
+            hako::toggle(handle);
+            Ok(())
+        }
         "next" => tomo.kanade.send(Action::Next),
         "mute" => tomo.kanade.send(Action::ToggleMute),
+        "update" => {
+            update_now(handle);
+            Ok(())
+        }
         "quit" => {
             handle.exit(0);
             Ok(())

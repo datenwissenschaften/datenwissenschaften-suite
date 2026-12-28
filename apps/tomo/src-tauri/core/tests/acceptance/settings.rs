@@ -1,12 +1,11 @@
-//! Steps for Tomo's and Shizuka's settings and the panel's place.
+//! Steps for Tomo's and Shizuka's settings, and windows built once.
 
 use crate::{list, W};
 use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
 use std::sync::Mutex;
 use std::time::Duration;
-use tomo_core::ichi::Rect;
-use tomo_core::panel::{dock, get_or_build};
+use tomo_core::panel::get_or_build;
 use tomo_core::settings::Settings;
 use tomo_core::shizuka::audio::OutputKind;
 use tomo_core::shizuka::settings::ShizukaSettings;
@@ -86,33 +85,24 @@ fn only_remembered(w: &mut W, device: String, kind: String) {
     assert_eq!(outputs.get(&device).copied(), OutputKind::parse(&kind));
 }
 
-#[then(expr = "a work area at {int}, {int} sized {int} x {int} docks the panel at {int}, {int} sized {int} x {int}")]
-#[allow(clippy::too_many_arguments)]
-fn docks(_w: &mut W, x: i32, y: i32, wd: i32, h: i32, px: i32, py: i32, pw: i32, ph: i32) {
-    let work = Rect {
-        left: x,
-        top: y,
-        right: x + wd,
-        bottom: y + h,
-    };
-    assert_eq!(
-        dock(work),
-        Rect {
-            left: px,
-            top: py,
-            right: px + pw,
-            bottom: py + ph
-        }
-    );
+#[then(expr = "there is no section {string}")]
+fn no_section(w: &mut W, name: String) {
+    assert!(tomo(w).set(&name, true).is_err());
 }
 
-#[given(expr = "building the Kumo panel takes {int} ms")]
+#[then(expr = "the saved settings do not mention {string}")]
+fn not_saved(w: &mut W, name: String) {
+    let saved = tomo(w).to_json();
+    assert!(!saved.contains(&name), "{saved}");
+}
+
+#[given(expr = "building the window takes {int} ms")]
 fn panel_build_time(w: &mut W, ms: u64) {
     w.panel_build_ms = ms;
 }
 
 /// Like Tauri: the label is looked up first, the window is registered only once it is built.
-#[when("the hotkey and the tray open the Kumo panel at the same time")]
+#[when("the hotkey and the tray open the window at the same time")]
 fn panel_opened_twice(w: &mut W) {
     let (once, built) = (Mutex::new(()), Mutex::new(0u32));
     let ms = w.panel_build_ms;
@@ -134,7 +124,7 @@ fn panel_opened_twice(w: &mut W) {
     w.panel_windows = built.into_inner().unwrap();
 }
 
-#[then(expr = "there is {int} Kumo panel window")]
+#[then(expr = "there is {int} window")]
 fn panel_windows(w: &mut W, n: u32) {
     assert_eq!(w.panel_windows, n);
 }

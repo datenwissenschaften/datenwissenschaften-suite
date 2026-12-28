@@ -2,9 +2,11 @@ Feature: Tomo starts in test mode
   While the old tools still run, every section is off until it is switched on, so two tools
   never fight over fans, audio defaults or hotkeys.
 
-  Scenario: First start: every section is off
+  Scenario: First start: every section is off, Fumi only reports and Hako has its caps
     Given there is no Tomo settings file
-    Then the sections "shizuka, kanade, ichi, kumo, fumi" are off
+    Then the sections "shizuka, kanade, ichi, fumi, hako" are off
+    And Fumi runs every 10 minutes, moving no mail and forwarding no invoices
+    And Hako keeps at most 200 clips for 30 days and skips "bitwarden.exe, 1password.exe, keepass.exe, keepassxc.exe"
 
   Scenario: Only the switched-on section runs
     Given the Tomo settings:
@@ -12,23 +14,35 @@ Feature: Tomo starts in test mode
       {"sections": {"ichi": true}}
       """
     Then the section "ichi" is on
-    And the sections "shizuka, kanade, kumo" are off
+    And the sections "shizuka, kanade" are off
 
-  Scenario: An unknown key is refused and everything stays off
+  Scenario Outline: A settings file with <mistake> is refused and everything stays off
     Given the Tomo settings:
       """
-      {"sections": {"ichi": true, "fans": true}}
+      <json>
       """
-    Then the settings are refused with "unknown field `fans`"
-    And the sections "shizuka, kanade, ichi, kumo" are off
+    Then the settings are refused with "<error>"
+    And the sections "shizuka, kanade, ichi" are off
 
-  Scenario: A settings file from before Klaus was renamed to Kumo still switches the panel
+    Examples:
+      | mistake                     | json                                       | error                                |
+      | an unknown key              | {"sections": {"ichi": true, "fans": true}} | unknown field `fans`                 |
+      | an interval below a minute  | {"fumi": {"intervalMinutes": 0}}           | intervalMinutes                      |
+      | no room for a clip          | {"hako": {"maxItems": 0}}                  | hako.maxItems must be at least 1     |
+
+  Scenario Outline: A settings file from before the Kumo panel left still loads, and saving drops the switch
     Given the Tomo settings:
       """
-      {"sections": {"shizuka": true, "klaus": true}}
+      {"sections": {"kanade": true, "<key>": true}}
       """
-    Then the section "kumo" is on
-    And the section "shizuka" is on
+    Then the section "kanade" is on
+    And there is no section "kumo"
+    And the saved settings do not mention "kumo"
+
+    Examples:
+      | key   |
+      | kumo  |
+      | klaus |
 
   Scenario: Switches survive a save and load
     Given there is no Tomo settings file
@@ -52,17 +66,10 @@ Feature: Tomo starts in test mode
     Then the Shizuka mode is "auto"
     And questions are on
 
-  Scenario: The Kumo panel docks at the top, 55 % of the work area high
-    Then a work area at 0, 40 sized 2560 x 1400 docks the panel at 0, 40 sized 2560 x 770
-
-  Scenario: Opening the Kumo panel from two places at once builds one window
-    Given building the Kumo panel takes 300 ms
-    When the hotkey and the tray open the Kumo panel at the same time
-    Then there is 1 Kumo panel window
-
-  Scenario: Fumi only reports until moving and forwarding are switched on
-    Given there is no Tomo settings file
-    Then Fumi runs every 10 minutes, moving no mail and forwarding no invoices
+  Scenario: Opening a window from two places at once builds it once
+    Given building the window takes 300 ms
+    When the hotkey and the tray open the window at the same time
+    Then there is 1 window
 
   Scenario: Fumi's switches survive a save and load
     Given the Tomo settings:
@@ -73,10 +80,3 @@ Feature: Tomo starts in test mode
     And Fumi runs every 15 minutes, moving mail and forwarding no invoices
     When I switch "fumi" on and save
     Then the section "fumi" is on after loading again
-
-  Scenario: An interval below one minute is refused
-    Given the Tomo settings:
-      """
-      {"fumi": {"intervalMinutes": 0}}
-      """
-    Then the settings are refused with "intervalMinutes"

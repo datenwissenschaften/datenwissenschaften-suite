@@ -1,13 +1,18 @@
 [workspace]
 resolver = "2"
-members = ["apps/kami/src-tauri", "apps/sumi/src-tauri", "apps/sumi/src-tauri/core", "apps/toki/src-tauri", "apps/toki/src-tauri/core","apps/tomo/src-tauri", "apps/tomo/src-tauri/core", "crates/updater"]
+members = ["apps/kami/src-tauri", "apps/sumi/src-tauri", "apps/sumi/src-tauri/core", "apps/toki/src-tauri", "apps/toki/src-tauri/core","apps/tomo/src-tauri", "apps/tomo/src-tauri/core", "crates/updater", "crates/machine-update"]
 
 # One version for the whole suite: both apps are released together under one tag.
 [workspace.package]
-version = "3.6.0"
+version = "3.7.0"
 authors = ["Martin Franke"]
 license = "MIT"
 edition = "2021"
+
+# Line numbers in backtraces, no type names: Cucumber's nested types made full debug info take over 10 minutes
+# for Tomo's acceptance tests (about 20 s without).
+[profile.dev]
+debug = "line-tables-only"
 
 [profile.release]
 codegen-units = 1

@@ -11,7 +11,7 @@ Tomo README (section "Saga").
 | Topic | Decision |
 | --- | --- |
 | Where | A Tomo section, **Saga**, with its own tab. On by default (it replaces no old tool), can be switched off. Rust in `tomo-core` (`saga` module: rules) and `tomo` (`saga` module: window, threads). No Python service, no Chainlit. |
-| Hotkey | Ctrl+Alt+F while the section is on. One window (`get_or_build`, as Kumo), titled "Saga". |
+| Hotkey | Ctrl+Alt+F while the section is on. One window (`get_or_build`), titled "Saga". |
 | Scope | Every `*.pdf` under the folder in the Saga tab; empty means `%USERPROFILE%\Dropbox`. Settings key `saga`. |
 | Index | SQLite FTS5 in `%LOCALAPPDATA%\Tomo\saga-index.sqlite`: text per page, path, mtime, size, title, a date guessed from the file name or the text. |
 | Text | The PDF's text layer (lopdf). A page without text goes to Tesseract when it is installed (English); without Tesseract the page stays empty and nothing fails. JPEG and JPEG 2000 scans only (see the `shortcut:` in `extract.rs`). |

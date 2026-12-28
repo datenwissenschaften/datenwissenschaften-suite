@@ -1,13 +1,13 @@
 //! Tomo (友, "companion"): one tray app for Shizuka (fans and power), Kanade (sound), Ichi (window
-//! placement), Kumo (the Claude Code panel), Saga (PDF search with Claude) and Fumi (mail sorting). The decisions live in
+//! placement), Saga (PDF search with Claude), Fumi (mail sorting) and Hako (clipboard history). The decisions live in
 //! `tomo-core`; this crate reads Windows and carries them out. Every section starts off (test mode) until switched on in the pop-up.
 
 mod commands;
 mod fumi;
+mod hako;
 mod hotkeys;
 mod ichi;
 mod kanade;
-mod kumo;
 mod log;
 mod popup;
 mod saga;
@@ -38,14 +38,8 @@ pub fn run() {
             commands::kanade_next,
             commands::kanade_pick,
             commands::kanade_mute,
+            commands::update_now,
             commands::quit,
-            kumo::commands::panel_start,
-            kumo::commands::panel_write,
-            kumo::commands::panel_resize,
-            kumo::commands::panel_stop,
-            kumo::commands::panel_toggle,
-            kumo::commands::panel_restart,
-            kumo::commands::open_link,
             saga::commands::saga_overview,
             saga::commands::saga_find,
             saga::commands::saga_answer,
@@ -60,6 +54,14 @@ pub fn run() {
             fumi::commands::fumi_run,
             fumi::commands::fumi_load_logins,
             fumi::commands::fumi_forget_logins,
+            hako::commands::hako_overview,
+            hako::commands::hako_list,
+            hako::commands::hako_paste,
+            hako::commands::hako_pin,
+            hako::commands::hako_delete,
+            hako::commands::hako_clear,
+            hako::commands::hako_settings_set,
+            hako::commands::hako_toggle,
         ])
         .build(tauri::generate_context!())
         .expect("Tomo failed to start")
