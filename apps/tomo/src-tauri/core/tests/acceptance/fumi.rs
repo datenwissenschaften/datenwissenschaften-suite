@@ -49,6 +49,8 @@ struct Fake {
     moved: usize,
     marked: usize,
     fail_mark: bool,
+    /// Refuses one move once this many mails were moved.
+    fail_move_at: Option<usize>,
 }
 
 impl Mailbox for Fake {
@@ -66,6 +68,9 @@ impl Mailbox for Fake {
     }
 
     fn move_to(&mut self, folder: &str, ids: &[String]) -> Result<(), String> {
+        if self.fail_move_at.take_if(|n| self.moved >= *n).is_some() {
+            return Err("the connection broke".into());
+        }
         for m in self.mails.iter_mut().filter(|m| ids.contains(&m.header.id)) {
             m.folder = folder.to_string();
             self.moved += 1;
@@ -244,6 +249,23 @@ fn has_mail(w: &mut W, mailbox: String, from: String, subject: String, received:
 #[given("sending fails once")]
 fn sending_fails(w: &mut W) {
     w.fumi.out.fail_once = true;
+}
+
+#[given(expr = "the {word} inbox holds {int} mails from {string}")]
+fn inbox_holds_many(w: &mut W, mailbox: String, n: usize, from: String) {
+    for i in 0..n {
+        add(w, &mailbox, "INBOX", &from, &format!("Mail {i}"), time("2026-12-27"), Vec::new());
+    }
+}
+
+#[given(expr = "the connection to {word} breaks after {int} moved mails")]
+fn move_breaks(w: &mut W, mailbox: String, n: usize) {
+    fake(w, &mailbox).fail_move_at = Some(n);
+}
+
+#[then(expr = "the {word} run reports the problem {string}")]
+fn run_problem(w: &mut W, mailbox: String, problem: String) {
+    assert_eq!(report(w, &mailbox).errors, [problem]);
 }
 
 #[given(expr = "marking fails on {word}")]
