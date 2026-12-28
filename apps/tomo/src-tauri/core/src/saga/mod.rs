@@ -15,11 +15,12 @@ pub use claude::Claude;
 pub use index::{Hit, Index, Query, Scan};
 pub use planner::{Plan, PlanCache};
 pub use semantic::Embedder;
+use suite_i18n::tr;
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-/// The reason a hit from an excluded folder shows instead of Claude's.
+/// The reason a hit from an excluded folder shows instead of Claude's; the window translates both by the hit's flags.
 pub const PRIVATE_REASON: &str = "Not sent to Claude (excluded folder)";
 /// The reason a hit from a local-only folder shows; the window adds a "local only" badge.
 pub const LOCAL_REASON: &str = "Not sent to Claude (local-only folder)";
@@ -94,7 +95,7 @@ pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Fou
             Plan::local(question)
         }
         None => {
-            note = Some("Claude is not set up: searching the words of your question.".into());
+            note = Some(tr!("Claude is not set up: searching the words of your question."));
             Plan::local(question)
         }
     };
@@ -140,7 +141,7 @@ pub fn find(tools: &Tools, question: &str, history: &[Turn], today: &str) -> Fou
 pub fn answer(claude: &Claude, question: &str, hits: &[Hit], history: &[Turn], exclude: &[String], on_text: &mut dyn FnMut(&str)) -> Result<Vec<Hit>, String> {
     let sources: Vec<Hit> = hits.iter().filter(|h| !excluded(&h.path, exclude)).take(ANSWER_PAGES).cloned().collect();
     if sources.is_empty() {
-        return Err("No document that Claude may read matches. Try other words.".into());
+        return Err(tr!("No document that Claude may read matches. Try other words."));
     }
     answerer::answer(claude, question, &sources, history, on_text)?;
     Ok(sources)

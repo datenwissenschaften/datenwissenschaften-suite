@@ -176,7 +176,6 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 .badge.is-ok { color: var(--ok); }
 .badge.is-warn { color: var(--warn); }
 .badge.is-bad { color: var(--error); }
-.badges { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .link { padding: 0; border: 0; background: none; color: var(--accent-text); font-weight: 600; cursor: pointer; text-align: left; }
 .link:hover { text-decoration: underline; }
 details { flex: 1; min-width: 0; }

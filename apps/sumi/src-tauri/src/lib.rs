@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{mpsc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+use suite_i18n::tr;
 use sumi_core::access::Access;
 use sumi_core::pipeline::{self, Invocation, ProjectInfo};
 use sumi_core::target::{self, Target};
@@ -261,7 +262,11 @@ async fn pick_folder(window: WebviewWindow) -> Option<String> {
 
 #[tauri::command]
 async fn pick_project(window: WebviewWindow) -> Option<String> {
-    let dialog = window.dialog().file().set_parent(&window).add_filter("Sumi project", &[project::EXTENSION]);
+    let dialog = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(tr!("Sumi project"), &[project::EXTENSION]);
     dialog.blocking_pick_file().and_then(|f| f.into_path().ok()).map(|p| text(&p))
 }
 
@@ -311,7 +316,7 @@ fn classify(path: String) -> Target {
 fn open_folder(window: WebviewWindow, app: State<App>, root: String) -> Res<Opened> {
     let root = sumi_core::access::normalize(Path::new(&root));
     if !root.is_dir() {
-        return Err(format!("{} is not a folder", root.display()));
+        return Err(tr!("{path} is not a folder", path = root.display()));
     }
     let project_file = project::find_in(&root);
     let session = match &project_file {
@@ -353,7 +358,7 @@ fn open_folder(window: WebviewWindow, app: State<App>, root: String) -> Res<Open
 fn open_markdown(app: State<App>, path: String) -> Res<String> {
     match target::classify(Path::new(&path)) {
         Target::Markdown { path } => Ok(text(&app.access().allow_file(&path))),
-        _ => Err(format!("{path} is not a Markdown file")),
+        _ => Err(tr!("{path} is not a Markdown file", path = path)),
     }
 }
 
@@ -428,7 +433,7 @@ fn name_of(p: &Path) -> String {
 fn file_create(app: State<App>, path: String, is_dir: bool) -> Res<String> {
     let path = app.access().check_manage(Path::new(&path)).map_err(err)?;
     if path.exists() {
-        return Err(format!("{} already exists", name_of(&path)));
+        return Err(tr!("{name} already exists", name = name_of(&path)));
     }
     if is_dir {
         std::fs::create_dir_all(&path).map_err(err)?;
@@ -451,7 +456,7 @@ fn file_rename(app: State<App>, from: String, to: String) -> Res<String> {
         )
     };
     if to.exists() {
-        return Err(format!("{} already exists", name_of(&to)));
+        return Err(tr!("{name} already exists", name = name_of(&to)));
     }
     std::fs::rename(&from, &to).map_err(err)?;
     Ok(text(&to))
@@ -477,7 +482,7 @@ fn file_open_external(handle: AppHandle, path: String) -> Res<()> {
 fn open_url(handle: AppHandle, url: String) -> Res<()> {
     let lower = url.to_lowercase();
     if !(lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")) {
-        return Err(format!("Not a web link: {url}"));
+        return Err(tr!("Not a web link: {url}", url = url));
     }
     handle.opener().open_url(url, None::<&str>).map_err(err)
 }
@@ -488,7 +493,7 @@ fn open_url(handle: AppHandle, url: String) -> Res<()> {
 /// and writes the signed copy beside the build output (`sign::signed_path`). Returns its path.
 #[tauri::command]
 async fn sign_pdf(app: State<'_, App>, pdf: String) -> Res<String> {
-    let root = app.root().ok_or("Open a project folder first.")?;
+    let root = app.root().ok_or_else(|| tr!("Open a project folder first."))?;
     let source = app.access().check_manage(Path::new(&pdf)).map_err(err)?;
     let target = sign::signed_path(&root, &source).map_err(err)?;
     let (url, token) = {
@@ -497,7 +502,7 @@ async fn sign_pdf(app: State<'_, App>, pdf: String) -> Res<String> {
         (get("signUrl"), get("signToken"))
     };
     if url.is_empty() || token.is_empty() {
-        return Err("Add the signing service and its token in Settings → Signing.".into());
+        return Err(tr!("Add the signing service and its token in Settings → Signing."));
     }
     let pdf_bytes = std::fs::read(&source).map_err(err)?;
     let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -520,7 +525,7 @@ async fn sign_pdf(app: State<'_, App>, pdf: String) -> Res<String> {
         .timeout(Duration::from_secs(60))
         .send()
         .await
-        .map_err(|e| format!("Not signed: can't reach {url}: {e}"))?;
+        .map_err(|e| tr!("Not signed: can't reach {url}: {error}", url = url, error = e))?;
     let status = response.status().as_u16();
     let body = response.bytes().await.map_err(err)?;
     if status != 200 || !body.starts_with(b"%PDF") {
@@ -549,11 +554,11 @@ async fn build_run(handle: AppHandle, app: State<'_, App>, file: Option<String>)
     let root = app
         .root()
         .or_else(|| file.as_deref().and_then(Path::parent).map(Path::to_path_buf))
-        .ok_or("Open a folder or a Markdown file first.")?;
+        .ok_or_else(|| tr!("Open a folder or a Markdown file first."))?;
     {
         let mut pid = app.build_pid.lock().unwrap_or_else(|e| e.into_inner());
         if pid.is_some() {
-            return Err("A build is already running".into());
+            return Err(tr!("A build is already running"));
         }
         *pid = Some(0);
     }
@@ -564,7 +569,7 @@ async fn build_run(handle: AppHandle, app: State<'_, App>, file: Option<String>)
 
 async fn run_build(handle: &AppHandle, app: &App, root: &Path, file: Option<&Path>) -> Res<BuildResult> {
     let info = detect(app, root);
-    let plan = pipeline::plan(&info, file).ok_or("Nothing to build: open a Markdown file or configure a build command.")?;
+    let plan = pipeline::plan(&info, file).ok_or_else(|| tr!("Nothing to build: open a Markdown file or configure a build command."))?;
     if let Some(dir) = &plan.create_dir {
         std::fs::create_dir_all(dir).map_err(err)?;
     }
@@ -660,8 +665,8 @@ fn find_program(name: &str) -> Option<String> {
 /// Starts Claude Code in the open folder; a running session ends first.
 #[tauri::command]
 fn claude_start(handle: AppHandle, app: State<App>, id: u32, cols: u16, rows: u16) -> Res<()> {
-    let root = app.root().ok_or("Open a folder first: Claude starts in the project folder.")?;
-    let program = find_program("claude").ok_or("Claude Code is not installed: `claude` was not found on PATH.")?;
+    let root = app.root().ok_or_else(|| tr!("Open a folder first: Claude starts in the project folder."))?;
+    let program = find_program("claude").ok_or_else(|| tr!("Claude Code is not installed: `claude` was not found on PATH."))?;
     let mut slot = app.claude();
     *slot = None;
     *slot = Some(claude::start(&handle, id, &root, &program, cols, rows)?);
@@ -754,6 +759,7 @@ fn save_bounds(window: &WebviewWindow) {
 }
 
 pub fn run() {
+    suite_i18n::follow_windows(include_str!("../../de.json"));
     refresh_path();
     tauri::Builder::default()
         // A second launch (double-clicking another file) hands its paths to this window.

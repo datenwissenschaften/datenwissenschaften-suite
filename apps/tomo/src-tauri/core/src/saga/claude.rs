@@ -5,6 +5,7 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader};
 use std::time::Duration;
+use suite_i18n::tr;
 
 pub const API: &str = "https://api.anthropic.com";
 const VERSION: &str = "2026-10-21";
@@ -43,17 +44,17 @@ impl Claude {
         }
         let res = req.send().map_err(|e| {
             if e.is_timeout() {
-                "Claude did not answer in time".to_string()
+                tr!("Claude did not answer in time")
             } else {
-                "No connection to Claude".to_string()
+                tr!("No connection to Claude")
             }
         })?;
         match res.status().as_u16() {
             200 => Ok(res),
-            401 | 403 => Err("Claude refused the API key (Tomo → Saga → API key)".into()),
-            429 => Err("Claude is busy (rate limit), try again in a minute".into()),
-            s if s >= 500 => Err("Claude is unavailable right now".into()),
-            s => Err(format!("Claude rejected the request ({s}): {}", error_message(res))),
+            401 | 403 => Err(tr!("Claude refused the API key (Tomo → Saga → API key)")),
+            429 => Err(tr!("Claude is busy (rate limit), try again in a minute")),
+            s if s >= 500 => Err(tr!("Claude is unavailable right now")),
+            s => Err(tr!("Claude rejected the request ({status}): {error}", status = s, error = error_message(res))),
         }
     }
 
@@ -68,18 +69,18 @@ impl Claude {
             "system": system,
             "messages": [{"role": "user", "content": user}],
         });
-        let reply: Value = self.post(&body, None)?.json().map_err(|_| "Claude sent an unreadable reply".to_string())?;
+        let reply: Value = self.post(&body, None)?.json().map_err(|_| tr!("Claude sent an unreadable reply"))?;
         match reply["stop_reason"].as_str() {
-            Some("refusal") => return Err("Claude declined this request".into()),
-            Some("max_tokens") => return Err("Claude's reply was cut off".into()),
+            Some("refusal") => return Err(tr!("Claude declined this request")),
+            Some("max_tokens") => return Err(tr!("Claude's reply was cut off")),
             _ => {}
         }
         let text = reply["content"]
             .as_array()
             .and_then(|blocks| blocks.iter().find(|b| b["type"] == "text"))
             .and_then(|b| b["text"].as_str())
-            .ok_or("Claude sent no text")?;
-        serde_json::from_str(text).map_err(|_| "Claude's reply was not the expected JSON".into())
+            .ok_or_else(|| tr!("Claude sent no text"))?;
+        serde_json::from_str(text).map_err(|_| tr!("Claude's reply was not the expected JSON"))
     }
 
     /// Streams an answer (server-sent events) and hands each piece of text to `on_text`.
@@ -96,7 +97,7 @@ impl Claude {
         let res = self.post(&body, Some(FALLBACK_BETA))?;
         let mut stop = None;
         for line in BufReader::new(res).lines() {
-            let line = line.map_err(|_| "The connection to Claude broke off".to_string())?;
+            let line = line.map_err(|_| tr!("The connection to Claude broke off"))?;
             let Some(data) = line.strip_prefix("data:") else { continue };
             let Ok(event) = serde_json::from_str::<Value>(data.trim()) else { continue };
             match event["type"].as_str() {
@@ -104,15 +105,15 @@ impl Claude {
                     on_text(event["delta"]["text"].as_str().unwrap_or_default());
                 }
                 Some("message_delta") => stop = event["delta"]["stop_reason"].as_str().map(str::to_string),
-                Some("error") => return Err(format!("Claude stopped: {}", event["error"]["message"].as_str().unwrap_or("error"))),
+                Some("error") => return Err(tr!("Claude stopped: {error}", error = event["error"]["message"].as_str().unwrap_or("error"))),
                 _ => {}
             }
         }
         match stop.as_deref() {
-            Some("refusal") => Err("Claude declined to answer this question".into()),
-            Some("max_tokens") => Err("Claude's answer was cut off".into()),
+            Some("refusal") => Err(tr!("Claude declined to answer this question")),
+            Some("max_tokens") => Err(tr!("Claude's answer was cut off")),
             Some(_) => Ok(()),
-            None => Err("The connection to Claude broke off".into()),
+            None => Err(tr!("The connection to Claude broke off")),
         }
     }
 }

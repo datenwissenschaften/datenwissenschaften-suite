@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use suite_i18n::tr;
 use tauri::{AppHandle, Manager};
 use tomo_core::fumi::imap::{self, ImapState};
 use tomo_core::fumi::jmap::{self, Jmap};
@@ -53,7 +54,7 @@ pub fn rules(handle: &AppHandle) -> Result<Rules, String> {
     let file = rules_file(handle);
     let text = std::fs::read_to_string(&file).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
-            format!("No rules yet: Fumi needs {} (see the Tomo README, section Fumi).", file.display())
+            tr!("No rules yet: Fumi needs {file} (see the Tomo README, section Fumi).", file = file.display())
         } else {
             format!("{}: {e}", file.display())
         }
@@ -143,7 +144,7 @@ fn run_once(handle: &AppHandle) -> Result<Report, String> {
             .map_err(|e| down.push(failed("Fastmail", e)))
             .ok(),
         None => {
-            down.push(failed("Fastmail", "No Fastmail login: Load logins from Vaultwarden in Tomo → Mail.".into()));
+            down.push(failed("Fastmail", tr!("No Fastmail login: Load logins from Vaultwarden in Tomo → Mail.")));
             None
         }
     };
@@ -164,7 +165,7 @@ fn run_once(handle: &AppHandle) -> Result<Report, String> {
             .map_err(|e| down.push(failed("iCloud", e)))
             .ok(),
         None => {
-            down.push(failed("iCloud", "No iCloud login: Load logins from Vaultwarden in Tomo → Mail.".into()));
+            down.push(failed("iCloud", tr!("No iCloud login: Load logins from Vaultwarden in Tomo → Mail.")));
             None
         }
     };
@@ -226,9 +227,14 @@ fn summarise(handle: &AppHandle, report: &Report, opts: &Options) {
     }
     if let Some(stop) = &report.stopped {
         log::line(&format!("Fumi stopped: {stop}"));
-        tray::notify(handle, "Fumi stopped", stop);
+        tray::notify(handle, &tr!("Fumi stopped"), stop);
     } else if sent > 0 {
-        tray::notify(handle, "Fumi", &format!("Sent {sent} invoice{} to Xolo.", if sent == 1 { "" } else { "s" }));
+        let text = if sent == 1 {
+            tr!("Sent 1 invoice to Xolo.")
+        } else {
+            tr!("Sent {count} invoices to Xolo.", count = sent)
+        };
+        tray::notify(handle, "Fumi", &text);
     }
 }
 

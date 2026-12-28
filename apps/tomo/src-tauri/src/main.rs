@@ -2,5 +2,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    suite_i18n::follow_windows(include_str!("../../de.json"));
     tomo_lib::run()
 }

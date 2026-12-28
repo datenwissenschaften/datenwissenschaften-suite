@@ -11,9 +11,9 @@ pub mod view;
 
 /// The address to open for a link found in evidence: https only, without a user name that could disguise the host.
 pub fn link(text: &str) -> Result<String, String> {
-    let url = url::Url::parse(text).map_err(|_| "not a link".to_string())?;
+    let url = url::Url::parse(text).map_err(|_| suite_i18n::tr!("not a link"))?;
     if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
-        return Err("only https links are opened".into());
+        return Err(suite_i18n::tr!("only https links are opened"));
     }
     Ok(url.into())
 }

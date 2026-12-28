@@ -9,6 +9,7 @@ import { Facet } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { styleTags, tags } from '@lezer/highlight';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { t } from '../i18n.js';
 
 /** Absolute path of the document being edited, for resolving relative images. */
 export const documentPath = Facet.define({ combine: (v) => v[0] || '' });
@@ -128,7 +129,7 @@ class ImageWidget extends WidgetType {
     img.title = this.alt;
     img.onerror = () => {
       wrap.classList.add('is-broken');
-      wrap.textContent = `🖼 ${this.alt || 'image not found'}`;
+      wrap.textContent = `🖼 ${this.alt || t('image not found')}`;
     };
     wrap.appendChild(img);
     return wrap;

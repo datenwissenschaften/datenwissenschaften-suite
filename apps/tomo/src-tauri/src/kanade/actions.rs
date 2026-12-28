@@ -3,6 +3,7 @@
 use super::endpoints::Endpoints;
 use super::{Action, Snapshot};
 use crate::{log, tray};
+use suite_i18n::tr;
 use tauri::AppHandle;
 use tomo_core::kanade::{next_output, KanadeConfig};
 use windows::Win32::Media::Audio::{eCapture, eRender};
@@ -33,7 +34,11 @@ pub fn act(handle: &AppHandle, audio: &Endpoints, config: &KanadeConfig, snap: &
                 _ => next_output(&config.outputs, &snap.connected, snap.current.as_deref()),
             };
             let Some(name) = wanted else {
-                tray::notify(handle, "Kanade", &format!("None of the outputs is connected: {}", config.outputs.join(", ")));
+                tray::notify(
+                    handle,
+                    "Kanade",
+                    &tr!("None of the outputs is connected: {outputs}", outputs = config.outputs.join(", ")),
+                );
                 return Ok(());
             };
             let Some((_, id)) = audio.devices(eRender)?.into_iter().find(|(n, _)| *n == name) else {
@@ -45,11 +50,11 @@ pub fn act(handle: &AppHandle, audio: &Endpoints, config: &KanadeConfig, snap: &
         }
         Action::ToggleMute => {
             let Some((_, mic)) = audio.devices(eCapture)?.into_iter().find(|(n, _)| *n == config.microphone) else {
-                tray::notify(handle, "Kanade", &format!("{} is not connected", config.microphone));
+                tray::notify(handle, "Kanade", &tr!("{device} is not connected", device = config.microphone));
                 return Ok(());
             };
             let muted = audio.muted(&mic, Some(!audio.muted(&mic, None)?))?;
-            tray::notify(handle, "Kanade", if muted { "Microphone muted" } else { "Microphone on" });
+            tray::notify(handle, "Kanade", &if muted { tr!("Microphone muted") } else { tr!("Microphone on") });
         }
     }
     Ok(())

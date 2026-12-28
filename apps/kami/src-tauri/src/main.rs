@@ -9,6 +9,7 @@ use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use suite_i18n::tr;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::webview::NewWindowResponse;
 use tauri::window::Color;
@@ -273,10 +274,10 @@ async fn open_dialog(app: AppHandle, window: WebviewWindow) {
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter("PDFs and images", &all)
-        .add_filter("PDF documents", &["pdf"])
-        .add_filter("Images", IMAGE_EXTS)
-        .add_filter("All files", &["*"])
+        .add_filter(tr!("PDFs and images"), &all)
+        .add_filter(tr!("PDF documents"), &["pdf"])
+        .add_filter(tr!("Images"), IMAGE_EXTS)
+        .add_filter(tr!("All files"), &["*"])
         .blocking_pick_files();
     for f in picked.unwrap_or_default() {
         if let Ok(p) = f.into_path() {
@@ -339,7 +340,7 @@ async fn save_file(app: AppHandle, window: WebviewWindow, request: Request<'_>) 
 
 #[tauri::command]
 async fn save_dialog(app: AppHandle, window: WebviewWindow, default_path: Option<String>) -> Option<String> {
-    let mut dlg = app.dialog().file().set_parent(&window).add_filter("PDF documents", &["pdf"]);
+    let mut dlg = app.dialog().file().set_parent(&window).add_filter(tr!("PDF documents"), &["pdf"]);
     if let Some(p) = default_path.map(PathBuf::from) {
         if let Some(dir) = p.parent() {
             dlg = dlg.set_directory(dir);
@@ -404,6 +405,7 @@ async fn print(window: WebviewWindow, opts: print::PrintOpts) -> print::PrintRes
 // ---------------------------------------------------------------- app
 
 fn main() {
+    suite_i18n::follow_windows(include_str!("../../de.json"));
     tauri::Builder::default()
         // One process for all windows: a second launch (double-clicking another file) hands its
         // file to this process, which opens it in a new window. The plugin calls this inside a window

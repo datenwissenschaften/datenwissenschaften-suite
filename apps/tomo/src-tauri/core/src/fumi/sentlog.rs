@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
+use suite_i18n::tr;
 
 #[derive(Debug, Default)]
 pub struct SentLog {
@@ -27,7 +28,7 @@ impl SentLog {
         let text = match std::fs::read_to_string(&path) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(format!("Fumi sent-log {}: {e}", path.display())),
+            Err(e) => return Err(tr!("Fumi sent-log {file}: {error}", file = path.display(), error = e)),
         };
         let hashes = text
             .lines()
@@ -54,14 +55,14 @@ impl SentLog {
     pub fn add(&mut self, hash: &str, vendor: &str, date: &str, mailbox: &str) -> Result<(), String> {
         if let Some(path) = &self.path {
             if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| format!("Fumi sent-log: {e}"))?;
+                std::fs::create_dir_all(dir).map_err(|e| tr!("Fumi sent-log: {error}", error = e))?;
             }
             let mut f = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(path)
-                .map_err(|e| format!("Fumi sent-log: {e}"))?;
-            writeln!(f, "{hash}\t{vendor}\t{date}\t{mailbox}").map_err(|e| format!("Fumi sent-log: {e}"))?;
+                .map_err(|e| tr!("Fumi sent-log: {error}", error = e))?;
+            writeln!(f, "{hash}\t{vendor}\t{date}\t{mailbox}").map_err(|e| tr!("Fumi sent-log: {error}", error = e))?;
         }
         self.hashes.insert(hash.to_string());
         Ok(())

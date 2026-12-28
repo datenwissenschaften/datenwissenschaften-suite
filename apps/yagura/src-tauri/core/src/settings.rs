@@ -6,9 +6,10 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use suite_i18n::tr;
 
 /// Hours between two runs of each category's collector. Late is twice that.
-const DEFAULT_HOURS: [(&str, u32); 17] = [
+const DEFAULT_HOURS: [(&str, u32); 16] = [
     ("status/hosts", 1),
     ("status/wireguard", 1),
     ("status/mamori-status", 6),
@@ -18,7 +19,6 @@ const DEFAULT_HOURS: [(&str, u32); 17] = [
     ("status/dns", 1),
     ("status/tools", 1),
     ("status/calendar", 1),
-    ("status/ciso", 12),
     ("status/advisories", 1),
     ("evidence/wazuh", 24),
     ("evidence/patching", 24),
@@ -64,7 +64,9 @@ impl Settings {
 
     /// Every category with its hours: the defaults, and what the settings add.
     pub fn expected(&self) -> BTreeMap<String, u32> {
-        let keys = DEFAULT_HOURS.iter().map(|(k, _)| k.to_string()).chain(self.expected_hours.keys().cloned());
+        // Every status Yagura knows has a default; another one is left over from an older version.
+        let added = self.expected_hours.keys().filter(|k| !k.starts_with("status/")).cloned();
+        let keys = DEFAULT_HOURS.iter().map(|(k, _)| k.to_string()).chain(added);
         keys.map(|k| (k.clone(), self.hours(&k))).collect()
     }
 
@@ -84,10 +86,10 @@ impl Settings {
         if let Some(folder) = &new.folder {
             let root = real(folder)
                 .filter(|f| f.is_dir())
-                .ok_or_else(|| format!("{} is not a folder", folder.display()))?;
+                .ok_or_else(|| tr!("{path} is not a folder", path = folder.display()))?;
             // Yagura writes its own files, and never into the evidence folder.
             if real(config).is_some_and(|c| c.starts_with(&root)) {
-                return Err("this folder holds Yagura's own files, choose another one".into());
+                return Err(tr!("this folder holds Yagura's own files, choose another one"));
             }
         }
         if new
@@ -95,14 +97,14 @@ impl Settings {
             .as_ref()
             .is_some_and(|p| !p.is_absolute() || !p.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")))
         {
-            return Err("the handbook must be a .pdf file".into());
+            return Err(tr!("the handbook must be a .pdf file"));
         }
         for (key, hours) in &new.expected_hours {
             let known = key
                 .split_once('/')
                 .is_some_and(|(kind, name)| matches!(kind, "status" | "evidence") && is_name(name));
             if !known || *hours > MAX_HOURS {
-                return Err(format!("{key}: give 0 to {MAX_HOURS} hours"));
+                return Err(tr!("{category}: give 0 to {max} hours", category = key, max = MAX_HOURS));
             }
         }
         new.in_scope = new.in_scope.iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
@@ -124,7 +126,10 @@ pub fn load<T: DeserializeOwned + Default>(file: &Path) -> (T, Option<String>) {
         Ok(value) => (value, None),
         Err(e) => {
             let _ = std::fs::rename(file, file.with_extension("json.broken"));
-            (T::default(), Some(format!("{} was broken and is set aside: {e}", file.display())))
+            (
+                T::default(),
+                Some(tr!("{file} was broken and is set aside: {error}", file = file.display(), error = e)),
+            )
         }
     }
 }
@@ -137,5 +142,5 @@ pub fn save(file: &Path, value: &impl Serialize) -> Result<(), String> {
         std::fs::write(&new, serde_json::to_vec_pretty(value)?)?;
         std::fs::rename(&new, file)
     };
-    write().map_err(|e| format!("{} can't be saved: {e}", file.display()))
+    write().map_err(|e| tr!("{file} can't be saved: {error}", file = file.display(), error = e))
 }

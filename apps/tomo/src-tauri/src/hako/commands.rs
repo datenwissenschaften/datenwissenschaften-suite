@@ -3,6 +3,7 @@
 use super::{folder, now, paste, toggle};
 use crate::state::{self, lock, Tomo};
 use serde::Serialize;
+use suite_i18n::tr;
 use tauri::{AppHandle, State};
 use tomo_core::hako::Clip;
 use tomo_core::settings::HakoSettings;
@@ -69,7 +70,7 @@ pub fn hako_clear(tomo: State<Tomo>, pinned_too: bool) -> Res<()> {
 #[tauri::command]
 pub fn hako_settings_set(handle: AppHandle, tomo: State<Tomo>, settings: HakoSettings) -> Res<()> {
     if settings.max_items == 0 || settings.max_days == 0 {
-        return Err("Hako keeps at least one clip for at least one day.".into());
+        return Err(tr!("Hako keeps at least one clip for at least one day."));
     }
     state::set_hako(&handle, settings.clone())?;
     tomo.hako.change(|h| ((), h.trim(&settings, now())))

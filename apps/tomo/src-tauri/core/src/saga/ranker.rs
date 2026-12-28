@@ -4,6 +4,7 @@
 use super::{Claude, Hit};
 use serde::Deserialize;
 use serde_json::json;
+use suite_i18n::tr;
 
 const SYSTEM: &str = "You rank search hits from a person's own PDF archive. For each hit that is relevant \
 to the question, give a reason of at most 12 words saying what the page shows that matters (an amount, \
@@ -54,7 +55,7 @@ pub fn rank(claude: &Claude, question: &str, hits: &mut Vec<Hit>) -> Result<(), 
         "additionalProperties": false
     });
     let user = format!("Question: {question}\nHits:\n{}", listing.join("\n"));
-    let ranked: Ranked = serde_json::from_value(claude.json(SYSTEM, &user, schema, 2048)?).map_err(|_| "Claude's ranking was incomplete".to_string())?;
+    let ranked: Ranked = serde_json::from_value(claude.json(SYSTEM, &user, schema, 2048)?).map_err(|_| tr!("Claude's ranking was incomplete"))?;
     let mut order: Vec<usize> = Vec::new();
     for r in ranked.results {
         if r.id < hits.len() && !hits[r.id].private && !order.contains(&r.id) {

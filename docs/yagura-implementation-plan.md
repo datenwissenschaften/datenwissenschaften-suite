@@ -18,6 +18,7 @@ a small company from JSON files in a synced folder.
 | Late or old | A status is late after twice its interval since `received_at` (statuses are rewritten at every run, so that proves the collector is alive). Evidence is written only when there is something new, so it is judged by its date and called old, not late. Intervals are a local setting in whole hours; 0 means not expected. |
 | Evidence nobody writes any more | `scope`, `mamori-status-<host>` and `updates-<host>` evidence is exported history: shown, never expected. Other unknown evidence categories are shown and expected every 7 days (`backup*` and `scope-*` every day) from the first time they are seen, so one that disappears is missed. |
 | Attention | A dot on the tray icon and a list "Needs attention" at the top. No Windows notifications (Martin switched them off). |
+| ISMS register | In the ISMS handbook (28 Dec 2026: CISO Assistant is switched off). A `status/ciso.json` left in the folder, or its interval left in the settings, is ignored. |
 | Reports | The monthly and quarterly ISMS reports stay with the existing PC job, which reads the same folder. Not in Yagura. |
 
 ## The folder (contract between collectors and Yagura, version 1)
@@ -42,7 +43,6 @@ a small company from JSON files in a synced folder.
 | `dns` | `queries`, `blocked`, `percent` |
 | `tools` | `tools`: `name`, `url`, `up` |
 | `calendar` | `deadlines`: `name`, `kind` (`isms` for the ISMS's own, always in scope), `date` (or null), `error` (or null); both null: no expiry is published |
-| `ciso` | the ISMS register, read from CISO Assistant: `url` (https, or empty); `assessments`: `name`, `framework`, `total`, `by_result` (result name to count); `requirements`: `assessment`, `ref`, `name`, `result`, `note` (at most 500 characters), at most 600; `risks`: `name`, `current`, `residual`, `treatment`, at most 200; `controls`: `name`, `status`, `due` (or null), at most 300 |
 | `advisories` | `advisories`: `title`, `url`, `published`, `summary`, newest first, at most 20 |
 
 ## Views
@@ -50,14 +50,12 @@ a small company from JSON files in a synced folder.
 1. **Overview**: needs attention (late or missing evidence, level 10+ alerts not yet marked seen, critical findings,
    deadlines within 30 days, monitors or tools down, pending security updates or reboots, new advisories).
 2. **Alerts**: grouped by rule and agent with a count and the times, so 20 equal alerts are one line; "Seen" hides a
-   group until a newer alert arrives.
+   group until a newer alert arrives, "All seen" does so for every new group on screen.
 3. **Servers**: hosts, Mamori, WireGuard, DNS, uptime.
 4. **Findings**: counts by severity, the most affected targets, history per category.
 5. **ISO**: only what is in the certification scope (local setting), with deadlines.
 6. **Advisories**.
-7. **Register**: from `ciso`: per assessment the result counts and the open requirements first, the risks with current
-   and residual level, the controls with overdue ones first. Read only, with a link to the register.
-8. **ISMS handbook**: one PDF of all ISMS documents, built on the PC with the Sumi project's house style and shown in
+7. **ISMS handbook**: one PDF of all ISMS documents, built on the PC with the Sumi project's house style and shown in
    the window. Its path is a local setting. Yagura shows when it was built and reloads it when the file changes. If a
    source document (a Markdown file below the PDF's configured source folder) is newer, it says so; `_build` folders and
    the source folder's subfolder that holds the PDF don't count. It also shows the note a failed build leaves (path in

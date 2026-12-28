@@ -2,6 +2,7 @@
 
 use super::{ask, audio::AudioWatcher, bridge, gpu, power, sensors, sensors::CpuMeter, store};
 use crate::{log, tray, win};
+use suite_i18n::tr;
 use tauri::AppHandle;
 use tomo_core::shizuka::context::Hour;
 use tomo_core::shizuka::control::{Command, Controller, Effects, Reading};
@@ -80,7 +81,7 @@ impl Engine {
         if self.tick.is_multiple_of(DISK_EVERY) {
             if let Some(warning) = free_on_c().and_then(|free| self.disk.check(now, free)) {
                 log::line(&format!("disk: {warning}"));
-                tray::notify(handle, "Disk space", &warning);
+                tray::notify(handle, &tr!("Disk space"), &warning);
             }
         }
         if self.tick.is_multiple_of(GPU_EVERY) {

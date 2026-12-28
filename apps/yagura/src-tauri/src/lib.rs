@@ -25,7 +25,7 @@ pub fn run() {
             commands::settings_set,
             commands::pick_folder,
             commands::pick_pdf,
-            commands::alert_seen,
+            commands::alerts_seen,
             commands::advisories_seen,
             commands::open_link,
             commands::update_now,

@@ -6,6 +6,7 @@ use crate::{Result, Store};
 use chrono::NaiveDate;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
+use suite_i18n::tr;
 
 /// One step of a rate history, as the user types and sees it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -26,7 +27,7 @@ pub fn valid_on(history: &History, date: NaiveDate) -> Option<i64> {
 }
 
 pub fn parse_date(text: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d").or_else(|_| invalid(format!("\"{text}\" is not a date (YYYY-MM-DD)")))
+    NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d").or_else(|_| invalid(tr!("\"{text}\" is not a date (YYYY-MM-DD)", text = text)))
 }
 
 /// Checks a typed history and sorts it, oldest first. Two rates may not start on the same day.
@@ -37,7 +38,7 @@ pub fn parse_history(rates: &[Rate]) -> Result<History> {
         .collect::<Result<History>>()?;
     history.sort();
     if let Some(w) = history.windows(2).find(|w| w[0].0 == w[1].0) {
-        return invalid(format!("Two rates start on {}", w[0].0));
+        return invalid(tr!("Two rates start on {date}", date = w[0].0.format(&tr!("%Y-%m-%d"))));
     }
     Ok(history)
 }

@@ -3,6 +3,7 @@
 
 use crate::state::{err, App, Res};
 use std::path::PathBuf;
+use suite_i18n::tr;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use toki_core::month;
@@ -17,7 +18,7 @@ pub async fn report_make(handle: AppHandle, app: State<'_, App>, project_id: i64
         "" => handle.path().document_dir().map_err(err)?,
         set => PathBuf::from(set),
     };
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{} could not be created: {e}", folder.display()))?;
+    std::fs::create_dir_all(&folder).map_err(|e| tr!("{path} could not be created: {error}", path = folder.display(), error = e))?;
     let target = folder.join(&report.file_name);
     crate::pdf::print(&handle, &crate::layout::html(&report)?, &target).await?;
     handle.opener().open_path(target.display().to_string(), None::<&str>).map_err(err)?;

@@ -3,10 +3,11 @@
 use crate::error::invalid;
 use crate::Result;
 use chrono::{Months, NaiveDate};
+use suite_i18n::tr;
 
 /// `2026-03` as the first day of that month.
 pub fn parse(text: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(&format!("{}-01", text.trim()), "%Y-%m-%d").or_else(|_| invalid(format!("\"{text}\" is not a month (YYYY-MM)")))
+    NaiveDate::parse_from_str(&format!("{}-01", text.trim()), "%Y-%m-%d").or_else(|_| invalid(tr!("\"{text}\" is not a month (YYYY-MM)", text = text)))
 }
 
 /// The last day of the month that starts on `first`.

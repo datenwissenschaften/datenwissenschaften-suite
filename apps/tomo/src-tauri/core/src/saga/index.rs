@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::{Instant, UNIX_EPOCH};
+use suite_i18n::tr;
 
 const SCHEMA: &str = "
 PRAGMA journal_mode = WAL;
@@ -86,11 +87,11 @@ struct Found {
 impl Index {
     pub fn open(file: &Path) -> Result<Index, String> {
         if let Some(dir) = file.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("Saga index folder: {e}"))?;
+            std::fs::create_dir_all(dir).map_err(|e| tr!("Saga index folder: {error}", error = e))?;
         }
-        let db = Connection::open(file).map_err(|e| format!("Saga index: {e}"))?;
+        let db = Connection::open(file).map_err(|e| tr!("Saga index: {error}", error = e))?;
         db.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
-        db.execute_batch(SCHEMA).map_err(|e| format!("Saga index: {e}"))?;
+        db.execute_batch(SCHEMA).map_err(|e| tr!("Saga index: {error}", error = e))?;
         Ok(Index { db })
     }
 
@@ -206,7 +207,7 @@ impl Index {
         sql += &filters(q, &mut args);
         // bm25 is negative, the lowest is the best: a document of today gains up to a tenth.
         sql += &format!(" ORDER BY bm25(pages, 4.0, 1.0) * (1.0 + 0.1 * {FRESH}) LIMIT 200");
-        let mut stmt = self.db.prepare(&sql).map_err(|e| format!("Search: {e}"))?;
+        let mut stmt = self.db.prepare(&sql).map_err(|e| tr!("Search: {error}", error = e))?;
         let rows = stmt
             .query_map(params_from_iter(args.iter()), |r| {
                 let path: String = r.get(0)?;
@@ -221,7 +222,7 @@ impl Index {
                     ..Hit::default()
                 })
             })
-            .map_err(|e| format!("Search: {e}"))?;
+            .map_err(|e| tr!("Search: {error}", error = e))?;
         let mut hits: Vec<Hit> = Vec::new();
         for hit in rows.filter_map(Result::ok) {
             if !hits.iter().any(|h| h.path == hit.path) {
@@ -313,12 +314,12 @@ impl Index {
             "SELECT c.rowid, c.doc, c.vec, {FRESH} FROM chunks c JOIN docs d ON d.id = c.doc WHERE 1 = 1{}",
             filters(q, &mut args)
         );
-        let mut stmt = self.db.prepare(&sql).map_err(|e| format!("Semantic search: {e}"))?;
+        let mut stmt = self.db.prepare(&sql).map_err(|e| tr!("Semantic search: {error}", error = e))?;
         let rows = stmt
             .query_map(params_from_iter(args.iter()), |r| {
                 Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, f32>(3)?))
             })
-            .map_err(|e| format!("Semantic search: {e}"))?;
+            .map_err(|e| tr!("Semantic search: {error}", error = e))?;
         // The best chunk per document.
         let mut best: HashMap<i64, (f32, i64)> = HashMap::new();
         for (rowid, doc, blob, fresh) in rows.filter_map(Result::ok) {

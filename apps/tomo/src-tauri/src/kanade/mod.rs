@@ -6,6 +6,7 @@ mod actions;
 mod endpoints;
 
 use actions::{act, refresh};
+use suite_i18n::tr;
 
 use crate::state::lock;
 use crate::{log, tray};
@@ -100,7 +101,7 @@ impl Service {
 
     pub fn send(&self, action: Action) -> Result<(), String> {
         if !self.on.load(Ordering::SeqCst) {
-            return Err("Kanade is off in Tomo".into());
+            return Err(tr!("Kanade is off in Tomo"));
         }
         lock(&self.tx).send(action).map_err(|e| e.to_string())
     }

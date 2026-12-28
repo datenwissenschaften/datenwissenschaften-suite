@@ -3,6 +3,7 @@
 use crate::state::{err, Res};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use suite_i18n::tr;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::oneshot;
@@ -25,7 +26,7 @@ fn reply(tx: &Reply, result: Res<()>) {
 pub async fn print(handle: &AppHandle, html: &str, target: &Path) -> Res<()> {
     let page = std::env::temp_dir().join(format!("toki-report-{}.html", std::process::id()));
     std::fs::write(&page, html).map_err(err)?;
-    let url = Url::from_file_path(&page).map_err(|()| format!("{} is not a file path", page.display()))?;
+    let url = Url::from_file_path(&page).map_err(|()| tr!("{path} is not a file path", path = page.display()))?;
     let (loaded, on_load) = oneshot::channel();
     let loaded = Mutex::new(Some(loaded));
     let window = WebviewWindowBuilder::new(handle, "report", WebviewUrl::External(url))
@@ -42,7 +43,7 @@ pub async fn print(handle: &AppHandle, html: &str, target: &Path) -> Res<()> {
         .map_err(err)?;
     let printed = match on_load.await {
         Ok(()) => to_pdf(&window, target).await,
-        Err(_) => Err("The report page did not load".into()),
+        Err(_) => Err(tr!("The report page did not load")),
     };
     let _ = window.destroy();
     let _ = std::fs::remove_file(&page);
@@ -63,8 +64,8 @@ async fn to_pdf(window: &WebviewWindow, target: &Path) -> Res<()> {
         .map_err(err)?;
     let shown = target.display();
     rx.await
-        .unwrap_or_else(|_| Err("Printing was interrupted".into()))
-        .map_err(|e| format!("{shown} could not be written: {e}"))
+        .unwrap_or_else(|_| Err(tr!("Printing was interrupted")))
+        .map_err(|e| tr!("{path} could not be written: {error}", path = shown, error = e))
 }
 
 unsafe fn start(controller: &ICoreWebView2Controller, path: &HSTRING, tx: Reply) -> windows::core::Result<()> {
@@ -83,7 +84,7 @@ unsafe fn start(controller: &ICoreWebView2Controller, path: &HSTRING, tx: Reply)
             match hr {
                 Err(e) => Err(e.message()),
                 Ok(()) if ok => Ok(()),
-                Ok(()) => Err("is it open in another program?".into()),
+                Ok(()) => Err(tr!("is it open in another program?")),
             },
         );
         Ok(())

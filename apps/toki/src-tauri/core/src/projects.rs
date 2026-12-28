@@ -5,6 +5,7 @@ use crate::rates::{parse_history, Owner, Rate};
 use crate::{duration, Result, Store};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use suite_i18n::tr;
 
 /// A project as the settings screen shows and saves it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -53,14 +54,14 @@ impl Store {
     pub fn save_project(&self, project: &Project) -> Result<i64> {
         let name = project.name.trim();
         if name.is_empty() {
-            return invalid("A project needs a name");
+            return invalid(tr!("A project needs a name"));
         }
         let customer: Option<i64> = self
             .conn
             .query_row("SELECT id FROM customer WHERE id = ?1", [project.customer_id], |r| r.get(0))
             .optional()?;
         if customer.is_none() {
-            return invalid(format!("Choose the customer of {name}"));
+            return invalid(tr!("Choose the customer of {name}", name = name));
         }
         let taken: Option<i64> = self
             .conn
@@ -69,7 +70,7 @@ impl Store {
             })
             .optional()?;
         if taken.is_some() {
-            return invalid(format!("There is already a project named {name}"));
+            return invalid(tr!("There is already a project named {name}", name = name));
         }
         let budget = match project.budget.trim() {
             "" => None,
@@ -96,7 +97,7 @@ impl Store {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         if booked {
-            return invalid(format!("{name} has booked hours, so it can't be deleted: archive it instead"));
+            return invalid(tr!("{name} has booked hours, so it can't be deleted: archive it instead", name = name));
         }
         self.conn.execute("DELETE FROM project WHERE id = ?1", [id])?;
         Ok(())

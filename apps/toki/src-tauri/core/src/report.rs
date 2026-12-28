@@ -7,6 +7,7 @@ use crate::{month, Result, Store};
 use chrono::NaiveDate;
 use rusqlite::params;
 use serde::Serialize;
+use suite_i18n::tr;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,7 +51,7 @@ impl Store {
     pub fn report(&self, project_id: i64, first: NaiveDate, today: NaiveDate) -> Result<Report> {
         let company = self.company()?;
         if company.name.is_empty() {
-            return invalid("Fill in your company name in Settings first: reports are submitted by it");
+            return invalid(tr!("Fill in your company name in Settings first: reports are submitted by it"));
         }
         let (project, po, customer, short_name, address, folder): (String, String, String, String, String, String) = self.conn.query_row(
             "SELECT p.name, p.purchase_order, c.name, c.short_name, c.address, c.report_folder
@@ -64,7 +65,11 @@ impl Store {
         let sums = stmt.query_map(params![project_id, first, month::last_day(first)], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let sums = sums.collect::<rusqlite::Result<Vec<(String, u32)>>>()?;
         if sums.is_empty() {
-            return invalid(format!("No hours on {project} in {}: there is nothing to report", month::label(first)));
+            return invalid(tr!(
+                "No hours on {project} in {month}: there is nothing to report",
+                project = project,
+                month = first.format(&tr!("%B %Y"))
+            ));
         }
         let submitter = if company.submitted_by.is_empty() {
             &company.name

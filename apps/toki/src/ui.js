@@ -1,5 +1,7 @@
 // Small DOM and formatting helpers shared by the screens.
 
+import { locale } from './i18n.js';
+
 /** h('div', { class: 'x', onclick: fn, value: 1 }, child, [children], 'text') */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -15,9 +17,13 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
-export const hours = (quarters) => (quarters / 4).toFixed(2);
+/** Two decimals as people here write them; the Rust side reads "1.50" and "1,50". */
+const decimals = new Intl.NumberFormat(locale('en-GB'), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+export const hours = (quarters) => decimals.format(quarters / 4);
+/** A number the Rust side wrote ("95.50"); empty stays empty. */
+export const decimal = (text) => text && decimals.format(Number(text));
 
-const money = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const money = new Intl.NumberFormat(locale('en-IE'), { style: 'currency', currency: 'EUR' });
 export const euros = (cents) => money.format(cents / 100);
 
 /** Local dates as YYYY-MM-DD, the format the Rust side reads. */

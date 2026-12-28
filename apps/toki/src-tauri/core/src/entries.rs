@@ -1,11 +1,12 @@
 //! Entries: hours per (date, project, task), and the 24 h day limit.
 
-use crate::duration::{hours, QUARTERS_PER_DAY};
+use crate::duration::{shown_hours, QUARTERS_PER_DAY};
 use crate::error::invalid;
 use crate::{Result, Store};
 use chrono::NaiveDate;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
+use suite_i18n::tr;
 
 /// What identifies an entry. The task is compared without surrounding spaces.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,10 +40,10 @@ impl Store {
     pub fn set_entry(&self, key: &EntryKey, quarters: u32, replacing: Option<&EntryKey>) -> Result<()> {
         let task = key.task.trim();
         if task.is_empty() {
-            return invalid("An entry needs a task: what was the work?");
+            return invalid(tr!("An entry needs a task: what was the work?"));
         }
         if quarters > QUARTERS_PER_DAY {
-            return invalid(format!("{} h is more than a day holds (24 h)", hours(quarters)));
+            return invalid(tr!("{hours} h is more than a day holds (24 h)", hours = shown_hours(quarters)));
         }
         let delete = "DELETE FROM entry WHERE date = ?1 AND project_id = ?2 AND task = ?3";
         let tx = self.conn.unchecked_transaction()?;
@@ -61,7 +62,11 @@ impl Store {
         // Checked after writing, so replaced and moved hours count once; failing rolls back.
         let total = day_total(&tx, key.date)?;
         if total > QUARTERS_PER_DAY {
-            return invalid(format!("That makes {} h on {}: a day holds at most 24 h", hours(total), key.date));
+            return invalid(tr!(
+                "That makes {hours} h on {date}: a day holds at most 24 h",
+                hours = shown_hours(total),
+                date = key.date.format(&tr!("%Y-%m-%d"))
+            ));
         }
         tx.commit()?;
         Ok(())

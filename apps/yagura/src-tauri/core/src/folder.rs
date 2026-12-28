@@ -7,6 +7,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
+use suite_i18n::tr;
 
 /// shortcut: a category shows its newest 400 days, raise it when a longer history is needed.
 const MAX_DAYS: usize = 400;
@@ -41,7 +42,7 @@ impl Reader {
             entries: Vec::new(),
         };
         let Some(root) = root else {
-            return failed("no folder is chosen in Settings".into());
+            return failed(tr!("no folder is chosen in Settings"));
         };
         if let Err(e) = std::fs::read_dir(root) {
             return failed(e.to_string());
@@ -76,7 +77,7 @@ fn bytes(path: &Path) -> Result<Vec<u8>, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     file.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err(format!("larger than {} MB", MAX_BYTES / 1024 / 1024));
+        return Err(tr!("larger than {size} MB", size = MAX_BYTES / 1024 / 1024));
     }
     Ok(bytes)
 }

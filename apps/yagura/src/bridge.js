@@ -11,7 +11,8 @@ export const api = {
   setSettings: (settings) => invoke('settings_set', { settings }),
   pickFolder: () => invoke('pick_folder'),
   pickPdf: () => invoke('pick_pdf'),
-  alertSeen: (group) => invoke('alert_seen', { rule: group.rule, agent: group.agent, until: group.newest }),
+  /** Seen up to the newest alert each group shows. */
+  alertsSeen: (groups) => invoke('alerts_seen', { shown: groups.map((g) => ({ rule: g.rule, agent: g.agent, until: g.newest })) }),
   advisoriesSeen: (keys) => invoke('advisories_seen', { keys }),
   openLink: (url) => invoke('open_link', { url }),
   updateNow: () => invoke('update_now'),

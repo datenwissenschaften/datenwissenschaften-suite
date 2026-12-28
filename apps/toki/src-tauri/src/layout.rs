@@ -4,6 +4,7 @@
 
 use crate::state::Res;
 use base64::Engine as _;
+use suite_i18n::tr;
 use toki_core::report::Report;
 
 const STYLE: &str = include_str!("report.css");
@@ -59,7 +60,7 @@ fn image(path: &str) -> Res<Option<String>> {
     if path.is_empty() {
         return Ok(None);
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("The image {path} could not be read: {e}. Check it in Settings."))?;
+    let bytes = std::fs::read(path).map_err(|e| tr!("The image {path} could not be read: {error}. Check it in Settings.", path = path, error = e))?;
     let mime = if path.to_lowercase().ends_with(".png") { "image/png" } else { "image/jpeg" };
     Ok(Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))))
 }

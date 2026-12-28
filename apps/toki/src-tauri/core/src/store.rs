@@ -4,6 +4,7 @@ use crate::error::invalid;
 use crate::{Error, Result};
 use rusqlite::Connection;
 use std::path::Path;
+use suite_i18n::tr;
 
 /// The data format this Toki reads and writes (`PRAGMA user_version`).
 pub const SCHEMA_VERSION: i64 = 1;
@@ -55,7 +56,7 @@ impl Store {
     /// Writes a copy of all data to `path`, which must not exist yet.
     pub fn copy_to(&self, path: &Path) -> Result<()> {
         if path.exists() {
-            return invalid(format!("{} already exists: choose a new file name", path.display()));
+            return invalid(tr!("{path} already exists: choose a new file name", path = path.display()));
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| Error::Open {

@@ -31,6 +31,15 @@ Feature: Reading the evidence folder
     Then nothing needs attention
     And the folder is exactly as before
 
+  Scenario: An old CISO Assistant file and its interval are ignored
+    Given the folder still holds "status/ciso.json" from 90 days ago
+    And "status/ciso" is set to 12 hours in the settings
+    Then nothing needs attention
+    And "status/ciso" is not listed
+    When "status/ciso.json" is deleted
+    Then nothing needs attention
+    And "status/ciso" is not listed
+
   Scenario: The next refresh sees a changed file
     Given Yagura has read the folder
     When the host "host-a" goes down

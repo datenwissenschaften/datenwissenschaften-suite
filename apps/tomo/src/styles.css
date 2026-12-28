@@ -9,8 +9,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 body { display: flex; flex-direction: column; border: 1px solid var(--line); }
 header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; }
 .brand { font-size: 15px; color: var(--muted); } .brand b { color: var(--red); font-weight: 600; }
-.pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--card); color: var(--muted); }
-.pill.test { color: var(--performance); }
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--card); color: var(--performance); }
 nav { display: flex; gap: 4px; padding: 0 18px 10px; border-bottom: 1px solid var(--line); }
 nav button { flex: 1; }
 nav button.active { background: var(--fg); color: var(--bg); }
@@ -29,14 +28,18 @@ button.link { background: none; border: none; color: var(--muted); text-decorati
 .toggle.on::after { left: 21px; background: var(--fg); }
 .tier { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
 .dot { width: 14px; height: 14px; border-radius: 50%; }
-.sub, .hint { color: var(--muted); }
+.state, .hint { color: var(--muted); }
+.state { margin: 10px 0; }
+.problem { color: #ffb3c0; margin: 6px 0; overflow-wrap: anywhere; }
+details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+summary { color: var(--muted); cursor: pointer; }
+details[open] summary { margin-bottom: 10px; }
 .hint { font-size: 12px; margin: 10px 0 0; }
 .row { display: flex; gap: 6px; margin: 10px 0; } .row button { flex: 1; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; margin: 10px 0; }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .kv span:first-child { color: var(--muted); }
 .kv span:last-child { text-align: right; overflow-wrap: anywhere; }
-.clickable { cursor: pointer; text-decoration: underline dotted; }
 h3 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 4px; }
 .error { margin: 8px 18px 0; padding: 8px 10px; border-radius: 8px; background: #3a0a14; color: #ffb3c0; }
 .update { margin: 8px 18px 0; padding: 8px 10px; border: 1px solid var(--fg); border-radius: 8px; background: var(--card); }

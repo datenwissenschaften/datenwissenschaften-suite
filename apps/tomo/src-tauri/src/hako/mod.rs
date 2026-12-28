@@ -10,6 +10,7 @@ use crate::{log, win};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, OnceLock};
+use suite_i18n::tr;
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tomo_core::hako::{may_keep, Content, History, Kind, Store};
@@ -144,7 +145,7 @@ fn on_change(change: clipboard::Change) {
 /// Puts a card on the clipboard, hides the strip and pastes into the app that was in front.
 pub fn paste(handle: &AppHandle, id: u64) -> Result<(), String> {
     let tomo = handle.state::<Tomo>();
-    let clip = lock(&tomo.hako.history).get(id).cloned().ok_or("That clip is gone.")?;
+    let clip = lock(&tomo.hako.history).get(id).cloned().ok_or_else(|| tr!("That clip is gone."))?;
     let content = match clip.kind {
         Kind::Text | Kind::Link => Content::Text(clip.text.clone()),
         Kind::Files => Content::Files(clip.text.lines().map(String::from).collect()),

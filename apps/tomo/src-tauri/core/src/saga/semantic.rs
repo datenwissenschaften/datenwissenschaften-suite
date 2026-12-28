@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::Path;
+use suite_i18n::tr;
 
 /// Turns text into vectors. The app runs a local ONNX model; tests use a fake.
 pub trait Embedder: Sync {
@@ -124,7 +125,7 @@ pub const MODEL_FILES: [ModelFile; 5] = [
 /// against its SHA-256 and only then moves it into place. `progress` gets (bytes done, bytes total).
 /// Returns how many files were downloaded.
 pub fn ensure_model(dir: &Path, base: &str, files: &[ModelFile], progress: &dyn Fn(u64, u64)) -> Result<usize, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("Model folder: {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| tr!("Model folder: {error}", error = e))?;
     let missing: Vec<&ModelFile> = files
         .iter()
         .filter(|f| std::fs::metadata(dir.join(f.name)).map_or(true, |m| m.len() != f.size))
@@ -140,12 +141,12 @@ pub fn ensure_model(dir: &Path, base: &str, files: &[ModelFile], progress: &dyn 
                 .get(format!("{base}/{}", f.name))
                 .send()
                 .and_then(|r| r.error_for_status())
-                .map_err(|e| format!("Model download: {e}"))?;
+                .map_err(|e| tr!("Model download: {error}", error = e))?;
             let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
             let mut hash = Sha256::new();
             let mut buf = vec![0u8; 1 << 16];
             loop {
-                let n = res.read(&mut buf).map_err(|e| format!("Model download: {e}"))?;
+                let n = res.read(&mut buf).map_err(|e| tr!("Model download: {error}", error = e))?;
                 if n == 0 {
                     break;
                 }
@@ -156,7 +157,7 @@ pub fn ensure_model(dir: &Path, base: &str, files: &[ModelFile], progress: &dyn 
             }
             let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
             if got != f.sha256 {
-                return Err(format!("{} failed its checksum, so it was not used", f.name));
+                return Err(tr!("{file} failed its checksum, so it was not used", file = f.name));
             }
             drop(out);
             std::fs::rename(&part, dir.join(f.name)).map_err(|e| e.to_string())

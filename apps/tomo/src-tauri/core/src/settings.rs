@@ -2,6 +2,7 @@
 //! fights the old tools over fans, audio defaults or hotkeys until a section is switched on.
 
 use serde::{Deserialize, Serialize};
+use suite_i18n::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -169,12 +170,14 @@ pub const SECTIONS: [&str; 6] = ["shizuka", "kanade", "ichi", "saga", "fumi", "h
 impl Settings {
     /// No file means first start (all off but Saga); a file that doesn't parse is refused.
     pub fn from_json(text: Option<&str>) -> Result<Settings, String> {
-        let s: Settings = text.map_or(Ok(Settings::default()), |t| serde_json::from_str(t).map_err(|e| format!("Tomo settings: {e}")))?;
+        let s: Settings = text.map_or(Ok(Settings::default()), |t| {
+            serde_json::from_str(t).map_err(|e| tr!("Tomo settings: {error}", error = e))
+        })?;
         if s.fumi.interval_minutes == 0 {
-            return Err("Tomo settings: fumi.intervalMinutes must be at least 1".into());
+            return Err(tr!("Tomo settings: fumi.intervalMinutes must be at least 1"));
         }
         if s.hako.max_items == 0 || s.hako.max_days == 0 {
-            return Err("Tomo settings: hako.maxItems must be at least 1, and so must hako.maxDays".into());
+            return Err(tr!("Tomo settings: hako.maxItems must be at least 1, and so must hako.maxDays"));
         }
         Ok(s)
     }

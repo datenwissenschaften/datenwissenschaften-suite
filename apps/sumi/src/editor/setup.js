@@ -39,6 +39,7 @@ import { css } from '@codemirror/legacy-modes/mode/css';
 import { xml, html } from '@codemirror/legacy-modes/mode/xml';
 import { toml } from '@codemirror/legacy-modes/mode/toml';
 import { livePreview, documentPath, Frontmatter } from './livepreview.js';
+import { phrases, emptyHint } from './phrases.js';
 
 export const MARKDOWN_EXT = /\.(md|markdown|mdown|mkd|pandoc|txt|rmd|qmd)$/i;
 
@@ -206,6 +207,7 @@ function commonExtensions(onChange) {
     highlightSelectionMatches(),
     EditorState.allowMultipleSelections.of(true),
     editorTheme,
+    phrases,
     EditorView.updateListener.of((u) => onChange?.(u)),
   ];
 }
@@ -236,7 +238,7 @@ export function createState(path, content, { onChange } = {}) {
         closeBrackets(),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of(() => ({ spellcheck: String(spellcheckOn), class: 'cm-prose' })),
-        placeholder('Start writing…'),
+        placeholder(emptyHint),
         keymap.of([...formattingKeymap, ...closeBracketsKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap]),
       ],
     });

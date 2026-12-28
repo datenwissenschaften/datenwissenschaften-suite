@@ -2,6 +2,7 @@
 
 use crate::state::{App, Res};
 use std::path::PathBuf;
+use suite_i18n::tr;
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 
@@ -17,7 +18,7 @@ fn path_of(file: Option<tauri_plugin_dialog::FilePath>) -> Option<PathBuf> {
 
 #[tauri::command]
 pub async fn pick_image(window: WebviewWindow) -> Option<String> {
-    let file = dialog(&window).add_filter("Image", &["png", "jpg", "jpeg"]).blocking_pick_file();
+    let file = dialog(&window).add_filter(tr!("Image"), &["png", "jpg", "jpeg"]).blocking_pick_file();
     path_of(file).map(|p| p.display().to_string())
 }
 
@@ -29,7 +30,7 @@ pub async fn pick_folder(window: WebviewWindow) -> Option<String> {
 /// Opens another, existing data file. `None` when the user cancelled.
 #[tauri::command]
 pub async fn data_file_open(window: WebviewWindow, app: State<'_, App>) -> Res<Option<String>> {
-    let Some(path) = path_of(dialog(&window).add_filter("Toki data", &["sqlite"]).blocking_pick_file()) else {
+    let Some(path) = path_of(dialog(&window).add_filter(tr!("Toki data"), &["sqlite"]).blocking_pick_file()) else {
         return Ok(None);
     };
     app.use_data_file(&path)?;
@@ -40,7 +41,7 @@ pub async fn data_file_open(window: WebviewWindow, app: State<'_, App>) -> Res<O
 #[tauri::command]
 pub async fn data_file_move(window: WebviewWindow, app: State<'_, App>) -> Res<Option<String>> {
     let picked = dialog(&window)
-        .add_filter("Toki data", &["sqlite"])
+        .add_filter(tr!("Toki data"), &["sqlite"])
         .set_file_name("toki.sqlite")
         .blocking_save_file();
     let Some(path) = path_of(picked) else {

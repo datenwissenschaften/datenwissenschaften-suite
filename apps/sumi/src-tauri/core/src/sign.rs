@@ -3,12 +3,13 @@
 
 use crate::access::{is_inside, normalize};
 use std::path::{Path, PathBuf};
+use suite_i18n::tr;
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum SignError {
-    #[error("Path outside the open folder: {}", .0.display())]
+    #[error("{}", tr!("Path outside the open folder: {path}", path = .0.display()))]
     Outside(PathBuf),
-    #[error("Only a PDF can be signed: {}", .0.display())]
+    #[error("{}", tr!("Only a PDF can be signed: {path}", path = .0.display()))]
     NotPdf(PathBuf),
 }
 
@@ -39,13 +40,13 @@ pub fn form(boundary: &str, file_name: &str, pdf: &[u8]) -> Vec<u8> {
 /// where it gives one, a hint to the token for 401.
 pub fn refusal(status: u16, body: &str) -> String {
     if status == 401 {
-        return "Not signed: the signing service refused the token (Settings → Signing).".into();
+        return tr!("Not signed: the signing service refused the token (Settings → Signing).");
     }
     let detail = serde_json::from_str::<serde_json::Value>(body)
         .ok()
         .and_then(|v| v.get("detail").and_then(|d| d.as_str()).map(str::to_owned));
     match detail {
-        Some(reason) => format!("Not signed: {reason}"),
-        None => format!("Not signed: the signing service answered {status}."),
+        Some(reason) => tr!("Not signed: {reason}", reason = reason),
+        None => tr!("Not signed: the signing service answered {status}.", status = status),
     }
 }

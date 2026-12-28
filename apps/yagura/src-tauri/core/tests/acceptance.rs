@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
-use yagura_core::alerts::{Reaction, Seen};
+use yagura_core::alerts::{Reaction, Seen, Shown};
 use yagura_core::folder::Reader;
 use yagura_core::settings::{self, Settings};
 use yagura_core::view::{self, State, View};
@@ -31,7 +31,10 @@ struct W {
     alerts: Vec<Value>,
     advisories: Vec<Value>,
     before: BTreeMap<PathBuf, Vec<u8>>,
-    reaction: Option<Reaction>,
+    /// The alert lines on screen.
+    shown: Vec<Shown>,
+    /// The last lines of the attention log.
+    reactions: Vec<Reaction>,
     /// The last link, refused settings or broken file.
     result: Result<String, String>,
 }
@@ -53,7 +56,8 @@ impl W {
             alerts: Vec::new(),
             advisories: Vec::new(),
             before: BTreeMap::new(),
-            reaction: None,
+            shown: Vec::new(),
+            reactions: Vec::new(),
             result: Ok(String::new()),
         }
     }
@@ -95,7 +99,7 @@ impl W {
 
     fn mark(&mut self, rule: &str, agent: &str, until: DateTime<Utc>) {
         let group = self.group(rule, agent);
-        self.reaction = self.seen.mark(&group, until, self.now);
+        self.reactions = self.seen.mark(&group, until, self.now).into_iter().collect();
     }
 }
 
@@ -203,6 +207,21 @@ fn unknown(w: &mut W) {
     }
 }
 
+#[given(expr = "the folder still holds {string} from 90 days ago")]
+fn left_over(w: &mut W, file: String) {
+    let at = (w.now - Duration::days(90)).to_rfc3339();
+    sample::put(
+        &w.root(),
+        &file,
+        json!({ "v": 1, "category": "ciso", "received_at": at, "facts": {} }).to_string().as_bytes(),
+    );
+}
+
+#[then(expr = "{string} is not listed")]
+fn not_listed(w: &mut W, key: String) {
+    assert!(w.view().sources.iter().all(|s| s.key != key));
+}
+
 #[given("Yagura has read the folder")]
 #[when("Yagura reads the folder")]
 fn read(w: &mut W) {
@@ -253,7 +272,7 @@ fn attention_says_only(w: &mut W, text: String) {
 #[then("nothing needs attention")]
 fn nothing(w: &mut W) {
     let view = w.view();
-    assert!(view.sources.len() >= 16, "nothing was read");
+    assert!(view.sources.len() >= 15, "nothing was read");
     assert!(view.attention.is_empty(), "{:?}", view.attention);
 }
 
@@ -360,7 +379,6 @@ fn every_screen(w: &mut W) {
         a.findings.len(),
         v.iso.hosts.len(),
         v.iso.deadlines.len(),
-        v.register.len(),
         v.advisories.len(),
     ];
     assert!(rows.iter().all(|n| *n > 0), "{rows:?}");
@@ -407,6 +425,7 @@ fn deleted(w: &mut W, file: String) {
     std::fs::remove_file(w.root().join(file)).unwrap();
 }
 
+#[given(expr = "{string} is set to {int} hours in the settings")]
 #[when(expr = "{string} is set to {int} hours in the settings")]
 fn set_hours(w: &mut W, key: String, hours: u32) {
     w.settings.expected_hours.insert(key, hours);
@@ -500,12 +519,39 @@ fn new_alerts(w: &mut W, rule: String, agent: String, count: usize) {
 
 #[then(expr = "the attention log says {string} on {string} waited {float} hours")]
 fn waited(w: &mut W, rule: String, agent: String, hours: f64) {
-    let r = w.reaction.as_ref().expect("a log line");
+    let r = w.reactions.first().expect("a log line");
     assert_eq!((&r.rule, &r.agent), (&rule, &agent));
     assert!((r.hours - hours).abs() < 0.01, "{r:?}");
 }
 
-// Findings, scope, register
+#[given("the alerts are on screen")]
+fn on_screen(w: &mut W) {
+    let shown = |g: yagura_core::alerts::Group| Shown {
+        rule: g.rule,
+        agent: g.agent,
+        until: g.newest,
+    };
+    w.shown = w.view().all.alerts.into_iter().map(shown).collect();
+}
+
+#[when("I mark all seen")]
+fn mark_all(w: &mut W) {
+    let groups = w.view().all.alerts;
+    w.reactions = w.seen.mark_all(&groups, &w.shown, w.now);
+}
+
+#[when(expr = "the alerts of rule {string} leave the evidence")]
+fn leave(w: &mut W, rule: String) {
+    w.alerts.retain(|a| a["rule"] != rule.as_str());
+    w.deliver_alerts();
+}
+
+#[then(regex = r"^the attention log has (\d+) lines?$")]
+fn log_lines(w: &mut W, count: usize) {
+    assert_eq!(w.reactions.len(), count);
+}
+
+// Findings, scope
 
 #[given(regex = r"^trivy found these targets (today|7 days ago):$")]
 fn targets(w: &mut W, step: &Step, when: String) {
@@ -567,20 +613,6 @@ fn iso(w: &mut W, what: String, expected: String) {
 fn not_found(w: &mut W, expected: String) {
     let missing: Vec<String> = w.view().scope.into_iter().filter(|s| !s.found).map(|s| s.name).collect();
     assert_eq!(missing, list(&expected));
-}
-
-#[then(expr = "the requirements are {string}, the first {int} open")]
-fn requirements(w: &mut W, expected: String, open: usize) {
-    let register = w.view().register.remove(0).data;
-    assert_eq!(register.requirements.iter().map(|r| r.reference.clone()).collect::<Vec<_>>(), list(&expected));
-    assert_eq!(register.requirements.iter().take_while(|r| r.open).count(), open);
-}
-
-#[then(expr = "the controls are {string}, the first {int} overdue")]
-fn controls(w: &mut W, expected: String, overdue: usize) {
-    let register = w.view().register.remove(0).data;
-    assert_eq!(register.controls.iter().map(|c| c.name.clone()).collect::<Vec<_>>(), list(&expected));
-    assert_eq!(register.controls.iter().take_while(|c| c.overdue).count(), overdue);
 }
 
 // Handbook and settings

@@ -11,6 +11,7 @@ description = "Yagura's reading of the evidence folder: contract, freshness, att
 chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+suite-i18n = { path = "../../../../crates/i18n" }
 # Links from evidence (already in the build through Tauri).
 url = "2"
 walkdir = "2"

@@ -6,6 +6,7 @@ use serde::Serialize;
 use std::fs::File;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::Path;
+use suite_i18n::tr;
 use walkdir::{DirEntry, WalkDir};
 
 const MAX_BYTES: u64 = 100 * 1024 * 1024;
@@ -37,21 +38,21 @@ fn open(pdf: &Path) -> Result<File, String> {
     let mut file = File::open(pdf).map_err(unreadable)?;
     let size = file.metadata().map_err(unreadable)?.len();
     if size > MAX_BYTES {
-        return Err(format!("the PDF is larger than {} MB", MAX_BYTES / 1024 / 1024));
+        return Err(tr!("the PDF is larger than {size} MB", size = MAX_BYTES / 1024 / 1024));
     }
     let (mut start, mut end) = (Vec::new(), Vec::new());
     (&file).take(5).read_to_end(&mut start).map_err(unreadable)?;
     file.seek(SeekFrom::Start(size.saturating_sub(1024))).map_err(unreadable)?;
     file.read_to_end(&mut end).map_err(unreadable)?;
     if start != b"%PDF-" || !end.windows(5).any(|w| w == b"%%EOF") {
-        return Err("not a complete PDF (it may still be being written)".into());
+        return Err(tr!("not a complete PDF (it may still be being written)"));
     }
     file.rewind().map_err(unreadable)?;
     Ok(file)
 }
 
 fn unreadable(e: std::io::Error) -> String {
-    format!("the PDF can't be read: {e}")
+    tr!("the PDF can't be read: {error}", error = e)
 }
 
 /// What the failed build's note says, `None` without a note.
@@ -59,8 +60,8 @@ fn build_error(note: &Path) -> Option<String> {
     let mut text = Vec::new();
     match File::open(note).and_then(|f| f.take(MAX_NOTE).read_to_end(&mut text)) {
         Err(e) if e.kind() == ErrorKind::NotFound => None,
-        Err(e) => Some(format!("the build's error note can't be read: {e}")),
-        Ok(_) => Some(format!("the last build failed: {}", String::from_utf8_lossy(&text).trim())),
+        Err(e) => Some(tr!("the build's error note can't be read: {error}", error = e)),
+        Ok(_) => Some(tr!("the last build failed: {error}", error = String::from_utf8_lossy(&text).trim())),
     }
 }
 
@@ -84,7 +85,7 @@ pub fn check(settings: &Settings) -> Option<Handbook> {
                     }
                 }
                 Ok(_) => {}
-                Err(e) => sources_error = Some(format!("the source folder can't be read: {e}")),
+                Err(e) => sources_error = Some(tr!("the source folder can't be read: {error}", error = e)),
             }
         }
     }

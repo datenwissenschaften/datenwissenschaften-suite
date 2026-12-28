@@ -10,6 +10,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
+use suite_i18n::tr;
 
 /// Folders forwarding never looks at: the special-use flags, and iCloud's names for them.
 const SKIP_FLAGS: [&str; 5] = ["\\sent", "\\trash", "\\junk", "\\drafts", "\\noselect"];
@@ -63,7 +64,7 @@ pub fn connect(host: &str, port: u16, user: &str, password: &str, keyword: &str,
         .to_socket_addrs()
         .map_err(|e| format!("{host}: {e}"))?
         .next()
-        .ok_or(format!("{host}: no address"))?;
+        .ok_or(tr!("{host}: no address", host = host))?;
     let tcp = TcpStream::connect_timeout(&addr, Duration::from_secs(20)).map_err(|e| format!("{host}: {e}"))?;
     tcp.set_read_timeout(Some(Duration::from_secs(120))).map_err(|e| e.to_string())?;
     let name = rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| format!("{host}: {e}"))?;
@@ -181,7 +182,7 @@ impl<S: Read + Write> Imap<S> {
             let mut line = Vec::new();
             let n = self.io.read_until(b'\n', &mut line).map_err(|e| format!("IMAP: {e}"))?;
             if n == 0 {
-                return Err("IMAP: the server closed the connection".into());
+                return Err(tr!("IMAP: the server closed the connection"));
             }
             let text = String::from_utf8_lossy(&line).trim_end_matches(['\r', '\n']).to_string();
             let literal = text
@@ -387,7 +388,7 @@ impl<S: Read + Write> Mailbox for Imap<S> {
                     self.command(&format!("UID EXPUNGE {set}"))?;
                 } else {
                     // A plain EXPUNGE would also remove mail deleted by hand elsewhere.
-                    return Err("The IMAP server has neither MOVE nor UIDPLUS: Fumi does not move mail there.".into());
+                    return Err(tr!("The IMAP server has neither MOVE nor UIDPLUS: Fumi does not move mail there."));
                 }
             }
         }
@@ -420,7 +421,7 @@ impl<S: Read + Write> Mailbox for Imap<S> {
             .next()
             .map(|f| f.3)
             .ok_or(format!("{id}: gone"))?;
-        let msg = MessageParser::default().parse(&raw).ok_or("unreadable mail")?;
+        let msg = MessageParser::default().parse(&raw).ok_or_else(|| tr!("unreadable mail"))?;
         let pdfs = msg
             .attachments()
             .filter_map(|a| {

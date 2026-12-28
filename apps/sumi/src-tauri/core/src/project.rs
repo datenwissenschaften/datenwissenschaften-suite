@@ -4,19 +4,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::io;
 use std::path::{Path, PathBuf};
+use suite_i18n::tr;
 
 pub const EXTENSION: &str = "dwriter";
 pub const FORMAT_VERSION: u32 = 1;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
-    #[error("Couldn't read or write {}: {source}", path.display())]
+    #[error("{}", tr!("Couldn't read or write {path}: {error}", path = path.display(), error = source))]
     Io {
         path: PathBuf,
         #[source]
         source: io::Error,
     },
-    #[error("{} is not a valid Sumi project file: {source}", path.display())]
+    #[error("{}", tr!("{path} is not a valid Sumi project file: {error}", path = path.display(), error = source))]
     Invalid {
         path: PathBuf,
         #[source]

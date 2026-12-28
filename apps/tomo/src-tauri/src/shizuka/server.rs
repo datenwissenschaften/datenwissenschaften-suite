@@ -6,6 +6,7 @@
 use crate::state::Tomo;
 use crate::{log, tray};
 use std::sync::Arc;
+use suite_i18n::tr;
 use tauri::{AppHandle, Manager};
 use tiny_http::{Header, Method, Request, Response, Server};
 
@@ -17,7 +18,7 @@ pub fn start(handle: AppHandle) -> Option<Arc<Server>> {
         Ok(s) => Arc::new(s),
         Err(e) => {
             log::line(&format!("status API not started: {e}"));
-            tray::notify(&handle, "Shizuka", "Port 47131 is taken: is the old Shizuka still running?");
+            tray::notify(&handle, "Shizuka", &tr!("Port 47131 is taken: is the old Shizuka still running?"));
             return None;
         }
     };

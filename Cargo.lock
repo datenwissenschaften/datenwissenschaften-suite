@@ -3031,6 +3031,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
+ "suite-i18n",
  "suite-updater",
  "tauri",
  "tauri-build",
@@ -5349,6 +5350,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "suite-i18n"
+version = "3.7.0"
+dependencies = [
+ "serde_json",
+ "windows",
+]
+
+[[package]]
 name = "suite-machine-update"
 version = "3.7.0"
 dependencies = [
@@ -5384,6 +5393,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "suite-i18n",
  "suite-updater",
  "sumi-core",
  "tauri",
@@ -5404,6 +5414,7 @@ dependencies = [
  "futures",
  "serde",
  "serde_json",
+ "suite-i18n",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -6255,6 +6266,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "suite-i18n",
  "suite-updater",
  "tauri",
  "tauri-build",
@@ -6277,6 +6289,7 @@ dependencies = [
  "futures",
  "rusqlite",
  "serde",
+ "suite-i18n",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -6377,6 +6390,7 @@ dependencies = [
  "keyring",
  "serde",
  "serde_json",
+ "suite-i18n",
  "suite-updater",
  "tauri",
  "tauri-build",
@@ -6410,6 +6424,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "suite-i18n",
  "tempfile",
  "tiny_http",
  "toml",
@@ -7653,6 +7668,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "suite-i18n",
  "suite-updater",
  "tauri",
  "tauri-build",
@@ -7673,6 +7689,7 @@ dependencies = [
  "futures",
  "serde",
  "serde_json",
+ "suite-i18n",
  "tempfile",
  "url",
  "walkdir",

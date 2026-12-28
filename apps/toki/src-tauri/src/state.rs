@@ -3,6 +3,7 @@
 use crate::settings::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use suite_i18n::tr;
 use toki_core::Store;
 
 pub type Res<T> = Result<T, String>;
@@ -28,9 +29,9 @@ impl App {
         // Only the default file is created on first start. A chosen one that is missing (a sync
         // folder that hasn't synced yet) is not replaced by an empty file that would then conflict.
         let store = match &settings.data_file {
-            Some(chosen) if !chosen.exists() => Err(format!(
-                "{} is missing. If it is in a sync folder, wait until it has synced and restart Toki, or open another data file.",
-                chosen.display()
+            Some(chosen) if !chosen.exists() => Err(tr!(
+                "{path} is missing. If it is in a sync folder, wait until it has synced and restart Toki, or open another data file.",
+                path = chosen.display()
             )),
             _ => Store::open(&path).map_err(err),
         };
@@ -62,7 +63,7 @@ impl App {
     /// Runs `f` on the open data file.
     pub fn with<T>(&self, f: impl FnOnce(&Store) -> toki_core::Result<T>) -> Res<T> {
         let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        let store = store.as_ref().map_err(|e| format!("No data file is open: {e}"))?;
+        let store = store.as_ref().map_err(|e| tr!("No data file is open: {error}", error = e))?;
         f(store).map_err(err)
     }
 

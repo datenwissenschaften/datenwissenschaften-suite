@@ -1,4 +1,4 @@
-Feature: Findings, the certification scope and the register
+Feature: Findings and the certification scope
 
   Background:
     Given every category has fresh evidence with nothing to worry about
@@ -26,7 +26,3 @@ Feature: Findings, the certification scope and the register
     And the ISO screen has the deadlines "www.company.example, Internal audit"
     And the ISO screen has the alerts "host-a"
     And no evidence mentions "tablet-a"
-
-  Scenario: The register shows open requirements and overdue controls first
-    Then the requirements are "A.8.8, A.8.1, A.8.13, A.5.1, A.5.9", the first 3 open
-    And the controls are "Restore test, Supplier review, Yearly policy review", the first 1 overdue

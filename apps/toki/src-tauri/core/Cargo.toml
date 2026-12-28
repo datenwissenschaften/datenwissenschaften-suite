@@ -11,6 +11,7 @@ description = "Toki's time, rate, budget and report rules on one SQLite file, fr
 chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
 rusqlite = { version = "0.44", features = ["bundled", "chrono"] }
 serde = { version = "1", features = ["derive"] }
+suite-i18n = { path = "../../../../crates/i18n" }
 thiserror = "2"
 
 [dev-dependencies]

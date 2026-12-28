@@ -30,6 +30,14 @@ pub struct Group {
     pub alerts: Vec<Alert>,
 }
 
+/// A group as the window showed it, up to its newest alert there.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Shown {
+    pub rule: String,
+    pub agent: String,
+    pub until: DateTime<Utc>,
+}
+
 /// One line of the local attention log: how long an alert waited for "Seen" (experiment yagura-attention).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Reaction {
@@ -93,6 +101,15 @@ impl Seen {
             seen_at: now,
             hours: (now - alert_at).num_seconds() as f64 / 3600.0,
         })
+    }
+
+    /// Marks the groups on screen seen, each up to what it showed there. One that left the evidence is skipped.
+    pub fn mark_all(&mut self, groups: &[Group], shown: &[Shown], now: DateTime<Utc>) -> Vec<Reaction> {
+        let marked = shown.iter().filter_map(|s| {
+            let group = groups.iter().find(|g| g.rule == s.rule && g.agent == s.agent)?;
+            self.mark(group, s.until, now)
+        });
+        marked.collect()
     }
 
     pub fn knows_advisory(&self, key: &str) -> bool {

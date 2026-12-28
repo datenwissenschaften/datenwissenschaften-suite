@@ -2,6 +2,7 @@
 // printer from Kami's print dialog, or the Windows print dialog.
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
+use suite_i18n::tr;
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::PrintCompletedHandler;
@@ -100,7 +101,7 @@ pub async fn print(window: &WebviewWindow, opts: PrintOpts) -> PrintResult {
     }
     rx.await.unwrap_or(PrintResult {
         ok: false,
-        reason: Some("Printing was interrupted".into()),
+        reason: Some(tr!("Printing was interrupted")),
     })
 }
 
@@ -142,8 +143,8 @@ unsafe fn start(controller: ICoreWebView2Controller, opts: PrintOpts, tx: Reply)
         match (hr, status) {
             (Err(e), _) => reply(&done, false, Some(e.message())),
             (_, COREWEBVIEW2_PRINT_STATUS_SUCCEEDED) => reply(&done, true, None),
-            (_, COREWEBVIEW2_PRINT_STATUS_PRINTER_UNAVAILABLE) => reply(&done, false, Some("The printer is not available".into())),
-            _ => reply(&done, false, Some("The printer reported an error".into())),
+            (_, COREWEBVIEW2_PRINT_STATUS_PRINTER_UNAVAILABLE) => reply(&done, false, Some(tr!("The printer is not available"))),
+            _ => reply(&done, false, Some(tr!("The printer reported an error"))),
         }
         Ok(())
     }));
