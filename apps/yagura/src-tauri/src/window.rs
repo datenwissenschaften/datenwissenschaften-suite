@@ -14,7 +14,8 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
         .center()
         .decorations(false)
         .visible(false)
-        .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
+        // `tauri dev` serves the page from 127.0.0.1; an installed app never does.
+        .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost") || (tauri::is_dev() && url.host_str() == Some("127.0.0.1")))
         .build()?;
     let dark = window.theme().is_ok_and(|t| t == Theme::Dark);
     let _ = window.set_background_color(Some(if dark { Color(0x1e, 0x1f, 0x22, 0xff) } else { Color(0xff, 0xff, 0xff, 0xff) }));
