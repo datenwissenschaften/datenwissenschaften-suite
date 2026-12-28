@@ -13,6 +13,7 @@ const input = $('q');
 let turns = []; // { id, question, hits, answer, node }
 let nextId = 1;
 let hasKey = false;
+const SHOWN = 3; // results at first; the rest wait behind "Show more"
 
 /** Builds an element: el('div', { class: 'x', onclick }, child, 'text'). */
 function el(tag, attrs = {}, ...children) {
@@ -58,6 +59,23 @@ function card(hit, n) {
     hit.reason && el('span', { class: `reason${hit.private ? ' private' : ''}` }, hit.reason)));
 }
 
+/** The best few results, and a button for the rest. */
+function results(hits) {
+  const list = el('ol', { class: 'results', 'aria-label': `${hits.length} results` }, hits.slice(0, SHOWN).map((h, i) => card(h, i + 1)));
+  const rest = hits.slice(SHOWN);
+  const more = rest.length > 0 && el('button', {
+    class: 'more',
+    'data-nav': '',
+    onclick: () => {
+      const cards = rest.map((h, i) => card(h, SHOWN + i + 1));
+      list.append(...cards);
+      more.remove();
+      cards[0].querySelector('button').focus();
+    },
+  }, `Show ${rest.length} more`);
+  return [list, more];
+}
+
 /** The answer text with [n] as buttons to source n, and **bold** kept. */
 function renderAnswer(text, sources) {
   return text.split(/(\[\d+(?:,\s*\d+)*\]|\*\*[^*]+\*\*)/).flatMap((part) => {
@@ -99,10 +117,10 @@ async function ask(question) {
     node.append(...[
       el('div', { class: 'plan' }, `Searched for ${plan || '(nothing)'}`),
       found.hits.length
-        ? el('ol', { class: 'results', 'aria-label': `${found.hits.length} results` }, found.hits.map((h, i) => card(h, i + 1)))
+        ? results(found.hits)
         : el('p', { class: 'none' }, 'Nothing found. Try other words, or a wider date range.'),
       found.note && el('p', { class: 'note' }, found.note),
-    ].filter(Boolean));
+    ].flat().filter(Boolean));
     if (found.hits.length && hasKey) {
       node.append(el('button', { class: 'answer-btn', onclick: () => answer(turn) }, 'Answer from these (A)'));
       if (p.intent === 'answer') answer(turn);
