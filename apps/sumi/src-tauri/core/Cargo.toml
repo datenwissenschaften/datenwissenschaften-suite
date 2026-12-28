@@ -8,6 +8,7 @@ publish = false
 description = "Sumi's project, path and build rules, free of any UI"
 
 [dependencies]
+notify = "8"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 suite-i18n = { path = "../../../../crates/i18n" }

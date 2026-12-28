@@ -4,7 +4,6 @@
 mod claude;
 mod settings;
 
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use serde_json::Value;
 use settings::Settings;
@@ -12,13 +11,14 @@ use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{mpsc, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use suite_i18n::tr;
 use sumi_core::access::Access;
 use sumi_core::pipeline::{self, Invocation, ProjectInfo};
 use sumi_core::target::{self, Target};
-use sumi_core::{envpath, project, sign, tree};
+use sumi_core::watch::RecommendedWatcher;
+use sumi_core::{envpath, project, sign, tree, watch};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -35,7 +35,8 @@ fn err(e: impl std::fmt::Display) -> String {
 
 struct App {
     access: Mutex<Access>,
-    watcher: Mutex<Option<RecommendedWatcher>>,
+    /// The open folder's watcher and one for each Markdown file opened on its own.
+    watchers: Mutex<Vec<RecommendedWatcher>>,
     /// Process id of the running build; 0 while it is starting.
     build_pid: Mutex<Option<u32>>,
     settings: Mutex<Settings>,
@@ -50,6 +51,10 @@ impl App {
 
     fn settings(&self) -> MutexGuard<'_, Settings> {
         self.settings.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn watchers(&self) -> MutexGuard<'_, Vec<RecommendedWatcher>> {
+        self.watchers.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn access(&self) -> MutexGuard<'_, Access> {
@@ -173,41 +178,11 @@ struct SessionOut {
     active: Option<String>,
 }
 
-fn watch(handle: &AppHandle, root: &Path) -> Option<RecommendedWatcher> {
-    let (tx, rx) = mpsc::channel::<PathBuf>();
-    let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-        if let Ok(event) = res {
-            for p in event.paths {
-                let _ = tx.send(p);
-            }
-        }
+fn watch(handle: &AppHandle, path: &Path) -> Option<RecommendedWatcher> {
+    let handle = handle.clone();
+    watch::watch(path, move |paths| {
+        let _ = handle.emit("fs:changed", paths.iter().map(|p| text(p)).collect::<Vec<_>>());
     })
-    .ok()?;
-    watcher.watch(root, RecursiveMode::Recursive).ok()?;
-    let (handle, root) = (handle.clone(), root.to_path_buf());
-    // Batches changes until 250 ms pass without one. Ends when the watcher is dropped.
-    std::thread::spawn(move || {
-        while let Ok(first) = rx.recv() {
-            let mut batch = vec![first];
-            while let Ok(p) = rx.recv_timeout(Duration::from_millis(250)) {
-                batch.push(p);
-            }
-            let mut paths: Vec<String> = batch
-                .iter()
-                .filter(|p| {
-                    let first = p.strip_prefix(&root).ok().and_then(|r| r.components().next());
-                    !first.is_some_and(|c| tree::is_ignored(&c.as_os_str().to_string_lossy()))
-                })
-                .map(|p| text(p))
-                .collect();
-            paths.sort();
-            paths.dedup();
-            if !paths.is_empty() {
-                let _ = handle.emit("fs:changed", paths);
-            }
-        }
-    });
-    Some(watcher)
 }
 
 // ------------------------------------------------------------------ commands: settings
@@ -337,7 +312,7 @@ fn open_folder(window: WebviewWindow, app: State<App>, root: String) -> Res<Open
         .map_or_else(|| text(&root), |n| n.to_string_lossy().into_owned());
 
     app.access().set_root(Some(root.clone()));
-    *app.watcher.lock().unwrap_or_else(|e| e.into_inner()) = watch(window.app_handle(), &root);
+    *app.watchers() = watch(window.app_handle(), &root).into_iter().collect();
     {
         let mut s = app.settings();
         s.remember_folder(&root);
@@ -355,9 +330,16 @@ fn open_folder(window: WebviewWindow, app: State<App>, root: String) -> Res<Open
 
 /// Lets the window edit a Markdown file outside the open project.
 #[tauri::command]
-fn open_markdown(app: State<App>, path: String) -> Res<String> {
+fn open_markdown(handle: AppHandle, app: State<App>, path: String) -> Res<String> {
     match target::classify(Path::new(&path)) {
-        Target::Markdown { path } => Ok(text(&app.access().allow_file(&path))),
+        Target::Markdown { path } => {
+            let known = app.access().check_edit(&path).is_ok();
+            let path = app.access().allow_file(&path);
+            if !known {
+                app.watchers().extend(watch(&handle, &path));
+            }
+            Ok(text(&path))
+        }
         _ => Err(tr!("{path} is not a Markdown file", path = path)),
     }
 }
@@ -782,7 +764,7 @@ pub fn run() {
             let legacy = app.path().data_dir().ok().map(|d| d.join("Pandown").join("settings.json"));
             app.manage(App {
                 access: Mutex::new(Access::default()),
-                watcher: Mutex::new(None),
+                watchers: Mutex::new(Vec::new()),
                 build_pid: Mutex::new(None),
                 settings: Mutex::new(Settings::load(&config, legacy)),
                 claude: Mutex::new(None),

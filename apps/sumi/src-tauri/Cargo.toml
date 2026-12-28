@@ -25,7 +25,6 @@ suite-i18n = { path = "../../../crates/i18n" }
 suite-updater = { path = "../../../crates/updater" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-notify = "8"
 trash = "5"
 winreg = "0.55"
 portable-pty = "0.9"

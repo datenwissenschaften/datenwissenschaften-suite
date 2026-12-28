@@ -5387,7 +5387,6 @@ dependencies = [
 name = "sumi"
 version = "3.7.0"
 dependencies = [
- "notify",
  "portable-pty",
  "reqwest",
  "rustls",
@@ -5412,6 +5411,7 @@ version = "3.7.0"
 dependencies = [
  "cucumber",
  "futures",
+ "notify",
  "serde",
  "serde_json",
  "suite-i18n",

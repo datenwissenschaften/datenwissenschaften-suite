@@ -9,3 +9,4 @@ pub mod sign;
 pub mod target;
 pub mod tree;
 pub mod utf8;
+pub mod watch;
