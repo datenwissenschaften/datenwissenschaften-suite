@@ -290,7 +290,7 @@ button.primary:hover { filter: brightness(1.08); }
 #recent { list-style: none; margin: 28px 0 0; padding: 0; text-align: left; }
 #recent:empty { display: none; }
 #recent::before {
-  content: 'Recent';
+  content: attr(aria-label);
   display: block;
   margin: 0 10px 6px;
   font-size: 11px;

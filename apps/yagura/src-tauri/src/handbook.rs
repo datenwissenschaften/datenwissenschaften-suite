@@ -8,7 +8,7 @@ use yagura_core::handbook::load;
 
 pub fn serve(handle: &AppHandle) -> Response<Vec<u8>> {
     let pdf = handle.state::<Yagura>().lock().settings.handbook.clone();
-    let (status, kind, body) = match pdf.ok_or_else(|| "no PDF is chosen in Settings".to_string()).and_then(|p| load(&p)) {
+    let (status, kind, body) = match pdf.ok_or_else(|| suite_i18n::tr!("no PDF is chosen in Settings")).and_then(|p| load(&p)) {
         Ok(bytes) => (StatusCode::OK, "application/pdf", bytes),
         Err(e) => (StatusCode::NOT_FOUND, "text/plain; charset=utf-8", e.into_bytes()),
     };

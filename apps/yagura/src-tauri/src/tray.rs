@@ -1,6 +1,7 @@
 //! The tray icon: a red dot while something needs attention, a click opens the window.
 
 use crate::window;
+use suite_i18n::tr;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -49,10 +50,14 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
 
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(handle, id, text, true, None::<&str>);
-    let menu = Menu::with_items(handle, &[&item("open", "Open Yagura")?, &item("quit", "Quit Yagura")?])?;
+    let menu = Menu::with_items(handle, &[&item("open", &tr!("Open Yagura"))?, &item("quit", &tr!("Quit Yagura"))?])?;
     if let Some((version, restarts)) = suite_updater::waiting(handle) {
-        let how = if restarts { "Restart" } else { "Quit" };
-        menu.prepend(&item("update", &format!("{how} to update to {version}"))?)?;
+        let text = if restarts {
+            tr!("Restart to update to {version}", version = version)
+        } else {
+            tr!("Quit to update to {version}", version = version)
+        };
+        menu.prepend(&item("update", &text)?)?;
     }
     Ok(menu)
 }
@@ -69,13 +74,13 @@ pub fn update_now(handle: &AppHandle) {
 pub fn show(handle: &AppHandle, attention: Option<usize>) {
     let Some(tray) = handle.tray_by_id(ID) else { return };
     let text = match attention {
-        None => "reading the evidence".into(),
-        Some(0) => "nothing needs attention".into(),
-        Some(1) => "1 thing needs attention".into(),
-        Some(n) => format!("{n} things need attention"),
+        None => tr!("reading the evidence"),
+        Some(0) => tr!("nothing needs attention"),
+        Some(1) => tr!("1 thing needs attention"),
+        Some(n) => tr!("{count} things need attention", count = n),
     };
     let update = suite_updater::waiting(handle)
-        .map(|(version, _)| format!("\nVersion {version} is ready"))
+        .map(|(version, _)| format!("\n{}", tr!("Version {version} is ready", version = version)))
         .unwrap_or_default();
     let _ = tray.set_icon(Some(if attention.unwrap_or(0) > 0 { ATTENTION } else { QUIET }));
     let _ = tray.set_tooltip(Some(format!("Yagura: {text}{update}")));

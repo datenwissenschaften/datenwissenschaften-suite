@@ -36,9 +36,9 @@ Feature: Age of the evidence
     And "status/mamori-status" of "host-a" is fresh
 
   Scenario: A missing category warns until it is no longer expected
-    When "status/ciso.json" is deleted
-    Then attention says "status/ciso is missing"
-    When "status/ciso" is set to 0 hours in the settings
+    When "status/calendar.json" is deleted
+    Then attention says "status/calendar is missing"
+    When "status/calendar" is set to 0 hours in the settings
     Then nothing needs attention
 
   Scenario: Exported history that nobody writes any more is shown without a warning

@@ -4,6 +4,7 @@
 use crate::kanade::Action;
 use crate::state::Tomo;
 use crate::{hako, log, saga, tray};
+use suite_i18n::tr;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutEvent, ShortcutState};
 use tomo_core::settings::Sections;
@@ -29,7 +30,11 @@ pub fn sync(handle: &AppHandle, sections: Sections) {
         if on && !registered {
             if let Err(e) = shortcuts.register(key) {
                 log::line(&format!("{label} not registered: {e}"));
-                tray::notify(handle, "Tomo", &format!("{label} is already used by another program"));
+                tray::notify(
+                    handle,
+                    "Tomo",
+                    &tr!("{key} is already used by another program", key = label.replace("Ctrl", &tr!("Ctrl"))),
+                );
             }
         } else if !on && registered {
             let _ = shortcuts.unregister(key);

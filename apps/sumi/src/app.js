@@ -10,6 +10,7 @@ import { tableEdits } from './editor/tables.js';
 import { claudePanel } from './claude.js';
 import { icon, fileIcon } from './icons.js';
 import { api } from './bridge.js';
+import { t, translatePage, locale } from './i18n.js';
 
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, props = {}, ...children) => {
@@ -34,6 +35,8 @@ const debounce = (fn, ms) => {
     t = setTimeout(() => fn(...a), ms);
   };
 };
+const seconds = (ms) => (ms / 1000).toLocaleString(locale('en-GB'), { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
+const KEYS = { Ctrl: t('Ctrl'), Shift: t('Shift') };
 const IMAGE_EXT = /\.(png|jpe?g|gif|svg|webp|bmp)$/i;
 
 // ------------------------------------------------------------------- State
@@ -196,7 +199,7 @@ function prompt(title, value = '', { selectBase = true } = {}) {
     title,
     body: input,
     actions: [
-      { label: 'Cancel', id: null },
+      { label: t('Cancel'), id: null },
       { label: 'OK', primary: true, value: () => input.value.trim() || null },
     ],
   });
@@ -224,12 +227,12 @@ function toast(message, kind = 'info', ms = 3200) {
 async function confirmDiscard(tabs) {
   const names = tabs.map((t) => t.name).join(', ');
   return modal({
-    title: 'Save changes?',
-    body: el('p', { class: 'muted' }, `Unsaved changes in ${names}.`),
+    title: t('Save changes?'),
+    body: el('p', { class: 'muted' }, t('Unsaved changes in {names}.', { names })),
     actions: [
-      { label: 'Cancel', id: 'cancel' },
-      { label: "Don't Save", id: 'discard', danger: true },
-      { label: 'Save', id: 'save', primary: true },
+      { label: t('Cancel'), id: 'cancel' },
+      { label: t("Don't Save"), id: 'discard', danger: true },
+      { label: t('Save'), id: 'save', primary: true },
     ],
   });
 }
@@ -249,12 +252,12 @@ async function settleDirtyTabs() {
 /** Opens a project file, a folder or a Markdown file. */
 async function openPath(p) {
   try {
-    const t = await api.classify(p);
-    if (t.kind === 'markdown') return openLooseFile(t.path);
-    if (t.kind === 'unsupported') return toast(`Sumi opens folders, .dwriter projects and Markdown files, not ${basename(p)}.`, 'error');
-    if (S.root === t.root) return;
+    const target = await api.classify(p);
+    if (target.kind === 'markdown') return openLooseFile(target.path);
+    if (target.kind === 'unsupported') return toast(t('Sumi opens folders, .dwriter projects and Markdown files, not {name}.', { name: basename(p) }), 'error');
+    if (S.root === target.root) return;
     if (!(await settleDirtyTabs())) return;
-    loadFolder(await api.openFolder(t.root));
+    loadFolder(await api.openFolder(target.root));
   } catch (e) {
     toast(cleanError(e), 'error');
   }
@@ -389,7 +392,7 @@ function revealInTree(p) {
 }
 
 async function newEntry(parentDir, isDir) {
-  const name = await prompt(isDir ? 'New folder' : 'New file', isDir ? '' : 'untitled.md');
+  const name = await prompt(isDir ? t('New folder') : t('New file'), isDir ? '' : t('untitled.md'));
   if (!name) return;
   const p = parentDir + sep(parentDir) + name.replace(/[\\/]/g, sep(parentDir));
   try {
@@ -435,14 +438,14 @@ function contextMenu(x, y, items) {
 async function treeAction(n, e) {
   const isDir = n.type === 'dir';
   const action = await contextMenu(e.clientX, e.clientY, [
-    { id: 'newFile', label: 'New File…' },
-    { id: 'newFolder', label: 'New Folder…' },
+    { id: 'newFile', label: t('New File…') },
+    { id: 'newFolder', label: t('New Folder…') },
     '-',
-    { id: 'rename', label: 'Rename…' },
-    { id: 'trash', label: 'Move to Recycle Bin' },
+    { id: 'rename', label: t('Rename…') },
+    { id: 'trash', label: t('Move to Recycle Bin') },
     '-',
-    { id: 'reveal', label: 'Reveal in Explorer' },
-    ...(isDir ? [] : [{ id: 'external', label: 'Open with Default App' }]),
+    { id: 'reveal', label: t('Reveal in Explorer') },
+    ...(isDir ? [] : [{ id: 'external', label: t('Open with Default App') }]),
   ]);
   const parent = isDir ? n.path : dirname(n.path);
   try {
@@ -451,7 +454,7 @@ async function treeAction(n, e) {
     if (action === 'reveal') return api.reveal(n.path);
     if (action === 'external') return api.openExternal(n.path);
     if (action === 'rename') {
-      const name = await prompt('Rename', n.name);
+      const name = await prompt(t('Rename'), n.name);
       if (!name || name === n.name) return;
       const to = dirname(n.path) + sep(n.path) + name;
       await api.renameFile(n.path, to);
@@ -467,11 +470,11 @@ async function treeAction(n, e) {
     }
     if (action === 'trash') {
       const ok = await modal({
-        title: `Delete ${n.name}?`,
-        body: el('p', { class: 'muted' }, 'It will be moved to the Recycle Bin.'),
+        title: t('Delete {name}?', { name: n.name }),
+        body: el('p', { class: 'muted' }, t('It will be moved to the Recycle Bin.')),
         actions: [
-          { label: 'Cancel', id: null },
-          { label: 'Move to Recycle Bin', id: 'yes', danger: true },
+          { label: t('Cancel'), id: null },
+          { label: t('Move to Recycle Bin'), id: 'yes', danger: true },
         ],
       });
       if (ok !== 'yes') return;
@@ -594,29 +597,29 @@ async function closeTab(tab, force = false) {
 function renderTabs() {
   const host = $('#tabs');
   host.replaceChildren(
-    ...S.tabs.map((t) =>
+    ...S.tabs.map((tab) =>
       el(
         'div',
         {
-          class: `tab ${t === S.active ? 'is-active' : ''} ${t.dirty ? 'is-dirty' : ''}`,
-          title: relative(t.path),
+          class: `tab ${tab === S.active ? 'is-active' : ''} ${tab.dirty ? 'is-dirty' : ''}`,
+          title: relative(tab.path),
           onmousedown: (e) => {
             if (e.button === 1) {
               e.preventDefault();
-              closeTab(t);
+              closeTab(tab);
             }
           },
-          onclick: () => activateTab(t),
+          onclick: () => activateTab(tab),
         },
-        el('span', { class: 'tab-icon', html: fileIcon(t.name) }),
-        el('span', { class: 'tab-name' }, t.name),
+        el('span', { class: 'tab-icon', html: fileIcon(tab.name) }),
+        el('span', { class: 'tab-name' }, tab.name),
         el('button', {
           class: 'tab-close',
-          title: 'Close (Ctrl+W)',
+          title: t('Close (Ctrl+W)'),
           html: icon('x'),
           onclick: (e) => {
             e.stopPropagation();
-            closeTab(t);
+            closeTab(tab);
           },
         })
       )
@@ -699,7 +702,7 @@ api.onFsChanged(async (paths) => {
     if (text === tab.saved) continue;
     const current = tab === S.active ? view.state : tab.state;
     if (tab.dirty && current.doc.toString() !== text) {
-      toast(`${tab.name} changed on disk. Save to overwrite, or close it without saving to reload.`, 'error', 6000);
+      toast(t('{name} changed on disk. Save to overwrite, or close it without saving to reload.', { name: tab.name }), 'error', 6000);
       continue;
     }
     tab.saved = text;
@@ -721,12 +724,12 @@ const refreshTreeSoon = debounce(refreshTree, 150);
 function renderOutline() {
   const host = $('#outline');
   if (!S.active || !MARKDOWN_EXT.test(S.active.path)) {
-    host.replaceChildren(el('div', { class: 'sb-empty' }, 'No headings'));
+    host.replaceChildren(el('div', { class: 'sb-empty' }, t('No headings')));
     return;
   }
   const items = outline(view.state);
   if (!items.length) {
-    host.replaceChildren(el('div', { class: 'sb-empty' }, 'No headings yet. Start a line with # to add one.'));
+    host.replaceChildren(el('div', { class: 'sb-empty' }, t('No headings yet. Start a line with # to add one.')));
     return;
   }
   host.replaceChildren(
@@ -782,14 +785,14 @@ function renderStatus() {
     const st = view.state;
     const head = st.selection.main.head;
     const line = st.doc.lineAt(head);
-    $('#st-pos').textContent = `Ln ${line.number}, Col ${head - line.from + 1}`;
+    $('#st-pos').textContent = t('Ln {line}, Col {column}', { line: line.number, column: head - line.from + 1 });
     if (MARKDOWN_EXT.test(tab.path)) {
       const text = st.doc.toString().replace(/^---\n[\s\S]*?\n(---|\.\.\.)\n/, '');
       const words = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
-      $('#st-words').textContent = `${words.toLocaleString()} words · ${Math.max(1, Math.round(words / 230))} min read`;
+      $('#st-words').textContent = t('{count} words · {minutes} min read', { count: words.toLocaleString(), minutes: Math.max(1, Math.round(words / 230)) });
       $('#st-lang').textContent = 'Pandoc Markdown';
     } else {
-      $('#st-words').textContent = `${st.doc.lines} lines`;
+      $('#st-words').textContent = t('{count} lines', { count: st.doc.lines });
       $('#st-lang').textContent = tab.name.split('.').pop().toUpperCase();
     }
   }
@@ -798,17 +801,17 @@ function renderStatus() {
 
 function renderBuildStatus() {
   const b = $('#st-build');
-  if (S.building) b.innerHTML = `<span class="spinner"></span> Building…`;
+  if (S.building) b.innerHTML = `<span class="spinner"></span> ${t('Building…')}`;
   else if (S.lastBuild) {
     const ok = S.lastBuild.code === 0;
-    b.innerHTML = `${icon(ok ? 'check' : 'alert')} ${ok ? `Built in ${(S.lastBuild.ms / 1000).toFixed(1)}s` : 'Build failed'}`;
+    b.innerHTML = `${icon(ok ? 'check' : 'alert')} ${ok ? t('Built in {seconds}s', { seconds: seconds(S.lastBuild.ms) }) : t('Build failed')}`;
     b.className = `st-item st-button ${ok ? 'is-ok' : 'is-error'}`;
   } else {
-    b.innerHTML = `${icon('terminal')} Build log`;
+    b.innerHTML = `${icon('terminal')} ${t('Build log')}`;
     b.className = 'st-item st-button';
   }
   b.hidden = !S.root && !S.active;
-  $('#btn-build').innerHTML = S.building ? `${icon('stop')}<span>Stop</span>` : `${icon('play')}<span>Build</span>`;
+  $('#btn-build').innerHTML = S.building ? `${icon('stop')}<span>${t('Stop')}</span>` : `${icon('play')}<span>${t('Build')}</span>`;
   $('#btn-build').classList.toggle('is-running', S.building);
   $('#btn-build').hidden = !S.root && !S.active;
 }
@@ -822,14 +825,14 @@ function renderProjectInfo() {
   const row = (label, value, cls = '') => el('div', { class: `pi-row ${cls}` }, el('span', { class: 'pi-label' }, label), el('span', { class: 'pi-value' }, value));
   const names = (list) => list.map((f) => basename(f)).join(', ');
   host.replaceChildren(...[
-    p.projectFile ? row('project', basename(p.projectFile)) : null,
-    row('pandoc', p.pandoc ? p.pandoc.replace(/^pandoc\s*/, '') : 'not found', p.pandoc ? '' : 'is-warn'),
-    row('build', p.build ? p.build.label : 'pandoc → output/*.pdf'),
-    p.filters.length ? row('filters', names(p.filters)) : null,
-    p.templates.length ? row('templates', names(p.templates)) : null
+    p.projectFile ? row(t('project'), basename(p.projectFile)) : null,
+    row('pandoc', p.pandoc ? p.pandoc.replace(/^pandoc\s*/, '') : t('not found'), p.pandoc ? '' : 'is-warn'),
+    row(t('build'), p.build ? p.build.label : 'pandoc → output/*.pdf'),
+    p.filters.length ? row(t('filters'), names(p.filters)) : null,
+    p.templates.length ? row(t('templates'), names(p.templates)) : null
   ].filter(Boolean));
   host.onclick = () => openSettings();
-  host.title = 'Click to configure the build';
+  host.title = t('Click to configure the build');
 }
 
 // ------------------------------------------------------------------- Build
@@ -844,7 +847,7 @@ async function runBuild() {
   await saveAll();
   S.building = true;
   $('#bp-log').textContent = '';
-  $('#bp-status').textContent = 'running';
+  $('#bp-status').textContent = t('running');
   $('#bp-status').className = 'bp-status is-running';
   renderBuildStatus();
   let result;
@@ -857,11 +860,11 @@ async function runBuild() {
   S.building = false;
   S.lastBuild = result;
   const ok = result.code === 0;
-  $('#bp-status').textContent = ok ? `done in ${(result.ms / 1000).toFixed(1)}s` : `failed (exit ${result.code})`;
+  $('#bp-status').textContent = ok ? t('done in {seconds}s', { seconds: seconds(result.ms) }) : t('failed (exit {code})', { code: result.code });
   $('#bp-status').className = `bp-status ${ok ? 'is-ok' : 'is-error'}`;
   renderBuildStatus();
   if (!ok) toggleBuildPanel(true);
-  else toast(`Build finished in ${(result.ms / 1000).toFixed(1)}s`, 'success', 2200);
+  else toast(t('Build finished in {seconds}s', { seconds: seconds(result.ms) }), 'success', 2200);
   await refreshTree();
   if (ok) {
     const match = S.active ? matchingOutput(S.active.path) : null;
@@ -879,12 +882,12 @@ async function runSign() {
   if (S.building || S.signing || !S.active) return;
   if (!(await runBuild())) return;
   const pdf = matchingOutput(S.active.path, (f) => /[\\/]signed[\\/][^\\/]+$/i.test(f.path));
-  if (!pdf) return toast(`No PDF found for ${basename(S.active.path)}.`, 'error');
+  if (!pdf) return toast(t('No PDF found for {name}.', { name: basename(S.active.path) }), 'error');
   S.signing = true;
   $('#btn-sign').disabled = true;
   try {
     const signed = await api.sign(pdf);
-    toast(`Signed: ${S.root && signed.startsWith(S.root) ? signed.slice(S.root.length + 1) : signed}`, 'success', 4000);
+    toast(t('Signed: {path}', { path: relative(signed) }), 'success', 4000);
     await refreshTree();
     showPreview(signed);
   } catch (e) {
@@ -929,7 +932,7 @@ function renderPreviewSelect() {
   const outputs = flatFiles().filter((f) => /\.pdf$/i.test(f.name) || IMAGE_EXT.test(f.name));
   outputs.sort((a, b) => (/\.pdf$/i.test(b.name) - /\.pdf$/i.test(a.name)) || a.path.localeCompare(b.path));
   select.replaceChildren(
-    ...(outputs.length ? [] : [el('option', { value: '' }, 'No PDFs yet. Build first')]),
+    ...(outputs.length ? [] : [el('option', { value: '' }, t('No PDFs yet. Build first'))]),
     ...outputs.map((f) => el('option', { value: f.path, selected: f.path === S.preview.path }, relative(f.path)))
   );
 }
@@ -954,8 +957,8 @@ function reloadPreview() {
         'div',
         { class: 'pv-empty' },
         el('div', { class: 'pv-empty-icon', html: icon('filePdf') }),
-        el('p', {}, 'No output for this file yet.'),
-        el('button', { class: 'btn btn-primary', onclick: runBuild }, 'Build now')
+        el('p', {}, t('No output for this file yet.')),
+        el('button', { class: 'btn btn-primary', onclick: runBuild }, t('Build now'))
       )
     );
     return;
@@ -988,7 +991,7 @@ function togglePreview() {
 function quickOpen() {
   if (!S.root) return;
   const files = flatFiles().filter((f) => isEditable(f.path) || /\.pdf$/i.test(f.name));
-  const input = el('input', { class: 'input qo-input', placeholder: 'Go to file…', spellcheck: 'false' });
+  const input = el('input', { class: 'input qo-input', placeholder: t('Go to file…'), spellcheck: 'false' });
   const list = el('div', { class: 'qo-list' });
   let selected = 0;
   let matches = [];
@@ -1087,45 +1090,45 @@ function openSettings() {
 
   const custom = S.project?.build?.kind === 'custom' ? S.project.build.command : '';
   const detected = S.project?.build && S.project.build.kind !== 'custom' ? S.project.build.label : 'pandoc {file} -o output/{name}.pdf';
-  const cmdInput = el('input', { class: 'input mono', value: custom, placeholder: `Detected: ${detected}`, spellcheck: 'false' });
+  const cmdInput = el('input', { class: 'input mono', value: custom, placeholder: t('Detected: {build}', { build: detected }), spellcheck: 'false' });
   const signUrl = el('input', { class: 'input mono', value: s.signUrl || '', placeholder: 'https://sign.example.com', spellcheck: 'false' });
   const signToken = el('input', { class: 'input mono', type: 'password', value: s.signToken || '', autocomplete: 'off' });
 
   const body = el(
     'div',
     { class: 'settings' },
-    el('h3', {}, 'Appearance'),
-    el('div', { class: 'field' }, el('label', {}, 'Theme'), seg('theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.theme, (v) => updateSettings({ theme: v }))),
-    range('fontSize', 'Font size', 13, 24, 1, 'px'),
-    range('editorWidth', 'Text width', 560, 1200, 20, 'px'),
-    el('h3', {}, 'Editing'),
-    toggle('spellcheck', 'Spell check', 'English and German'),
+    el('h3', {}, t('Appearance')),
+    el('div', { class: 'field' }, el('label', {}, t('Theme')), seg('theme', [['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]], s.theme, (v) => updateSettings({ theme: v }))),
+    range('fontSize', t('Font size'), 13, 24, 1, 'px'),
+    range('editorWidth', t('Text width'), 560, 1200, 20, 'px'),
+    el('h3', {}, t('Editing')),
+    toggle('spellcheck', t('Spell check'), t('English and German')),
     el('h3', {}, 'Pandoc'),
-    toggle('buildOnSave', 'Build on save', 'Run the build every time you press Ctrl+S'),
+    toggle('buildOnSave', t('Build on save'), t('Run the build every time you press Ctrl+S')),
     S.root
       ? el(
           'div',
           { class: 'field' },
-          el('label', {}, `Build command for ${S.name}`),
+          el('label', {}, t('Build command for {name}', { name: S.name })),
           cmdInput,
-          el('p', { class: 'hint' }, 'Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.'),
-          el('p', { class: 'hint' }, S.project?.projectFile ? `Saved in ${basename(S.project.projectFile)}.` : 'Saved in Sumi\'s settings on this machine. Create a project (New Project…) to keep it with the folder.')
+          el('p', { class: 'hint' }, t('Leave empty to use the detected build. Placeholders: {file} current file, {name} its name without extension, {root} project folder.')),
+          el('p', { class: 'hint' }, S.project?.projectFile ? t('Saved in {name}.', { name: basename(S.project.projectFile) }) : t('Saved in Sumi\'s settings on this machine. Create a project (New Project…) to keep it with the folder.'))
         )
       : null,
-    el('h3', {}, 'Signing'),
-    el('div', { class: 'field' }, el('label', {}, 'Signing service'), signUrl),
+    el('h3', {}, t('Signing')),
+    el('div', { class: 'field' }, el('label', {}, t('Signing service')), signUrl),
     el(
       'div',
       { class: 'field' },
-      el('label', {}, 'Signing token'),
+      el('label', {}, t('Signing token')),
       signToken,
-      el('p', { class: 'hint' }, 'The Sign button builds the file and signs its PDF here; the signed copy goes into a "signed" folder beside the output. Saved in Sumi\'s settings on this machine only.')
+      el('p', { class: 'hint' }, t('The Sign button builds the file and signs its PDF here; the signed copy goes into a "signed" folder beside the output. Saved in Sumi\'s settings on this machine only.'))
     )
   );
   modal({
-    title: 'Settings',
+    title: t('Settings'),
     body,
-    actions: [{ label: 'Done', primary: true, id: 'done' }],
+    actions: [{ label: t('Done'), primary: true, id: 'done' }],
     onClose: async () => {
       const sign = { signUrl: signUrl.value.trim(), signToken: signToken.value.trim() };
       if (sign.signUrl !== (s.signUrl || '') || sign.signToken !== (s.signToken || '')) await updateSettings(sign);
@@ -1148,22 +1151,22 @@ function renderWelcome() {
       { class: 'welcome-inner' },
       el('img', { class: 'logo', src: 'icon.png', alt: '' }),
       el('h1', {}, 'Sumi'),
-      el('p', { class: 'muted' }, 'Write Markdown. Build with pandoc.'),
+      el('p', { class: 'muted' }, t('Write Markdown. Build with pandoc.')),
       el('div', { class: 'welcome-actions' },
-        el('button', { class: 'btn btn-primary btn-lg', onclick: pickProject, html: `${icon('folderOpen')}<span>Open Project…</span>` }),
-        el('button', { class: 'btn btn-lg', onclick: newProject, html: `${icon('folderPlus')}<span>New Project…</span>` })
+        el('button', { class: 'btn btn-primary btn-lg', onclick: pickProject, html: `${icon('folderOpen')}<span>${t('Open Project…')}</span>` }),
+        el('button', { class: 'btn btn-lg', onclick: newProject, html: `${icon('folderPlus')}<span>${t('New Project…')}</span>` })
       ),
       el('div', { class: 'welcome-links' },
-        el('button', { class: 'link-btn', onclick: pickFolder }, 'Open Folder…'),
-        el('kbd', {}, 'Ctrl O'),
+        el('button', { class: 'link-btn', onclick: pickFolder }, t('Open Folder…')),
+        el('kbd', {}, `${KEYS.Ctrl} O`),
         el('span', { class: 'dot' }, '·'),
-        el('button', { class: 'link-btn', onclick: pickMarkdown }, 'Open Markdown File…')
+        el('button', { class: 'link-btn', onclick: pickMarkdown }, t('Open Markdown File…'))
       ),
       recent.length
         ? el(
             'div',
             { class: 'recent' },
-            el('h3', {}, 'Recent'),
+            el('h3', {}, t('Recent')),
             recent.map((r) =>
               el(
                 'button',
@@ -1182,21 +1185,21 @@ function renderWelcome() {
       'div',
       { class: 'empty-inner' },
       el('img', { class: 'logo sm', src: 'icon.png', alt: '' }),
-      el('p', {}, 'Pick a file from the sidebar.'),
+      el('p', {}, t('Pick a file from the sidebar.')),
       el(
         'dl',
         { class: 'shortcuts' },
         [
-          ['Ctrl P', 'Go to file'],
-          ['Ctrl N', 'New file'],
-          ['Ctrl Shift B', 'Build'],
-          ['Ctrl Shift V', 'PDF preview'],
+          ['Ctrl P', t('Go to file')],
+          ['Ctrl N', t('New file')],
+          ['Ctrl Shift B', t('Build')],
+          ['Ctrl Shift V', t('PDF preview')],
           ['Ctrl Shift L', 'Claude'],
-          ['Ctrl F', 'Find & replace'],
-          ['Ctrl B / I / E / K', 'Bold, italic, code, link'],
-          ['Ctrl 1…6', 'Heading level'],
-          ['Ctrl L', 'Toggle task checkbox'],
-        ].map(([k, v]) => [el('dt', {}, ...k.split(' ').flatMap((x, i) => (i ? [' ', el('kbd', {}, x)] : [el('kbd', {}, x)]))), el('dd', {}, v)])
+          ['Ctrl F', t('Find & replace')],
+          ['Ctrl B / I / E / K', t('Bold, italic, code, link')],
+          ['Ctrl 1…6', t('Heading level')],
+          ['Ctrl L', t('Toggle task checkbox')],
+        ].map(([k, v]) => [el('dt', {}, ...k.split(' ').flatMap((x, i) => (i ? [' ', el('kbd', {}, KEYS[x] ?? x)] : [el('kbd', {}, KEYS[x] ?? x)]))), el('dd', {}, v)])
       )
     )
   );
@@ -1217,7 +1220,7 @@ async function newProject() {
     const file = await api.newProject();
     if (file) {
       await openPath(file);
-      toast(`Created ${basename(file)}`, 'success', 2200);
+      toast(t('Created {name}', { name: basename(file) }), 'success', 2200);
     }
   } catch (e) {
     toast(cleanError(e), 'error');
@@ -1231,11 +1234,11 @@ async function pickMarkdown() {
 function projectMenu(e) {
   const r = e.currentTarget.getBoundingClientRect();
   contextMenu(r.left, r.bottom + 4, [
-    { id: 'openProject', label: 'Open Project…' },
-    { id: 'newProject', label: 'New Project…' },
+    { id: 'openProject', label: t('Open Project…') },
+    { id: 'newProject', label: t('New Project…') },
     '-',
-    { id: 'openFolder', label: 'Open Folder…', keys: 'Ctrl O' },
-    { id: 'openFile', label: 'Open Markdown File…' },
+    { id: 'openFolder', label: t('Open Folder…'), keys: `${KEYS.Ctrl} O` },
+    { id: 'openFile', label: t('Open Markdown File…') },
   ]).then((id) => {
     if (id === 'openProject') pickProject();
     if (id === 'newProject') newProject();
@@ -1270,9 +1273,9 @@ function wire() {
   $('#pv-external').innerHTML = icon('external');
   $('#pv-close').innerHTML = icon('x');
   $('#bp-close').innerHTML = icon('x');
-  $('.bp-title').innerHTML = `${icon('terminal')}<span>Build output</span>`;
-  $('[data-panel="files"]').innerHTML = `${icon('files')}<span>Files</span>`;
-  $('[data-panel="outline"]').innerHTML = `${icon('list')}<span>Outline</span>`;
+  $('.bp-title').innerHTML = `${icon('terminal')}<span>${t('Build output')}</span>`;
+  $('[data-panel="files"]').innerHTML = `${icon('files')}<span>${t('Files')}</span>`;
+  $('[data-panel="outline"]').innerHTML = `${icon('list')}<span>${t('Outline')}</span>`;
 
   $('#btn-sidebar').onclick = () => updateSettings({ sidebarHidden: !S.settings.sidebarHidden });
   $('#btn-preview').onclick = togglePreview;
@@ -1380,6 +1383,7 @@ function wire() {
 }
 
 async function init() {
+  translatePage();
   S.settings = await api.getSettings();
   applyTheme();
   wire();

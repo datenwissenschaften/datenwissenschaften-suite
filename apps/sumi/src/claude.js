@@ -5,6 +5,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { api } from './bridge.js';
+import { t } from './i18n.js';
 
 // Sumi's colours (styles.css), so the terminal reads as part of the window.
 const THEMES = {
@@ -77,8 +78,8 @@ export function claudePanel(host, setStatus) {
   api.onClaudeExit((p) => {
     if (p.id !== id) return;
     running = false;
-    setStatus('Ended');
-    term.write('\r\n\x1b[2mClaude Code ended. Press Enter to start it again.\x1b[0m\r\n');
+    setStatus(t('Ended'));
+    term.write(`\r\n\x1b[2m${t('Claude Code ended. Press Enter to start it again.')}\x1b[0m\r\n`);
     api.claudeStop().catch(() => {});
   });
 
@@ -95,7 +96,7 @@ export function claudePanel(host, setStatus) {
       term.focus();
     } catch (e) {
       running = false;
-      setStatus('Not running');
+      setStatus(t('Not running'));
       term.write(`\x1b[31m${String(e)}\x1b[0m\r\n`);
     }
   }

@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+use suite_i18n::tr;
 use tomo_core::fumi::config::Config;
 
 pub const FASTMAIL: &str = "com.datenwissenschaften.tomo.fumi.fastmail";
@@ -21,7 +22,7 @@ pub struct Stored {
 }
 
 fn entry(target: &str, user: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new_with_target(target, SERVICE, user).map_err(|e| format!("Credential Manager: {e}"))
+    keyring::Entry::new_with_target(target, SERVICE, user).map_err(|e| tr!("Credential Manager: {error}", error = e))
 }
 
 /// The account name and secret stored under `target`.
@@ -43,7 +44,7 @@ pub fn forget() -> Result<(), String> {
     for target in [FASTMAIL, ICLOUD] {
         match entry(target, "fumi")?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => {}
-            Err(e) => return Err(format!("Credential Manager: {e}")),
+            Err(e) => return Err(tr!("Credential Manager: {error}", error = e)),
         }
     }
     Ok(())
@@ -62,7 +63,12 @@ fn bw(args: &[&str]) -> Result<String, String> {
         .env("BW_NOINTERACTION", "true")
         .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| format!("The Bitwarden CLI (bw) did not start: {e}. Install it with `winget install Bitwarden.CLI`."))?;
+        .map_err(|e| {
+            tr!(
+                "The Bitwarden CLI (bw) did not start: {error}. Install it with `winget install Bitwarden.CLI`.",
+                error = e
+            )
+        })?;
     if !out.status.success() {
         // stderr carries bw's message, never an item (items go to stdout).
         return Err(format!("bw {}: {}", args[0], String::from_utf8_lossy(&out.stderr).trim()));
@@ -72,9 +78,11 @@ fn bw(args: &[&str]) -> Result<String, String> {
 
 /// Copies both logins from Vaultwarden into Credential Manager. Needs `bw` unlocked at that moment.
 pub fn load_from_vault(config: &Config) -> Result<String, String> {
-    let status: Value = serde_json::from_str(&bw(&["status"])?).map_err(|_| "bw status: unreadable answer".to_string())?;
+    let status: Value = serde_json::from_str(&bw(&["status"])?).map_err(|_| tr!("bw status: unreadable answer"))?;
     if status["status"] != "unlocked" {
-        return Err("Vaultwarden is locked: unlock Bitwarden (`bw unlock`, then save the session to %USERPROFILE%\\.bw_session) and try again.".into());
+        return Err(tr!(
+            "Vaultwarden is locked: unlock Bitwarden (`bw unlock`, then save the session to %USERPROFILE%\\.bw_session) and try again."
+        ));
     }
     let _ = bw(&["sync"]);
     let mut loaded = Vec::new();
@@ -85,23 +93,26 @@ pub fn load_from_vault(config: &Config) -> Result<String, String> {
         if item.trim().is_empty() {
             continue;
         }
-        let found: Value = serde_json::from_str(&bw(&["get", "item", item.trim()])?).map_err(|_| format!("bw get item {item}: unreadable answer"))?;
+        let found: Value = serde_json::from_str(&bw(&["get", "item", item.trim()])?).map_err(|_| tr!("bw get item {item}: unreadable answer", item = item))?;
         let (user, secret) = (
             found["login"]["username"].as_str().unwrap_or_default(),
             found["login"]["password"].as_str().unwrap_or_default(),
         );
         if user.is_empty() || secret.is_empty() {
-            return Err(format!("The Vaultwarden item “{item}” needs a username and a password."));
+            return Err(tr!("The Vaultwarden item “{item}” needs a username and a password.", item = item));
         }
-        entry(target, user)?.set_password(secret).map_err(|e| format!("Credential Manager: {e}"))?;
+        entry(target, user)?
+            .set_password(secret)
+            .map_err(|e| tr!("Credential Manager: {error}", error = e))?;
         loaded.push(label);
     }
     if loaded.is_empty() {
-        return Err("fumi.toml names no Vaultwarden item (fastmail.vault_item, icloud.vault_item).".into());
+        return Err(tr!("fumi.toml names no Vaultwarden item (fastmail.vault_item, icloud.vault_item)."));
     }
-    Ok(format!(
-        "Loaded the {} login{} from Vaultwarden.",
-        loaded.join(" and "),
-        if loaded.len() > 1 { "s" } else { "" }
-    ))
+    let logins = loaded.join(&tr!(" and "));
+    Ok(if loaded.len() > 1 {
+        tr!("Loaded the {logins} logins from Vaultwarden.", logins = logins)
+    } else {
+        tr!("Loaded the {logins} login from Vaultwarden.", logins = logins)
+    })
 }

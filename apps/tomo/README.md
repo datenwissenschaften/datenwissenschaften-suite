@@ -19,9 +19,12 @@ WebView2 (`src/`).
   and a red badge a muted microphone.
   Tomo pins its icon next to the clock on its first start (Windows 11 hides new icons in the
   overflow); if you move it into the overflow yourself, it stays there.
+- **Pop-up:** each tab shows its switch, the current state in one line, the daily actions, and a problem only when
+  there is one. Everything else is in the closed *Settings* at the bottom of the tab.
+- **Language:** German on a German Windows, English everywhere else (`de.json`). The log and the status API stay English.
 - **Test mode:** every section starts **off**, with its hotkeys unregistered, until it is switched on
   in its tab. Saga is the exception: it replaces no old tool, so it starts on. While a section is off,
-  the old tool stays in charge and Tomo only shows readings (bridge telemetry, audio devices, displays
+  the old tool stays in charge and Tomo only shows readings (fan and temperature, audio devices, displays
   and rules). The switches live in
   `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
 
@@ -70,7 +73,7 @@ On battery Auto stops at Balanced; during a call (a microphone in use) it never 
 - **Learning:** "Too loud", "Just right" and "More power", the occasional question in the corner (at
   most every 40 min, 6 per day, rarely once a context has 3 answers) and manual overrides (a fixed mode,
   Fn+F, the Windows power slider) move the biases, never beyond ±1.5. A manual change is held for 15 min.
-- Click *Output* to say whether the built-in jack has headphones or a speaker (remembered per device).
+- Click *Output* (Fan tab, *Settings*) to say whether the built-in jack has headphones or a speaker (remembered per device).
 - Every 10 minutes everyday apps get the "Power saving" GPU preference so the NVIDIA GPU sleeps;
   choices made in Windows Settings are left alone.
 - **Disk alarm:** a notification when C: has less than 30 GB free or loses 20 GB within 5 minutes.
@@ -137,7 +140,7 @@ question box, or hides the window when the box is empty.
   online are skipped rather than downloaded. The update compares mtime and size, runs in the background
   when the section is switched on and whenever the window opens, and reads changed files on at most
   half the cores.
-- **Folder:** the Saga tab's *Folder* (empty means `%USERPROFILE%\Dropbox`).
+- **Folder:** *PDFs under this folder* in the Saga tab's *Settings* (empty means `%USERPROFILE%\Dropbox`).
 - **Semantic index:** [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
   (intfloat, MIT, 384 dimensions, 100 languages with German and English among the strongest), the
   official int8 ONNX export (118 MB, plus a 17 MB tokenizer) pinned to revision `614241f6` and checked
@@ -149,7 +152,7 @@ question box, or hides the window when the box is empty.
 - **What Claude sees:** the question, earlier questions in the thread, and for each hit its file name,
   date, page and a snippet (about 24 words for ranking, 64 for answers). Never a whole file. Folders under
   *Exclude folders from Claude* are never sent; their hits still show, marked "Not sent to Claude".
-- **Client data:** folders under *Never index (client data)* (`excludeFromIndex`) are never read, OCR'd,
+- **Client data:** folders under *Never index* (`excludeFromIndex`) are never read, OCR'd,
   embedded or shown, so nothing from them can reach Claude. While the key is missing (every settings
   file from before 3.4.1) it holds `%USERPROFILE%\Dropbox\Documents\Business\Clients` and
   `...\Clients-Vault`. `%VAR%` is expanded and matching is case-insensitive by whole folder names
@@ -159,7 +162,7 @@ question box, or hides the window when the box is empty.
   folder, so a mounted Cryptomator vault (a drive letter or a linked folder) is not read; there is no
   detection by volume label. `D:\Clients` (a vault's client folder once unlocked as drive D:) is in the
   defaults since 3.5.0.
-- **Local-only folders** (`localOnlyRoots`, *Local-only folders* in the Saga tab, empty by default): more
+- **Local-only folders** (`localOnlyRoots`, *Local-only folders* in the Saga tab's *Settings*, empty by default): more
   folders to index beside Saga's folder, for example `D:\Company` on an unlocked Cryptomator vault. Their
   PDFs are found by words and by meaning like any other, but nothing from them reaches Claude: no text,
   snippet, title, file name or path goes into the planner, ranker or answer requests, whatever the page
@@ -174,7 +177,7 @@ question box, or hides the window when the box is empty.
   "localOnlyRoots": ["D:\\Company"]
   ```
 - **API key:** Windows Credential Manager, generic credential `com.datenwissenschaften.tomo.saga.anthropic`
-  (entered in the Saga tab, or
+  (entered in the Saga tab's *Settings*, or
   `cmdkey /generic:com.datenwissenschaften.tomo.saga.anthropic /user:anthropic /pass`, which asks for
   it). It is never logged and never sent to a page. `ANTHROPIC_API_KEY` in the environment takes
   precedence. Without a key Saga searches the words of the question, without reasons or answers.
@@ -187,9 +190,10 @@ Fumi (文, letter) keeps two inboxes sorted, Fastmail (JMAP) and a personal iClo
 same rules and the same folders, and forwards new company invoices to the accounting service Xolo. It
 replaces `sort_mail.py`. It is rule-based: no mail text goes to Claude or any other AI.
 
-- **When:** every *every … min* (default 10) while the section is on, on *Sort now* in the Mail tab, and on
-  *Sort mail now* in the tray menu. One run at a time. The tab shows the last run per mailbox: what moved (or
-  would move) where, what is left in the inbox, each invoice with its state, and any problem.
+- **When:** every 10 minutes (*Sort every … min*) while the section is on, on *Sort now* in the Mail tab, and on
+  *Sort mail now* in the tray menu. One run at a time. The tab shows the last run per mailbox: how many mails
+  moved (or would move), what is left in the inbox, and any problem. *Settings* lists the folders and each invoice
+  with its state.
 - **Dry run first:** *Move mail* and *Forward invoices to Xolo* both start **off**. While off, a run only
   reports ("would move 120 to Shopping", "would send"): it creates no folders, sets no flags and sends no mail.
   Settings: `fumi` in `settings.json`:
@@ -266,7 +270,7 @@ replaces `sort_mail.py`. It is rule-based: no mail text goes to Claude or any ot
   classified but not moved yet is remembered), so dry runs every 10 minutes stay small.
 - **Logins:** Vaultwarden is the source of truth: the items named in `fumi.toml` (username = the Fastmail
   account or the IMAP user, password = the API token or the app-specific password). Tomo cannot keep the vault
-  unlocked, so *Load logins from Vaultwarden* in the Mail tab runs `bw get item <name>` (needs an unlocked
+  unlocked, so *Load from Vaultwarden* in the Mail tab's *Settings* runs `bw get item <name>` (needs an unlocked
   Bitwarden CLI at that moment: `BW_SESSION`, else `%USERPROFILE%\.bw_session`) and copies both into Windows
   Credential Manager (DPAPI, per user): `com.datenwissenschaften.tomo.fumi.fastmail` and
   `com.datenwissenschaften.tomo.fumi.icloud`, with the account as the user name. Fumi reads only Credential
@@ -289,7 +293,7 @@ polling) and Hako keeps text, links (a single http(s) address), images (as PNG, 
   and clips copied by an app in `hako.excludeApps` (exe names, any case). Hako reads only these marks and the
   owner app before deciding, so a private clip's content is never read.
 - **Caps:** `hako.maxItems` (200) and `hako.maxDays` (30) for unpinned clips; pinned ones stay until unpinned or
-  deleted. *Clear history* in the Clips tab deletes the unpinned clips, *Clear, pinned too* all.
+  deleted. *Clear history* in the Clips tab deletes the unpinned clips, *Clear, pinned too* (*Settings*) all.
 - **At rest:** `%LOCALAPPDATA%\Tomo\hako\`: `history.dat` and one `<id>.dat` per image, each sealed with DPAPI for
   the signed-in Windows account (only that account on this PC opens them). A history that doesn't open (another
   account, a copied disk) is set aside as `history.dat.bad` and Hako starts empty. No network: Hako sends nothing

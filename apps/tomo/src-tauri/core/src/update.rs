@@ -1,5 +1,7 @@
 //! What Tomo says while a new version waits to be installed.
 
+use suite_i18n::tr;
+
 /// A newer version that is ready.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Waiting {
@@ -11,21 +13,30 @@ pub struct Waiting {
 
 impl Waiting {
     pub fn menu(&self) -> String {
-        format!("{} to update to {}", if self.restarts { "Restart" } else { "Quit" }, self.version)
+        if self.restarts {
+            tr!("Restart to update to {version}", version = self.version)
+        } else {
+            tr!("Quit to update to {version}", version = self.version)
+        }
     }
 
     pub fn tip(&self) -> String {
-        let how = if self.restarts { "restart Tomo" } else { "quit Tomo to install it" };
-        format!("{} is ready: {how}", self.version)
+        if self.restarts {
+            tr!("{version} is ready: restart Tomo", version = self.version)
+        } else {
+            tr!("{version} is ready: quit Tomo to install it", version = self.version)
+        }
     }
 
     pub fn text(&self) -> String {
-        let how = if self.restarts {
-            "It installs when Tomo restarts."
+        if self.restarts {
+            tr!("Tomo {version} is ready. It installs when Tomo restarts.", version = self.version)
         } else {
-            "Quit Tomo to install it, then open it again after a minute."
-        };
-        format!("Tomo {} is ready. {how}", self.version)
+            tr!(
+                "Tomo {version} is ready. Quit Tomo to install it, then open it again after a minute.",
+                version = self.version
+            )
+        }
     }
 }
 

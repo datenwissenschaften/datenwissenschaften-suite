@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Mutex;
+use suite_i18n::tr;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -74,7 +75,7 @@ pub fn plan(claude: &Claude, cache: &PlanCache, question: &str, history: &[Turn]
         return Ok(plan.clone());
     }
     let value = claude.json(SYSTEM, &user, schema(), 2048)?;
-    let plan: Plan = serde_json::from_value(value).map_err(|_| "Claude's search plan was incomplete".to_string())?;
+    let plan: Plan = serde_json::from_value(value).map_err(|_| tr!("Claude's search plan was incomplete"))?;
     let mut cached = cache.0.lock().unwrap_or_else(|e| e.into_inner());
     if cached.len() >= CACHED {
         cached.clear();

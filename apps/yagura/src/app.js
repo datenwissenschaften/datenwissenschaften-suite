@@ -3,6 +3,7 @@
 import '@fontsource-variable/inter';
 import './styles.css';
 import { api } from './bridge.js';
+import { t, translatePage } from './i18n.js';
 import { icon } from './icons.js';
 import { h, attempt, refreshAges } from './ui.js';
 import { overview } from './views/overview.js';
@@ -10,12 +11,11 @@ import { alerts } from './views/alerts.js';
 import { servers } from './views/servers.js';
 import { findings } from './views/findings.js';
 import { iso } from './views/iso.js';
-import { register } from './views/register.js';
 import { handbook } from './views/handbook.js';
 import { advisories } from './views/advisories.js';
 import { settings } from './views/settings.js';
 
-const screens = { overview, alerts, servers, findings, iso, register, handbook, advisories, settings };
+const screens = { overview, alerts, servers, findings, iso, handbook, advisories, settings };
 const ctx = { data: null, show, reload };
 let current = 'overview';
 let drawn = '';
@@ -39,7 +39,7 @@ function draw() {
   const book = document.getElementById('book');
   book.hidden = true; // The handbook screen shows it again.
   root.className = '';
-  if (!view && current !== 'settings') return root.replaceChildren(h('p', { class: 'empty' }, 'Reading the evidence folder…'));
+  if (!view && current !== 'settings') return root.replaceChildren(h('p', { class: 'empty' }, t('Reading the evidence folder…')));
   root.replaceChildren(...[screens[current].render(ctx)].flat(Infinity).filter(Boolean));
   root.className = book.hidden ? '' : 'is-handbook';
 }
@@ -57,15 +57,16 @@ function chrome() {
   const { update, view } = ctx.data;
   const button = document.getElementById('btn-update');
   button.hidden = !update;
-  if (update) button.textContent = `${update[1] ? 'Restart' : 'Quit'} to update to ${update[0]}`;
+  if (update) button.textContent = update[1] ? t('Restart to update to {version}', { version: update[0] }) : t('Quit to update to {version}', { version: update[0] });
   const counts = { overview: view?.attention.length, alerts: view?.all.alerts.filter((g) => g.new).length, advisories: view?.advisories.filter((a) => a.new).length };
   for (const b of document.querySelectorAll('#nav button')) b.querySelector('.count').textContent = counts[b.dataset.screen] || '';
 }
 
 function start() {
+  translatePage();
   const nav = document.getElementById('nav');
   Object.entries(screens).forEach(([name, s], i) => {
-    nav.append(h('button', { 'data-screen': name, title: `${s.title} (Ctrl+${i + 1})`, onclick: () => show(name) }, icon(name), h('span', {}, s.title), h('span', { class: 'count' })));
+    nav.append(h('button', { 'data-screen': name, title: t('{screen} (Ctrl+{number})', { screen: s.title, number: i + 1 }), onclick: () => show(name) }, icon(name), h('span', {}, s.title), h('span', { class: 'count' })));
   });
   document.getElementById('btn-update').addEventListener('click', api.updateNow);
   document.getElementById('win-min').addEventListener('click', api.minimize);

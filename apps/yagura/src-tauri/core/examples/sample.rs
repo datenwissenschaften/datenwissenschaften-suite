@@ -5,7 +5,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 use std::path::Path;
 
-pub const STATUS: [&str; 11] = [
+pub const STATUS: [&str; 10] = [
     "hosts",
     "wireguard",
     "mamori-status",
@@ -15,7 +15,6 @@ pub const STATUS: [&str; 11] = [
     "dns",
     "tools",
     "calendar",
-    "ciso",
     "advisories",
 ];
 pub const EVIDENCE: [&str; 6] = ["wazuh", "patching", "uptime", "trivy", "nmap", "nuclei"];
@@ -74,19 +73,6 @@ pub fn healthy(category: &str, now: DateTime<Utc>) -> Value {
         "calendar" => json!({ "deadlines": [{ "name": "www.company.example", "kind": "certificate", "date": day(60), "error": null },
             { "name": "Internal audit", "kind": "isms", "date": day(90), "error": null },
             { "name": "company.example", "kind": "registration", "date": null, "error": null }] }),
-        "ciso" => json!({ "url": "https://register.company.example/", 
-            "assessments": [{ "name": "ISO 27001 internal audit", "framework": "ISO/IEC 27001", "total": 5,
-                "by_result": { "compliant": 2, "partially_compliant": 1, "non_compliant": 1, "not_assessed": 1 } }],
-            "requirements": [
-                { "assessment": "ISO 27001 internal audit", "ref": "A.5.1", "name": "Policies for information security", "result": "compliant", "note": "" },
-                { "assessment": "ISO 27001 internal audit", "ref": "A.5.9", "name": "Inventory of assets", "result": "compliant", "note": "" },
-                { "assessment": "ISO 27001 internal audit", "ref": "A.8.1", "name": "User endpoint devices", "result": "partially_compliant", "note": "One synthetic device is missing." },
-                { "assessment": "ISO 27001 internal audit", "ref": "A.8.13", "name": "Information backup", "result": "not_assessed", "note": "" },
-                { "assessment": "ISO 27001 internal audit", "ref": "A.8.8", "name": "Technical vulnerabilities", "result": "non_compliant", "note": "" }],
-            "risks": [{ "name": "Lost laptop", "current": "Medium", "residual": "Low", "treatment": "mitigate" }],
-            "controls": [{ "name": "Yearly policy review", "status": "active", "due": day(-20) },
-                { "name": "Supplier review", "status": "to_do", "due": day(40) },
-                { "name": "Restore test", "status": "in_progress", "due": day(-5) }] }),
         "advisories" => json!({ "advisories": [] }),
         other => panic!("no such category: {other}"),
     }

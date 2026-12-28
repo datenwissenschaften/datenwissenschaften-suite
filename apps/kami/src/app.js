@@ -2,7 +2,12 @@ import pdfjsLib from './pdfjs-global.js';
 import {
   EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFScriptingManager, PDFViewer,
 } from 'pdfjs-dist/web/pdf_viewer.mjs';
+import { translations } from '../../../shared/i18n.js';
+import de from '../de.json';
 import { api } from './bridge.js';
+
+const { t, translatePage } = translations(de);
+translatePage();
 
 const $ = (id) => document.getElementById(id);
 const ASSETS = new URL('./pdfjs/', location.href).href;
@@ -54,7 +59,7 @@ function updateTitle() {
   $('dirty-dot').hidden = !state.dirty;
   document.title = name ? `${name} — Kami` : 'Kami'; // also names the print job
   api.setTitle(name ? `${state.dirty ? '• ' : ''}${name} — Kami` : 'Kami');
-  $('doc-title').title = state.kind === 'image' ? `${image.w} × ${image.h} pixels` : '';
+  $('doc-title').title = state.kind === 'image' ? t('{width} × {height} pixels', { width: image.w, height: image.h }) : '';
   document.body.classList.toggle('has-doc', !!state.kind);
   document.body.classList.toggle('is-image', state.kind === 'image');
 }
@@ -100,7 +105,7 @@ async function closeDocument() {
 function askPassword(incorrect) {
   const dlg = $('password-dialog');
   const input = $('password-input');
-  $('password-reason').textContent = incorrect ? 'That password is not correct. Try again.' : 'This document is protected.';
+  $('password-reason').textContent = incorrect ? t('That password is not correct. Try again.') : t('This document is protected.');
   input.value = '';
   dlg.returnValue = '';
   showLoading(false);
@@ -151,7 +156,7 @@ async function openFile(file) {
     updateTitle();
     container.focus();
   } catch (err) {
-    if (!cancelled) toast(`Couldn't open ${basename(file)}: ${errText(err)}`, true);
+    if (!cancelled) toast(t("Couldn't open {name}: {error}", { name: basename(file), error: errText(err) }), true);
     if (!state.doc) { state.file = null; state.kind = null; updateTitle(); loadRecent(); }
     api.setFile(state.file);
   } finally {
@@ -198,7 +203,7 @@ async function save(as = false) {
     target = await api.saveDialog(state.file);
     if (!target) return false;
   } else if (!state.dirty) {
-    toast('No changes to save');
+    toast(t('No changes to save'));
     return true;
   }
   try {
@@ -208,10 +213,10 @@ async function save(as = false) {
     doc.annotationStorage.resetModified();
     setDirty(false);
     updateTitle();
-    toast(`Saved ${basename(target)}`);
+    toast(t('Saved {name}', { name: basename(target) }));
     return true;
   } catch (err) {
-    toast(`Couldn't save: ${errText(err)}`, true);
+    toast(t("Couldn't save: {error}", { error: errText(err) }), true);
     return false;
   }
 }
@@ -256,9 +261,8 @@ function updatePrintSelection() {
   for (const p of printUi.pages) p.el.classList.toggle('excluded', !sel?.has(p.n));
   const count = sel ? sel.size : 0;
   const copies = printCopies();
-  $('print-summary').textContent = count
-    ? `${count} ${count === 1 ? 'page' : 'pages'}${copies > 1 ? ` × ${copies} copies` : ''}`
-    : 'No pages selected';
+  const pages = count === 1 ? t('1 page') : t('{count} pages', { count });
+  $('print-summary').textContent = !count ? t('No pages selected') : copies > 1 ? t('{pages} × {copies} copies', { pages, copies }) : pages;
   $('print-go').disabled = !count || !$('print-printer').value;
 }
 
@@ -305,7 +309,7 @@ async function openPrint() {
   const dlg = $('print-dialog');
   if (!state.kind || dlg.open || printUi.printing) return;
   if (doc?.isPureXfa) {
-    toast('Printing this kind of form (XFA) is not supported, use Adobe Reader.', true);
+    toast(t('Printing this kind of form (XFA) is not supported, use Adobe Reader.'), true);
     return;
   }
   releasePrint();
@@ -345,11 +349,11 @@ async function openPrint() {
   $('print-copies').value = '1';
   $('print-pages').value = 'all';
   $('print-range').value = '';
-  $('print-go').textContent = 'Print';
+  $('print-go').textContent = t('Print');
   updatePrintSelection();
   dlg.showModal();
   $('print-go').focus();
-  if (!isImg) renderPrintPages(token).catch((err) => toast(`Couldn't prepare the pages: ${errText(err)}`, true));
+  if (!isImg) renderPrintPages(token).catch((err) => toast(t("Couldn't prepare the pages: {error}", { error: errText(err) }), true));
 }
 
 async function doPrint(systemDialog = false) {
@@ -357,7 +361,7 @@ async function doPrint(systemDialog = false) {
   if (!sel || printUi.printing) return;
   const chosen = printUi.pages.filter((p) => sel.has(p.n));
   printUi.printing = true;
-  $('print-go').textContent = 'Preparing…';
+  $('print-go').textContent = t('Preparing…');
   $('print-go').disabled = true;
   try {
     await Promise.all(chosen.map((p) => p.ready));
@@ -388,10 +392,10 @@ async function doPrint(systemDialog = false) {
     });
     // The Windows dialog returns at once and prints later: keep the pages until it is done.
     if (systemDialog) await new Promise((r) => window.addEventListener('afterprint', r, { once: true }));
-    if (ok && !systemDialog) toast(`Sent to ${printerLabel}`);
-    else if (!ok && reason && !/cancel/i.test(reason)) toast(`Printing failed: ${reason}`, true);
+    if (ok && !systemDialog) toast(t('Sent to {printer}', { printer: printerLabel }));
+    else if (!ok && reason && !/cancel/i.test(reason)) toast(t('Printing failed: {error}', { error: reason }), true);
   } catch (err) {
-    toast(`Printing failed: ${errText(err)}`, true);
+    toast(t('Printing failed: {error}', { error: errText(err) }), true);
   } finally {
     printUi.printing = false;
     if (!$('print-dialog').open) releasePrint();
@@ -419,7 +423,7 @@ $('print-dialog').addEventListener('keydown', (e) => {
 // Closing with unsaved form values asks first (the native side leaves the decision to the page).
 function askSaveChanges() {
   const dlg = $('close-dialog');
-  $('close-title').textContent = `Save your changes to ${basename(state.file || 'this document')}?`;
+  $('close-title').textContent = t('Save your changes to {name}?', { name: state.file ? basename(state.file) : t('this document') });
   dlg.returnValue = '';
   dlg.showModal();
   dlg.querySelector('button.primary').focus();
@@ -493,7 +497,7 @@ async function openImage(file, { relist = true } = {}) {
     url = URL.createObjectURL(new Blob([data], { type: IMAGE_TYPES[extOf(file)] }));
     const probe = new Image();
     probe.src = url;
-    await probe.decode().catch(() => { throw new Error('the image could not be decoded'); });
+    await probe.decode().catch(() => { throw new Error(t('the image could not be decoded')); });
     if (token !== image.token) { URL.revokeObjectURL(url); return false; } // a newer image won
     await closeDocument();
     $('outline').hidden = true;
@@ -517,7 +521,7 @@ async function openImage(file, { relist = true } = {}) {
   } catch (err) {
     if (url) URL.revokeObjectURL(url);
     if (token !== image.token) return false;
-    toast(`Couldn't open ${basename(file)}: ${errText(err)}`, true);
+    toast(t("Couldn't open {name}: {error}", { name: basename(file), error: errText(err) }), true);
     if (!state.kind) { state.file = null; updateTitle(); loadRecent(); }
     api.setFile(state.file);
     return false;
@@ -587,7 +591,7 @@ async function loadOutline(doc) {
     for (const item of items) {
       const li = document.createElement('li');
       const btn = document.createElement('button');
-      btn.textContent = item.title || '(untitled)';
+      btn.textContent = item.title || t('(untitled)');
       btn.title = item.title || '';
       if (item.bold) btn.style.fontWeight = '600';
       if (item.italic) btn.style.fontStyle = 'italic';
@@ -643,13 +647,13 @@ function closeFind() {
 }
 
 eventBus.on('updatefindmatchescount', ({ matchesCount: { current, total } }) => {
-  $('find-count').textContent = total ? `${current} of ${total}` : '';
+  $('find-count').textContent = total ? t('{current} of {total}', { current, total }) : '';
 });
 eventBus.on('updatefindcontrolstate', ({ state: s, matchesCount }) => {
   const none = s === FindState.NOT_FOUND && $('find-input').value;
   $('findbar').classList.toggle('notfound', !!none);
-  if (none) $('find-count').textContent = 'No results';
-  else if (matchesCount?.total) $('find-count').textContent = `${matchesCount.current} of ${matchesCount.total}`;
+  if (none) $('find-count').textContent = t('No results');
+  else if (matchesCount?.total) $('find-count').textContent = t('{current} of {total}', matchesCount);
 });
 $('find-input').addEventListener('input', () => find());
 $('find-input').addEventListener('keydown', (e) => {
@@ -785,7 +789,7 @@ document.addEventListener('contextmenu', (e) => {
 async function syncWindowState() {
   const max = await api.isMaximized();
   $('win-max').querySelector('use').setAttribute('href', max ? '#c-restore' : '#c-max');
-  $('win-max').title = max ? 'Restore' : 'Maximize';
+  $('win-max').title = max ? t('Restore') : t('Maximize');
 }
 $('win-min').addEventListener('click', () => api.minimize());
 $('win-max').addEventListener('click', () => api.toggleMaximize());

@@ -1,16 +1,18 @@
 //! The one error type. `Invalid` messages break a rule and are shown to the user as they are.
 
+use suite_i18n::tr;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
     Invalid(String),
-    #[error("{path} was written by a newer Toki (data format {found}, this Toki knows {known}). Update Toki to open it.")]
+    #[error("{}", tr!("{path} was written by a newer Toki (data format {found}, this Toki knows {known}). Update Toki to open it.", path = path, found = found, known = known))]
     NewerSchema { path: String, found: i64, known: i64 },
-    #[error("{path} is not a Toki data file")]
+    #[error("{}", tr!("{path} is not a Toki data file", path = path))]
     Foreign { path: String },
-    #[error("{path} could not be opened: {reason}")]
+    #[error("{}", tr!("{path} could not be opened: {reason}", path = path, reason = reason))]
     Open { path: String, reason: String },
-    #[error("the data file could not be read or written: {0}")]
+    #[error("{}", tr!("the data file could not be read or written: {error}", error = .0))]
     Db(#[from] rusqlite::Error),
 }
 

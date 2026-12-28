@@ -8,6 +8,7 @@ use crate::settings::Settings;
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
+use suite_i18n::tr;
 
 const DEADLINE_DAYS: i64 = 30;
 const ALERT_LEVEL: u64 = 10;
@@ -141,7 +142,6 @@ pub struct View {
     pub scope: Vec<Scoped>,
     pub wazuh: Vec<Row<Totals>>,
     pub advisories: Vec<Row<NewAdvisory>>,
-    pub register: Vec<Row<Register>>,
     pub handbook: Option<Handbook>,
 }
 
@@ -149,7 +149,7 @@ pub fn view(snapshot: &Snapshot, handbook: Option<Handbook>, settings: &Settings
     let in_scope = |name: &str| settings.in_scope.iter().any(|s| same(s, name));
     let all = sections(snapshot, settings, seen, now, |_| true);
     let iso = sections(snapshot, settings, seen, now, in_scope);
-    let (mut wazuh, mut advisories, mut register) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut wazuh, mut advisories) = (Vec::new(), Vec::new());
     for (status, stale) in statuses(snapshot, settings, now) {
         let at = status.received_at;
         match &status.facts {
@@ -174,11 +174,6 @@ pub fn view(snapshot: &Snapshot, handbook: Option<Handbook>, settings: &Settings
                     },
                 }
             })),
-            Facts::Ciso(r) => register.push(Row {
-                at,
-                stale,
-                data: open_first(r, now.date_naive()),
-            }),
             _ => {}
         }
     }
@@ -195,7 +190,6 @@ pub fn view(snapshot: &Snapshot, handbook: Option<Handbook>, settings: &Settings
         iso,
         wazuh,
         advisories,
-        register,
         handbook,
     };
     view.attention = attention(&view, snapshot.error.as_deref(), now);
@@ -289,7 +283,7 @@ fn sections(snapshot: &Snapshot, settings: &Settings, seen: &Seen, now: DateTime
                 }));
                 s.rules.extend(rows(&w.rules, at, stale, |r| r.agents.keys().any(|a| keep(a))));
             }
-            Facts::Ciso(_) | Facts::Advisories(_) => {}
+            Facts::Advisories(_) => {}
         }
     }
     s.alerts = group(alerts.into_iter(), seen);
@@ -350,36 +344,6 @@ fn names(all: &Sections) -> Vec<&str> {
     names
 }
 
-/// Open requirements first (the worst result on top), overdue controls first, then by due date.
-fn open_first(register: &Register, today: NaiveDate) -> Register {
-    let mut r = register.clone();
-    let rank = |result: &str| match result.to_ascii_lowercase().replace([' ', '-'], "_").as_str() {
-        "non_compliant" => 0,
-        "partially_compliant" => 1,
-        "compliant" => 4,
-        "not_applicable" => 5,
-        // Not assessed, and any result Yagura doesn't know.
-        _ => 2,
-    };
-    for q in &mut r.requirements {
-        q.open = rank(&q.result) < 4;
-    }
-    r.requirements.sort_by_key(|q| rank(&q.result));
-    for c in &mut r.controls {
-        let done = matches!(c.status.to_ascii_lowercase().as_str(), "active" | "deprecated");
-        c.overdue = !done && c.due.is_some_and(|due| due < today);
-    }
-    r.controls.sort_by_key(|c| {
-        (
-            !c.overdue,
-            matches!(c.status.to_ascii_lowercase().as_str(), "active" | "deprecated"),
-            c.due.is_none(),
-            c.due,
-        )
-    });
-    r
-}
-
 /// Every expected or present category and how it is doing.
 fn sources(snapshot: &Snapshot, settings: &Settings, now: DateTime<Utc>) -> Vec<Source> {
     if snapshot.error.is_some() {
@@ -405,12 +369,12 @@ fn sources(snapshot: &Snapshot, settings: &Settings, now: DateTime<Utc>) -> Vec<
             .filter_map(|e| Some(format!("{}: {}", e.place.file(), e.content.as_ref().err()?)))
             .collect();
         if let Some(first) = unreadable.first() {
-            let more = if unreadable.len() > 1 {
-                format!(" (and {} more)", unreadable.len() - 1)
+            let detail = if unreadable.len() > 1 {
+                tr!("{file} (and {count} more)", file = first, count = unreadable.len() - 1)
             } else {
-                String::new()
+                first.clone()
             };
-            found.push(source(State::Unreadable, "", None, format!("{first}{more}")));
+            found.push(source(State::Unreadable, "", None, detail));
         }
         for entry in &entries {
             if let Ok(Content::Status(s)) = entry.content.as_deref() {
@@ -419,13 +383,22 @@ fn sources(snapshot: &Snapshot, settings: &Settings, now: DateTime<Utc>) -> Vec<
         }
         if let Some(latest) = key.strip_prefix("evidence/").and_then(|c| days.get(c)).map(|d| d[0]) {
             let state = evidence_state(latest, &key, settings, now);
-            found.push(source(state, "", Some(latest.received_at), format!("dated {}", latest.date)));
+            found.push(source(state, "", Some(latest.received_at), tr!("dated {date}", date = latest.date)));
         }
         if entries.is_empty() && hours > 0 {
             found.push(source(State::Missing, "", None, String::new()));
         }
     }
     found
+}
+
+/// The states a host or monitor needs attention in; any other word stays as the evidence has it.
+fn state_word(status: &str) -> String {
+    match status {
+        "down" => tr!("down"),
+        "pending" => tr!("pending"),
+        other => other.into(),
+    }
 }
 
 fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec<Attention> {
@@ -441,33 +414,38 @@ fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec
     };
     use Level::{Bad, Info, Warn};
     if let Some(e) = folder_error {
-        add(Bad, "settings", None, "The evidence folder can't be read".into(), e);
+        add(Bad, "settings", None, tr!("The evidence folder can't be read"), e);
     }
     for s in &view.sources {
         let name = if s.host.is_empty() {
             s.key.clone()
         } else {
-            format!("{} of {}", s.key, s.host)
+            tr!("{category} of {host}", category = s.key, host = s.host)
         };
         let text = match s.state {
             State::Fresh => continue,
             // Evidence is written when there is something new, so old evidence doesn't prove a dead collector.
-            State::Late if s.key.starts_with("evidence/") => format!("{name} is old"),
-            State::Late => format!("{name} is late"),
-            State::Future => format!("{name} is dated in the future"),
-            State::Missing => format!("{name} is missing"),
-            State::Unreadable => format!("{name} can't be read"),
+            State::Late if s.key.starts_with("evidence/") => tr!("{name} is old", name = name),
+            State::Late => tr!("{name} is late", name = name),
+            State::Future => tr!("{name} is dated in the future", name = name),
+            State::Missing => tr!("{name} is missing", name = name),
+            State::Unreadable => tr!("{name} can't be read", name = name),
         };
         add(Warn, "overview", s.at, text, &s.detail);
     }
     for g in view.all.alerts.iter().filter(|g| g.new > 0 && g.level >= ALERT_LEVEL) {
-        let times = if g.new > 1 { format!(" ({} times)", g.new) } else { String::new() };
+        let alert = tr!("{alert} on {agent}", alert = g.description, agent = g.agent);
+        let text = if g.new > 1 {
+            tr!("{alert} ({count} times)", alert = alert, count = g.new)
+        } else {
+            alert
+        };
         add(
             Bad,
             "alerts",
             Some(g.newest),
-            format!("{} on {}{times}", g.description, g.agent),
-            &format!("Level {}, rule {}", g.level, g.rule),
+            text,
+            &tr!("Level {level}, rule {rule}", level = g.level, rule = g.rule),
         );
     }
     for r in &view.all.findings {
@@ -475,29 +453,55 @@ fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec
         if critical > 0 {
             // Without the count it is unknown whether there is a fix, which is not the same as none.
             let fix = match r.data.counts.get("critical_fixable") {
-                Some(0) => "no fix yet".into(),
-                Some(n) => format!("{n} with a fix"),
+                Some(0) => tr!("no fix yet"),
+                Some(n) => tr!("{count} with a fix", count = n),
                 None => String::new(),
             };
-            add(Bad, "findings", Some(r.at), format!("{}: {critical} critical", r.data.category), &fix);
+            add(
+                Bad,
+                "findings",
+                Some(r.at),
+                tr!("{category}: {count} critical", category = r.data.category, count = critical),
+                &fix,
+            );
         }
     }
     let today = now.date_naive();
     for r in &view.all.deadlines {
         let what = format!("{}: {}", r.data.name, r.data.kind);
         if let Some(e) = &r.data.error {
-            add(Warn, "overview", Some(r.at), format!("{what} can't be checked"), e);
+            add(Warn, "overview", Some(r.at), tr!("{what} can't be checked", what = what), e);
         } else if let Some(date) = r.data.date {
             match (date - today).num_days() {
-                days if days < 0 => add(Bad, "overview", Some(r.at), format!("{what} overdue"), &format!("since {date}")),
-                days if days <= DEADLINE_DAYS => add(Warn, "overview", Some(r.at), format!("{what} in {days} days"), &format!("on {date}")),
+                days if days < 0 => add(
+                    Bad,
+                    "overview",
+                    Some(r.at),
+                    tr!("{what} overdue", what = what),
+                    &tr!("since {date}", date = date),
+                ),
+                days if days <= DEADLINE_DAYS => {
+                    // A text of its own because German has a singular here.
+                    let text = if days == 1 {
+                        tr!("{what} in 1 days", what = what)
+                    } else {
+                        tr!("{what} in {count} days", what = what, count = days)
+                    };
+                    add(Warn, "overview", Some(r.at), text, &tr!("on {date}", date = date))
+                }
                 _ => {}
             }
         }
     }
     for r in &view.all.hosts {
         if !matches!(r.data.status.as_str(), "up" | "paused") {
-            add(Bad, "servers", Some(r.at), format!("{} is {}", r.data.name, r.data.status), "");
+            add(
+                Bad,
+                "servers",
+                Some(r.at),
+                tr!("{name} is {state}", name = r.data.name, state = state_word(&r.data.status)),
+                "",
+            );
         }
     }
     for r in &view.all.monitors {
@@ -506,35 +510,45 @@ fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec
                 Bad,
                 "servers",
                 Some(r.at),
-                format!("{} is {}", r.data.name, r.data.status),
+                tr!("{name} is {state}", name = r.data.name, state = state_word(&r.data.status)),
                 r.data.domain.as_deref().unwrap_or(""),
             );
         }
     }
     for r in view.all.tools.iter().filter(|r| !r.data.up) {
-        add(Bad, "servers", Some(r.at), format!("{} is down", r.data.name), &r.data.url);
+        add(
+            Bad,
+            "servers",
+            Some(r.at),
+            tr!("{name} is {state}", name = r.data.name, state = tr!("down")),
+            &r.data.url,
+        );
     }
     for r in &view.all.mamori {
         let (host, updates) = (&r.data.host, r.data.security_updates);
         let text = match (updates > 0, r.data.reboot_required) {
-            (true, true) => format!("{host}: {updates} security updates, and it needs a reboot"),
-            (true, false) => format!("{host}: {updates} security updates"),
-            (false, true) => format!("{host} needs a reboot"),
+            (true, true) => tr!("{host}: {count} security updates, and it needs a reboot", host = host, count = updates),
+            (true, false) => tr!("{host}: {count} security updates", host = host, count = updates),
+            (false, true) => tr!("{host} needs a reboot", host = host),
             (false, false) => continue,
         };
         add(Warn, "servers", Some(r.at), text, "");
     }
     let new = view.advisories.iter().filter(|r| r.data.new).count();
     if new > 0 {
-        let plural = if new > 1 { "advisories" } else { "advisory" };
-        add(Info, "advisories", view.advisories.first().map(|r| r.at), format!("{new} new {plural}"), "");
+        let text = if new > 1 {
+            tr!("{count} new advisories", count = new)
+        } else {
+            tr!("1 new advisory")
+        };
+        add(Info, "advisories", view.advisories.first().map(|r| r.at), text, "");
     }
     if let Some(book) = &view.handbook {
         if let Some(e) = [&book.error, &book.build_error, &book.sources_error].into_iter().flatten().next() {
-            add(Warn, "handbook", None, "The ISMS handbook needs a look".into(), e);
+            add(Warn, "handbook", None, tr!("The ISMS handbook needs a look"), e);
         } else if book.newer_count > 0 {
-            let detail = format!("{} newer source files, such as {}", book.newer_count, book.newer[0]);
-            add(Warn, "handbook", book.built_at, "The ISMS handbook is older than its sources".into(), &detail);
+            let detail = tr!("{count} newer source files, such as {file}", count = book.newer_count, file = book.newer[0]);
+            add(Warn, "handbook", book.built_at, tr!("The ISMS handbook is older than its sources"), &detail);
         }
     }
     found.sort_by_key(|a| a.level);

@@ -2,6 +2,7 @@
 
 use crate::error::invalid;
 use crate::Result;
+use suite_i18n::tr;
 
 /// The most one entry, and one day, may hold: 24 h.
 pub const QUARTERS_PER_DAY: u32 = 96;
@@ -11,7 +12,7 @@ const MAX_BUDGET_QUARTERS: u32 = 400_000;
 
 /// Parses `1:30`, `1.5`, `1,5`, `90m` or `2` into quarter hours, at most 24 h.
 pub fn parse(text: &str) -> Result<u32> {
-    parse_up_to(text, QUARTERS_PER_DAY, "more than 24 hours")
+    parse_up_to(text, QUARTERS_PER_DAY, |text| tr!("\"{text}\" is more than 24 hours", text = text))
 }
 
 /// Hours typed for an entry: like [`parse`], but blank or zero mean 0, which removes it.
@@ -25,7 +26,7 @@ pub fn parse_entry(text: &str) -> Result<u32> {
 
 /// Like [`parse`], without the 24 h cap: for budgets.
 pub fn parse_budget(text: &str) -> Result<u32> {
-    parse_up_to(text, MAX_BUDGET_QUARTERS, "more than 100000 hours")
+    parse_up_to(text, MAX_BUDGET_QUARTERS, |text| tr!("\"{text}\" is more than 100000 hours", text = text))
 }
 
 /// Quarter hours as hours with two decimals: 6 → `1.50`.
@@ -33,18 +34,23 @@ pub fn hours(quarters: u32) -> String {
     format!("{}.{:02}", quarters / 4, quarters % 4 * 25)
 }
 
-fn parse_up_to(text: &str, max: u32, too_much: &str) -> Result<u32> {
+/// Hours inside a message, with the decimal sign of the user's language; reports and fields use [`hours`].
+pub(crate) fn shown_hours(quarters: u32) -> String {
+    hours(quarters).replace('.', &tr!("."))
+}
+
+fn parse_up_to(text: &str, max: u32, too_much: impl Fn(&str) -> String) -> Result<u32> {
     let text = text.trim();
     let Some((num, den)) = as_quarters(text) else {
-        return invalid(format!("\"{text}\" is not a duration: write 1:30, 1.5, 90m or 2"));
+        return invalid(tr!("\"{text}\" is not a duration: write 1:30, 1.5, 90m or 2", text = text));
     };
     if num % den != 0 {
-        return invalid(format!("\"{text}\" is not a whole quarter hour (0:15)"));
+        return invalid(tr!("\"{text}\" is not a whole quarter hour (0:15)", text = text));
     }
     match u32::try_from(num / den) {
-        Ok(0) => invalid(format!("\"{text}\": hours must be more than zero")),
+        Ok(0) => invalid(tr!("\"{text}\": hours must be more than zero", text = text)),
         Ok(quarters) if quarters <= max => Ok(quarters),
-        _ => invalid(format!("\"{text}\" is {too_much}")),
+        _ => invalid(too_much(text)),
     }
 }
 

@@ -2,6 +2,7 @@
 //! warns (it never deletes anything) when free space gets low or drops fast.
 
 use std::collections::{HashMap, VecDeque};
+use suite_i18n::tr;
 
 pub const GB: u64 = 1024 * 1024 * 1024;
 const LOW_FREE: u64 = 30 * GB;
@@ -25,16 +26,16 @@ impl DiskWatch {
             self.samples.pop_front();
         }
         let drop = self.samples.iter().map(|(_, f)| *f).max().unwrap_or(free) - free;
-        let gb = |bytes: u64| bytes as f64 / GB as f64;
+        let gb = |bytes: u64| format!("{:.0}", bytes as f64 / GB as f64);
         let (kind, text) = if drop >= FAST_DROP {
-            let text = format!(
-                "C: lost {:.0} GB in the last few minutes, {:.0} GB left. Something is filling the disk (in WSL: check ~ and the size of ext4.vhdx).",
-                gb(drop),
-                gb(free)
+            let text = tr!(
+                "C: lost {lost} GB in the last few minutes, {left} GB left. Something is filling the disk (in WSL: check ~ and the size of ext4.vhdx).",
+                lost = gb(drop),
+                left = gb(free)
             );
             ("fast", text)
         } else if free < LOW_FREE {
-            ("low", format!("Only {:.0} GB free on C:.", gb(free)))
+            ("low", tr!("Only {free} GB free on C:.", free = gb(free)))
         } else {
             return None;
         };

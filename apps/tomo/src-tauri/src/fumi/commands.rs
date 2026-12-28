@@ -4,6 +4,7 @@ use super::logins::{self, Stored};
 use super::{rules, rules_file, run_now, sent_log_file, Status};
 use crate::state::{self, lock, Tomo};
 use serde::Serialize;
+use suite_i18n::tr;
 use tauri::{AppHandle, State};
 use tomo_core::settings::FumiSettings;
 
@@ -43,7 +44,7 @@ pub fn fumi_overview(handle: AppHandle, tomo: State<Tomo>) -> Overview {
 #[tauri::command]
 pub fn fumi_settings_set(handle: AppHandle, interval_minutes: u32, sort_mail: bool, forward_invoices: bool) -> Res<()> {
     if interval_minutes == 0 {
-        return Err("Fumi runs at most every minute.".into());
+        return Err(tr!("Fumi runs at most every minute."));
     }
     state::set_fumi(
         &handle,

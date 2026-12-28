@@ -7,6 +7,7 @@ use super::sentlog::{sha256, SentLog};
 use super::{invoice_pdfs, rfc3339, Rules};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use suite_i18n::tr;
 
 /// How far back forwarding looks (and never before `xolo.since`), so a run stays small as mail piles up.
 pub const LOOKBACK: i64 = 45 * 86_400;
@@ -15,7 +16,7 @@ pub const LOOKBACK: i64 = 45 * 86_400;
 /// copies were made, and the next run copied them again.
 const BATCH: usize = 100;
 
-/// How a sorting problem starts in the report; Tomo's log shows these in full.
+/// How a sorting problem starts in the report; Tomo's log shows these in full and the Mail tab translates it.
 pub const SORTING_STOPPED: &str = "Sorting stopped: ";
 
 #[derive(Clone, Debug, Default)]
@@ -118,7 +119,7 @@ pub struct Forward {
     pub vendor: String,
     /// The PDF names, or "mail body".
     pub parts: Vec<String>,
-    /// "sent", "would send", "already sent", "failed" or "held: <reason>".
+    /// "sent", "would send", "already sent", "failed" or "held: <reason>"; the Mail tab translates them.
     pub state: String,
 }
 
@@ -271,7 +272,8 @@ fn forward(
             r.forwards.push(item);
             if opts.forward {
                 if let Err(e) = mb.mark(&h.id) {
-                    r.errors.push(format!("Could not mark the duplicate {}: {e}", h.subject));
+                    r.errors
+                        .push(tr!("Could not mark the duplicate {subject}: {error}", subject = h.subject, error = e));
                 }
             }
             continue;
@@ -283,14 +285,19 @@ fn forward(
             continue;
         }
         let Some(sender) = out.as_deref_mut() else {
-            r.errors.push(format!("{}: Fastmail is not available to send it", h.subject));
+            r.errors.push(tr!("{subject}: Fastmail is not available to send it", subject = h.subject));
             continue;
         };
         let pdf_parts: Vec<_> = pdfs.into_iter().cloned().collect();
         if let Err(e) = sender.send(xolo, &d.vendor, &h, &pdf_parts, body) {
             item.state = "failed".into();
             r.forwards.push(item);
-            r.errors.push(format!("Could not send “{}” from {} to Xolo: {e}", h.subject, h.from));
+            r.errors.push(tr!(
+                "Could not send “{subject}” from {sender} to Xolo: {error}",
+                subject = h.subject,
+                sender = h.from,
+                error = e
+            ));
             continue;
         }
         for x in &hashes {
@@ -301,11 +308,13 @@ fn forward(
         item.state = "sent".into();
         r.forwards.push(item);
         if let Err(e) = mb.mark(&h.id) {
-            return Err(format!(
-                "Sent “{}” from {} ({date}) to Xolo but could not mark it in {}: {e}. Fumi stopped; the sent-log keeps it from going twice.",
-                h.subject,
-                h.from,
-                mb.name()
+            return Err(tr!(
+                "Sent “{subject}” from {sender} ({date}) to Xolo but could not mark it in {mailbox}: {error}. Fumi stopped; the sent-log keeps it from going twice.",
+                subject = h.subject,
+                sender = h.from,
+                date = date,
+                mailbox = mb.name(),
+                error = e
             ));
         }
     }

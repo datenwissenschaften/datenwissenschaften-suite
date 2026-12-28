@@ -12,7 +12,7 @@ pub use config::{invoice_pdfs, Decision, How, Rules};
 pub use run::{run, BoxReport, Content, Forward, Header, Mailbox, Memory, Options, Outbox, Part, Report, SORTING_STOPPED};
 pub use sentlog::SentLog;
 
-/// What a refused login shows: the runtime copy in Credential Manager is stale.
+/// What a refused login shows (translated by the Mail tab, which looks for it): the runtime copy in Credential Manager is stale.
 pub const LOGIN_FAILED: &str = "login failed – reload from Vaultwarden";
 
 /// `YYYY-MM-DD` (UTC midnight) or a full RFC 3339 time as a Unix time.

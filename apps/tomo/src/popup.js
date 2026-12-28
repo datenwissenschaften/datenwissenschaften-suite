@@ -1,11 +1,18 @@
 // The pop-up: one tab per section (Mail is Fumi, Clips is Hako). Each tab starts with its switch; while a section is off
-// (test mode) the old tool stays in charge and Tomo only shows readings.
+// (test mode) the old tool stays in charge and Tomo only shows readings. First the state in one line and the daily actions;
+// everything else waits in the closed "Settings".
 
 import { invoke } from '@tauri-apps/api/core';
+import { locale, translations } from '../../../shared/i18n.js';
+import de from '../de.json';
 import './styles.css';
 
-const TIERS = { quiet: 'Quiet', balanced: 'Balanced', performance: 'Performance' };
-const FAN_PROFILE = { 0: 'Standard', 1: 'Performance', 2: 'Whisper' };
+const { t, translatePage } = translations(de);
+translatePage();
+
+const TIERS = { quiet: t('Quiet'), balanced: t('Balanced'), performance: t('Performance') };
+// A forward's state comes from Rust, where code compares it; only what is shown is translated.
+const STATES = { sent: t('sent'), 'would send': t('would send'), 'already sent': t('already sent'), failed: t('failed') };
 let tab = 'fan';
 let data = null;
 
@@ -16,9 +23,19 @@ function el(tag, attrs = {}, ...children) {
     if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
     else if (v !== false && v != null) node.setAttribute(k, v === true ? '' : v);
   }
-  node.append(...children.flat().filter((c) => c != null && c !== false));
+  node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
   return node;
 }
+
+/** A mail problem as shown: its fixed parts are translated. */
+const problem = (e) => e.replace(/^Sorting stopped: /, () => t('Sorting stopped: '))
+  .replace('login failed – reload from Vaultwarden', () => t('login failed – reload from Vaultwarden'));
+
+/** Rust's `2026-12-28 10:05:00` (local time) as "28 Dec, 10:05". */
+const when = (time) => new Date(time.replace(' ', 'T')).toLocaleString(locale('en-GB'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** A shortcut as a tooltip. */
+const keys = (key) => t('Ctrl+Alt+{key}', { key });
+const state = (...parts) => el('p', { class: 'state' }, parts.filter(Boolean).join(' · '));
 
 const kv = (label, value, attrs = {}) => el('div', { class: 'kv' }, el('span', {}, label), el('span', attrs, value ?? '–'));
 
@@ -31,48 +48,47 @@ function showError(e) {
 /** Runs a command, then refreshes; errors show at the top. */
 const run = (cmd, args) => invoke(cmd, args).then(() => (showError(''), refresh()), showError);
 
+// The tabs whose settings are open; they stay open when a refresh rebuilds the tab.
+const opened = new Set();
+function settings(...children) {
+  const name = tab;
+  return el('details', { open: opened.has(name), ontoggle: (e) => (e.target.open ? opened.add(name) : opened.delete(name)) },
+    el('summary', {}, t('Settings')), children);
+}
+
 function sectionSwitch(name, label, oldTool) {
   const on = data.sections[name];
-  const off = oldTool ? `Off (test mode): ${oldTool} stays in charge.` : 'Off.';
   return el('div', { class: 'switch' },
-    el('div', {}, el('strong', {}, label), el('small', {}, on ? 'On: Tomo is in charge.' : off)),
-    el('button', { class: `toggle${on ? ' on' : ''}`, title: on ? 'Switch off' : 'Switch on', onclick: () => run('section_set', { name, on: !on }) }));
+    el('div', {}, el('strong', {}, label), !on && oldTool && el('small', {}, t('Off (test mode): {tool} stays in charge.', { tool: oldTool }))),
+    el('button', { class: `toggle${on ? ' on' : ''}`, title: on ? t('Switch off') : t('Switch on'), onclick: () => run('section_set', { name, on: !on }) }));
 }
 
-function fanOff() {
-  const t = data.telemetry;
-  return el('div', { class: 'card' },
-    kv('Bridge', t ? 'running' : 'not running'),
-    t && kv('Fan profile', FAN_PROFILE[t.policy] ?? t.policy),
-    t && kv('CPU fan', t.cpu_fan != null ? `${t.cpu_fan.toLocaleString()} rpm` : null),
-    t && kv('GPU fan', t.gpu_fan != null ? `${t.gpu_fan.toLocaleString()} rpm` : null),
-    t && kv('Temperature (ACPI)', t.temp != null ? `${Math.round(t.temp)} °C` : null));
+function fanState(load, fan, temp) {
+  return state(
+    load != null && t('CPU {load}%', { load }),
+    fan != null ? t('{n} rpm', { n: fan.toLocaleString() }) : t('bridge not running'),
+    temp != null && `${Math.round(temp)} °C`,
+  );
 }
 
-function fanOn(s) {
+function fan() {
+  const s = data.shizuka;
+  const top = sectionSwitch('shizuka', 'Shizuka', 'Shizuka');
+  if (!s) return [top, fanState(null, data.telemetry?.cpu_fan, data.telemetry?.temp)];
   const send = (name, value) => run('shizuka_send', { name, value });
-  const sub = s.mode !== 'auto' ? 'Fixed mode · Auto is off' : s.held ? 'Auto · holding your last choice' : `Auto · score ${s.score.toFixed(2)}`;
-  const learned = s.learned.map(([k, v]) => `${k.split(':')[1]} ${v >= 0 ? '+' : ''}${v.toFixed(2)}`).join(', ');
-  const b = s.bias || {};
   return [
+    top,
     el('div', { class: 'tier' }, el('span', { class: 'dot', style: `background: var(--${s.tier})` }), TIERS[s.tier]),
-    el('div', { class: 'sub' }, sub),
+    fanState(s.load, s.fan, s.temp),
     el('div', { class: 'row' }, ['auto', 'quiet', 'balanced', 'performance'].map((m) =>
-      el('button', { class: s.mode === m ? 'on' : '', onclick: () => send('mode', m) }, m[0].toUpperCase() + m.slice(1)))),
-    el('div', { class: 'card' },
-      kv('CPU', `${s.load}% now · ${s.load_avg}% avg`),
-      kv('Fan', s.fan != null ? `${s.fan.toLocaleString()} rpm` : 'bridge not running'),
-      kv('Temperature (ACPI, slow)', s.temp != null ? `${Math.round(s.temp)} °C` : null),
-      kv('Output', `${s.headphones ? 'Headphones' : 'Speaker'}${s.output_guessed ? ' (guess, click to change)' : ' (click to change)'}`,
-        { class: 'clickable', onclick: () => send('output', s.headphones ? 'speaker' : 'headphones') }),
-      kv('Sound', s.playing ? 'Playing' : 'Silent'),
-      kv('Focused app', s.app),
-      kv('Power', s.ac ? 'Plugged in' : 'Battery (max. Balanced)')),
-    el('div', { class: 'sub' }, 'How is it right now?'),
-    el('div', { class: 'row' }, [['too_loud', 'Too loud'], ['right', 'Just right'], ['more_power', 'More power']].map(([k, t]) =>
-      el('button', { onclick: () => send(k) }, t))),
-    el('p', { class: 'hint' }, `Noise tolerance here: audio ${b.audio ?? 0} · app ${b.app ?? 0} · time ${b.hour ?? 0}. Learned: ${learned || 'nothing yet'}`),
-    el('label', {}, el('input', { type: 'checkbox', checked: s.ask, onchange: (e) => send('questions', String(e.target.checked)) }), 'Ask me now and then'),
+      el('button', { class: s.mode === m ? 'on' : '', onclick: () => send('mode', m) }, TIERS[m] ?? 'Auto'))),
+    el('div', { class: 'row' }, [['too_loud', t('Too loud')], ['right', t('Just right')], ['more_power', t('More power')]].map(([k, label]) =>
+      el('button', { onclick: () => send(k) }, label))),
+    settings(
+      kv(t('Output'), el('button', { title: t('Click to change'), onclick: () => send('output', s.headphones ? 'speaker' : 'headphones') },
+        `${s.headphones ? t('Headphones') : t('Speaker')}${s.output_guessed ? t(' (guess)') : ''}`)),
+      el('label', {}, el('input', { type: 'checkbox', checked: s.ask, onchange: (e) => send('questions', String(e.target.checked)) }), t('Ask me now and then')),
+    ),
   ];
 }
 
@@ -81,15 +97,12 @@ function audio() {
   const on = data.sections.kanade;
   return [
     sectionSwitch('kanade', 'Kanade', 'Kanade'),
-    el('h3', {}, 'Outputs'),
     el('div', { class: 'card' }, k.outputs.map((name) => kv(name,
       el('button', { class: name === k.current ? 'on' : '', disabled: !on || !k.connected.includes(name), onclick: () => run('kanade_pick', { name }) },
-        name === k.current ? 'Current' : k.connected.includes(name) ? 'Switch' : 'Not connected')))),
-    el('div', { class: 'row' }, el('button', { disabled: !on, onclick: () => run('kanade_next') }, 'Next output  (Ctrl+Alt+F11)')),
-    el('h3', {}, 'Microphone'),
-    el('div', { class: 'card' }, kv(k.microphone, k.muted == null ? 'not connected' : k.muted ? 'muted' : 'on')),
-    el('div', { class: 'row' }, el('button', { disabled: !on || k.muted == null, onclick: () => run('kanade_mute') }, `${k.muted ? 'Unmute' : 'Mute'}  (Ctrl+Alt+M)`)),
-    el('p', { class: 'hint' }, 'While on, the microphone stays the default recording device. Config: %LOCALAPPDATA%\\Kanade\\config.json'),
+        name === k.current ? t('Current') : k.connected.includes(name) ? t('Switch') : t('Not connected'))))),
+    el('div', { class: 'row' }, el('button', { disabled: !on, title: keys('F11'), onclick: () => run('kanade_next') }, t('Next output'))),
+    el('div', { class: 'card' }, kv(k.microphone, k.muted == null ? t('not connected') : k.muted ? t('muted') : t('on'))),
+    el('div', { class: 'row' }, el('button', { disabled: !on || k.muted == null, title: keys('M'), onclick: () => run('kanade_mute') }, k.muted ? t('Unmute') : t('Mute'))),
   ];
 }
 
@@ -97,11 +110,8 @@ function windows() {
   const { displays, rules } = data.ichi;
   return [
     sectionSwitch('ichi', 'Ichi', 'Ichi'),
-    el('h3', {}, 'Rules'),
-    el('div', { class: 'card' }, rules.length ? rules.map((r) => kv(r.exe, `${r.display}${r.maximize ? ', maximized' : ''}`)) : kv('No rules', '')),
-    el('h3', {}, 'Displays'),
-    el('div', { class: 'card' }, displays.map((d) => kv(`${d.width} × ${d.height} at ${d.left}, ${d.top}${d.primary ? ' (primary)' : ''}`, d.selectors.join(', ') || '–'))),
-    el('p', { class: 'hint' }, 'Rules: %LOCALAPPDATA%\\Ichi\\rules.json, read when Ichi is switched on.'),
+    el('div', { class: 'card' }, rules.length ? rules.map((r) => kv(r.exe, `${r.display}${r.maximize ? t(', maximized') : ''}`)) : kv(t('No rules'), '')),
+    settings(displays.map((d) => kv(`${d.width} × ${d.height}${d.primary ? t(' (primary)') : ''}`, d.selectors.join(', ') || '–'))),
   ];
 }
 
@@ -127,42 +137,40 @@ function saga() {
     localOnlyRoots: (draft.local ?? local).split('\n'),
   }).then(() => { delete draft.root; delete draft.exclude; delete draft.never; delete draft.local; });
   const saveKey = () => run('saga_key_set', { key: draft.key ?? '' }).then(() => { delete draft.key; });
+  const problems = [
+    st.error,
+    !s.tesseract && t('Tesseract is not installed: scanned pages stay unread.'),
+    st.model.startsWith('downloading ') && t('Search by meaning: downloading {progress}', { progress: st.model.slice(12) }),
+    st.model.startsWith('failed: ') && t('Search by meaning is off: {error}', { error: st.model.slice(8) }),
+    last?.failed > 0 && t('Unreadable PDFs: {count}', { count: last.failed.toLocaleString() }),
+  ].filter(Boolean);
   return [
     sectionSwitch('saga', 'Saga', null),
+    state(last ? t('{files} PDFs', { files: last.files.toLocaleString() }) : t('Not indexed yet'), st.updated && t('updated {time}', { time: when(st.updated) })),
+    problems.map((text) => el('p', { class: 'problem' }, text)),
     el('div', { class: 'row' },
-      el('button', { onclick: () => run('saga_toggle') }, 'Open Saga  (Ctrl+Alt+F)'),
-      el('button', { disabled: st.updating, onclick: () => run('saga_reindex') }, st.updating ? `Indexing ${st.done} of ${st.total}` : 'Update index')),
-    el('div', { class: 'card' },
-      kv('Indexed', last ? `${last.files.toLocaleString()} PDFs, ${last.pages.toLocaleString()} pages` : 'not yet'),
-      last && kv('Last update', `${last.read} read in ${(last.ms / 1000).toFixed(1)} s`),
-      last && kv('Skipped', `${last.encrypted} need a password, ${last.failed} unreadable, ${last.onlineOnly} online-only`),
-      kv('OCR (Tesseract)', s.tesseract ? 'installed' : 'not installed: scanned pages stay unread'),
-      kv('Search by meaning', st.embedding[1] ? `embedding ${st.embedding[0]} of ${st.embedding[1]} PDFs`
-        : st.model === 'ready' ? `ready, ${st.chunks.toLocaleString()} passages` : st.model || 'model not downloaded yet'),
-      st.error && kv('Problem', st.error)),
-    el('h3', {}, 'Folder'),
-    el('label', { for: 'root', class: 'stack' }, 'PDFs under this folder (empty: Dropbox)',
-      field('root', s.settings.root, { type: 'text', placeholder: s.root, spellcheck: 'false' })),
-    el('label', { for: 'never', class: 'stack' }, 'Never index (client data; one per line, %USERPROFILE% works)',
-      field('never', never, { rows: 3, spellcheck: 'false' })),
-    el('p', { class: 'hint' }, 'Files under these folders are never read, OCR\'d, embedded or shown, and never reach Claude. '
-      + 'A folder added here leaves the index at the next update. Saga never follows links, so a mounted Cryptomator vault is not read.'),
-    el('label', { for: 'exclude', class: 'stack' }, 'Exclude folders from Claude (one per line; their hits stay local)',
-      field('exclude', excluded, { rows: 3, spellcheck: 'false' })),
-    el('label', { for: 'local', class: 'stack' }, 'Local-only folders (searched too, never sent to Claude; one per line)',
-      field('local', local, { rows: 2, spellcheck: 'false', placeholder: 'e.g. D:\\Company' })),
-    el('p', { class: 'hint' }, 'Indexed beside the folder above, but no text, snippet or file name from them reaches Claude. '
-      + 'A folder that is gone (a locked vault) leaves the index at the next update and is never searched meanwhile. '
-      + 'The index keeps their text on this PC, so use them only on an encrypted disk.'),
-    el('div', { class: 'row' }, el('button', { onclick: saveSettings }, 'Save folders')),
-    el('h3', {}, 'Claude'),
-    el('div', { class: 'card' }, kv('API key', s.hasKey ? `stored (Credential Manager: ${s.keyTarget})` : 'none: search works, without reasons and answers')),
-    el('label', { for: 'key', class: 'stack' }, s.hasKey ? 'Replace the key' : 'Anthropic API key',
-      field('key', '', { type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off' })),
-    el('div', { class: 'row' },
-      el('button', { onclick: saveKey }, 'Save key'),
-      el('button', { disabled: !s.hasKey, onclick: () => run('saga_key_forget') }, 'Forget key')),
-    el('p', { class: 'hint' }, `Index: ${s.indexFile}. Only snippets of the best hits go to Claude, never whole files.`),
+      el('button', { title: keys('F'), onclick: () => run('saga_toggle') }, t('Open Saga')),
+      el('button', { disabled: st.updating, onclick: () => run('saga_reindex') }, st.updating ? t('Indexing {done} of {total}', { done: st.done, total: st.total }) : t('Update index'))),
+    settings(
+      el('label', { for: 'root', class: 'stack' }, t('PDFs under this folder (empty: Dropbox)'),
+        field('root', s.settings.root, { type: 'text', placeholder: s.root, spellcheck: 'false' })),
+      el('label', { for: 'never', class: 'stack' }, t('Never index (one folder per line)'),
+        field('never', never, { rows: 3, spellcheck: 'false' })),
+      el('p', { class: 'hint' }, t('Never read or shown, and never sent to Claude.')),
+      el('label', { for: 'exclude', class: 'stack' }, t('Exclude folders from Claude (one per line)'),
+        field('exclude', excluded, { rows: 3, spellcheck: 'false' })),
+      el('p', { class: 'hint' }, t('Saga finds them, but nothing from them is sent to Claude.')),
+      el('label', { for: 'local', class: 'stack' }, t('Local-only folders outside the folder above (one per line)'),
+        field('local', local, { rows: 2, spellcheck: 'false', placeholder: t('e.g. D:\\Company') })),
+      el('p', { class: 'hint' }, t('Never sent to Claude, but the index keeps their text unencrypted on this PC.')),
+      el('div', { class: 'row' }, el('button', { onclick: saveSettings }, t('Save folders'))),
+      el('label', { for: 'key', class: 'stack' }, s.hasKey ? t('Claude API key (stored)') : t('Claude API key (none: no reasons or answers)'),
+        field('key', '', { type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off' })),
+      el('p', { class: 'hint' }, t('Only snippets of the best hits go to Claude, never whole files.')),
+      el('div', { class: 'row' },
+        el('button', { onclick: saveKey }, t('Save key')),
+        el('button', { disabled: !s.hasKey, onclick: () => run('saga_key_forget') }, t('Forget key'))),
+    ),
   ];
 }
 
@@ -170,44 +178,52 @@ function mail() {
   const f = data.fumi;
   const s = f.settings;
   const st = f.status;
+  const boxes = st.report?.mailboxes ?? [];
   const set = (change) => run('fumi_settings_set', { ...s, ...change });
-  const sw = (key, label, on, off) => el('div', { class: 'switch' },
-    el('div', {}, el('strong', {}, label), el('small', {}, s[key] ? on : off)),
-    el('button', { class: `toggle${s[key] ? ' on' : ''}`, title: s[key] ? 'Switch off' : 'Switch on', onclick: () => set({ [key]: !s[key] }) }));
-  const loadLogins = () => invoke('fumi_load_logins').then((msg) => { showError(''); draft.fumiNote = msg; refresh(); }, showError);
-  const login = (name, user) => kv(name, user ? `stored: ${user}` : 'none');
+  const sw = (key, label, off) => el('div', { class: 'switch' },
+    el('div', {}, el('strong', {}, label), !s[key] && el('small', {}, off)),
+    el('button', { class: `toggle${s[key] ? ' on' : ''}`, title: s[key] ? t('Switch off') : t('Switch on'), onclick: () => set({ [key]: !s[key] }) }));
+  const loadLogins = () => invoke('fumi_load_logins').then((msg) => { showError(''); draft.fumiNote = msg; render(); refresh(); }, showError);
   const box = (b) => {
-    const moved = Object.entries(b.moved);
-    const failedLogin = b.errors.some((e) => e.includes('login failed'));
-    return el('div', { class: 'card' },
-      el('div', { class: 'kv' }, el('strong', {}, b.name), el('span', {}, `${b.left.toLocaleString()} left in the inbox`)),
-      moved.length ? moved.map(([folder, n]) => kv(`${b.sorted ? 'Moved' : 'Would move'} to ${folder}`, n.toLocaleString())) : kv(b.sorted ? 'Moved' : 'Would move', 'nothing'),
-      b.forwards.map((x) => kv(`${x.date} ${x.from}`, `${x.state}: ${x.vendor}, ${x.parts.join(', ')}`, { title: x.subject })),
-      b.errors.map((e) => kv('Problem', e)),
-      failedLogin && el('div', { class: 'row' }, el('button', { onclick: loadLogins }, 'Reload logins from Vaultwarden')));
+    const count = Object.values(b.moved).reduce((sum, n) => sum + n, 0).toLocaleString();
+    const left = b.left.toLocaleString();
+    // A mailbox that could not be read has no numbers, only its problem.
+    const unread = b.errors.length > 0 && !b.left && count === '0';
+    return [
+      kv(b.name, unread ? null : b.sorted ? t('{count} moved · {left} left', { count, left }) : t('would move {count} · {left} left', { count, left })),
+      b.errors.map((e) => el('p', { class: 'problem' }, problem(e))),
+      b.errors.some((e) => e.includes('login failed')) && el('div', { class: 'row' }, el('button', { onclick: loadLogins }, t('Reload logins from Vaultwarden'))),
+    ];
   };
+  const details = (b) => [
+    Object.entries(b.moved).map(([folder, n]) => kv(`${b.name} → ${folder}`, n.toLocaleString())),
+    b.forwards.map((x) => kv(`${x.date} ${x.from}`,
+      `${STATES[x.state] ?? t('held: {reason}', { reason: x.state.slice(6) })}: ${x.vendor}, ${x.parts.map((p) => (p === 'mail body' ? t('mail body') : p)).join(', ')}`,
+      { title: x.subject })),
+  ];
+  const lastRun = boxes.flatMap(details).flat();
   return [
     sectionSwitch('fumi', 'Fumi', 'sort_mail.py'),
-    sw('sortMail', 'Move mail', 'On: inbox mail moves into the topic folders.', 'Off (dry run): Fumi only says what it would move.'),
-    sw('forwardInvoices', 'Forward invoices to Xolo', 'On: new company invoices go to Xolo.', 'Off (dry run): Fumi only lists what it would send.'),
-    el('div', { class: 'row' },
-      el('button', { disabled: st.running, onclick: () => run('fumi_run') }, st.running ? 'Sorting…' : 'Sort now'),
-      el('label', { for: 'fumiInterval' }, 'every',
-        field('fumiInterval', String(s.intervalMinutes), { type: 'text', size: 3, onchange: (e) => set({ intervalMinutes: Number(e.target.value) || 10 }).then(() => delete draft.fumiInterval) }), 'min')),
-    el('div', { class: 'card' },
-      kv('Last run', st.running ? 'running now' : st.lastRun || 'not yet'),
-      (f.rulesError || st.error) && kv('Problem', f.rulesError || st.error),
-      st.report?.stopped && kv('Stopped', st.report.stopped)),
-    (st.report?.mailboxes || []).map(box),
-    el('h3', {}, 'Logins'),
-    el('div', { class: 'card' }, login('Fastmail', f.logins.fastmail), login('iCloud', f.logins.icloud)),
-    el('div', { class: 'row' },
-      el('button', { onclick: loadLogins }, 'Load logins from Vaultwarden'),
-      el('button', { disabled: !f.logins.fastmail && !f.logins.icloud, onclick: () => run('fumi_forget_logins') }, 'Forget logins')),
+    state(st.running ? t('running now') : st.lastRun ? t('Last run {time}', { time: when(st.lastRun) }) : t('Not run yet'),
+      !s.sortMail && t('dry run, no mail is moved')),
+    [f.rulesError || st.error, st.report?.stopped && problem(st.report.stopped)].filter(Boolean).map((text) => el('p', { class: 'problem' }, text)),
+    boxes.length > 0 && el('div', { class: 'card' }, boxes.map(box)),
     draft.fumiNote && el('p', { class: 'hint' }, draft.fumiNote),
-    el('p', { class: 'hint' }, `Vaultwarden items: ${f.vaultItems.filter(Boolean).join(', ') || 'none named'}. Needs an unlocked bw (BW_SESSION or %USERPROFILE%\.bw_session); `
-      + `the logins then live in Credential Manager (${f.targets.join(', ')}).`),
-    el('p', { class: 'hint' }, `Rules: ${f.rulesFile} (re-read at every run). Sent-log: ${f.sentLog}. No mail text goes to an AI.`),
+    el('div', { class: 'row' }, el('button', { disabled: st.running, onclick: () => run('fumi_run') }, st.running ? t('Sorting…') : t('Sort now'))),
+    settings(
+      sw('sortMail', t('Move mail'), t('Off (dry run): Fumi only says what it would move.')),
+      sw('forwardInvoices', t('Forward invoices to Xolo'), t('Off (dry run): Fumi only lists what it would send.')),
+      el('label', { for: 'fumiInterval' }, t('Sort every'),
+        field('fumiInterval', String(s.intervalMinutes), { type: 'text', size: 3, onchange: (e) => set({ intervalMinutes: Number(e.target.value) || 10 }).then(() => delete draft.fumiInterval) }), t('min')),
+      lastRun.length > 0 && [el('h3', {}, t('Last run')), lastRun],
+      el('h3', {}, t('Logins')),
+      kv('Fastmail', f.logins.fastmail || t('none')),
+      kv('iCloud', f.logins.icloud || t('none')),
+      el('div', { class: 'row' },
+        el('button', { onclick: loadLogins }, t('Load from Vaultwarden')),
+        el('button', { disabled: !f.logins.fastmail && !f.logins.icloud, onclick: () => run('fumi_forget_logins') }, t('Forget logins'))),
+      el('p', { class: 'hint' }, t('No mail text goes to an AI.')),
+    ),
   ];
 }
 
@@ -222,28 +238,26 @@ function clips() {
   } }).then(() => { delete draft.hakoItems; delete draft.hakoDays; delete draft.hakoApps; });
   return [
     sectionSwitch('hako', 'Hako', null),
+    state(t('{count} kept, {pinned} pinned', { count: h.clips.toLocaleString(), pinned: h.pinned.toLocaleString() })),
     el('div', { class: 'row' },
-      el('button', { disabled: !data.sections.hako, onclick: () => run('hako_toggle') }, 'Open Hako  (Ctrl+Alt+V)')),
-    el('div', { class: 'card' },
-      kv('Clips', `${h.clips.toLocaleString()} kept, ${h.pinned.toLocaleString()} pinned`)),
-    el('div', { class: 'row' },
-      el('button', { disabled: h.clips === h.pinned, onclick: () => run('hako_clear', { pinnedToo: false }) }, 'Clear history'),
-      el('button', { disabled: !h.clips, onclick: () => run('hako_clear', { pinnedToo: true }) }, 'Clear, pinned too')),
-    el('h3', {}, 'Keep'),
-    el('div', { class: 'row' },
-      el('label', { for: 'hakoItems' }, 'at most', field('hakoItems', String(s.maxItems), { type: 'text', size: 4 }), 'clips'),
-      el('label', { for: 'hakoDays' }, 'for', field('hakoDays', String(s.maxDays), { type: 'text', size: 3 }), 'days')),
-    el('label', { for: 'hakoApps', class: 'stack' }, 'Never keep clips from these apps (exe names, one per line)',
-      field('hakoApps', apps, { rows: 4, spellcheck: 'false' })),
-    el('div', { class: 'row' }, el('button', { onclick: save }, 'Save')),
-    el('p', { class: 'hint' }, 'Never kept either: what an app marks as private for clipboard tools (password managers, '
-      + 'password fields). Pinned clips stay beyond the caps until unpinned or deleted.'),
-    el('p', { class: 'hint' }, `History: ${h.folder}, sealed with Windows DPAPI for your account. Nothing leaves this PC.`),
+      el('button', { disabled: !data.sections.hako, title: keys('V'), onclick: () => run('hako_toggle') }, t('Open Hako')),
+      el('button', { disabled: h.clips === h.pinned, onclick: () => run('hako_clear', { pinnedToo: false }) }, t('Clear history'))),
+    settings(
+      el('div', { class: 'row' },
+        el('label', { for: 'hakoItems' }, t('Keep at most'), field('hakoItems', String(s.maxItems), { type: 'text', size: 4 }), t('clips')),
+        el('label', { for: 'hakoDays' }, t('for'), field('hakoDays', String(s.maxDays), { type: 'text', size: 3 }), t('days'))),
+      el('label', { for: 'hakoApps', class: 'stack' }, t('Never keep clips from these apps (exe names, one per line)'),
+        field('hakoApps', apps, { rows: 4, spellcheck: 'false' })),
+      el('p', { class: 'hint' }, t('Passwords an app marks as private are never kept. Nothing leaves this PC.')),
+      el('div', { class: 'row' },
+        el('button', { onclick: save }, t('Save')),
+        el('button', { disabled: !h.clips, onclick: () => run('hako_clear', { pinnedToo: true }) }, t('Clear, pinned too'))),
+    ),
   ];
 }
 
 const VIEWS = {
-  fan: () => [sectionSwitch('shizuka', 'Shizuka', 'Shizuka'), data.shizuka ? fanOn(data.shizuka) : fanOff()],
+  fan,
   audio,
   windows,
   saga,
@@ -252,11 +266,7 @@ const VIEWS = {
 };
 
 function render() {
-  const anyOn = Object.values(data.sections).some(Boolean);
-  const mode = document.getElementById('mode');
-  const count = Object.values(data.sections);
-  mode.textContent = anyOn ? `${count.filter(Boolean).length} of ${count.length} on` : 'Test mode: all off';
-  mode.className = `pill${anyOn ? '' : ' test'}`;
+  document.getElementById('mode').hidden = Object.values(data.sections).some(Boolean);
   const [text, button] = data.update ?? [];
   const update = document.getElementById('update');
   update.hidden = !text;
@@ -264,7 +274,7 @@ function render() {
   if (data.settingsError) showError(data.settingsError);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   const focused = document.activeElement?.id;
-  document.getElementById('view').replaceChildren(...[VIEWS[tab]()].flat(Infinity));
+  document.getElementById('view').replaceChildren(...[VIEWS[tab]()].flat(Infinity).filter(Boolean));
   if (focused) document.getElementById(focused)?.focus();
 }
 
@@ -280,7 +290,7 @@ async function refresh() {
   }
 }
 
-document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; delete draft.fumiNote; render(); }));
 document.getElementById('quit').addEventListener('click', () => invoke('quit'));
 document.addEventListener('keydown', (e) => e.key === 'Escape' && window.blur());
 window.addEventListener('focus', refresh);

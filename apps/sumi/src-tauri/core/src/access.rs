@@ -1,10 +1,11 @@
 //! Which files the window may touch: the open project, plus Markdown files opened on their own.
 
 use std::path::{Component, Path, PathBuf};
+use suite_i18n::tr;
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum AccessError {
-    #[error("Path outside the open folder: {}", .0.display())]
+    #[error("{}", tr!("Path outside the open folder: {path}", path = .0.display()))]
     Outside(PathBuf),
 }
 

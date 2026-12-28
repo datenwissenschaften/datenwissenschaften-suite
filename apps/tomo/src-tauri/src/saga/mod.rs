@@ -11,6 +11,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use suite_i18n::tr;
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tomo_core::panel::get_or_build;
@@ -40,6 +41,8 @@ pub struct Status {
     pub done: usize,
     pub total: usize,
     pub last: Option<Scan>,
+    /// Local time of the last finished update.
+    pub updated: Option<String>,
     pub error: Option<String>,
     /// The semantic model: "" (not yet), "downloading 42 %", "loading", "ready" or "failed: …".
     pub model: String,
@@ -58,7 +61,7 @@ pub fn home() -> PathBuf {
 }
 
 fn entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new_with_target(KEY_TARGET, "Tomo Saga", "anthropic").map_err(|e| format!("Credential Manager: {e}"))
+    keyring::Entry::new_with_target(KEY_TARGET, "Tomo Saga", "anthropic").map_err(|e| tr!("Credential Manager: {error}", error = e))
 }
 
 /// `ANTHROPIC_API_KEY` from the environment (tests, development), else the stored credential.
@@ -77,15 +80,15 @@ pub fn has_key() -> bool {
 pub fn store_key(key: &str) -> Result<(), String> {
     let key = key.trim();
     if !key.starts_with("sk-ant-") {
-        return Err("That does not look like an Anthropic API key (sk-ant-…).".into());
+        return Err(tr!("That does not look like an Anthropic API key (sk-ant-…)."));
     }
-    entry()?.set_password(key).map_err(|e| format!("Credential Manager: {e}"))
+    entry()?.set_password(key).map_err(|e| tr!("Credential Manager: {error}", error = e))
 }
 
 pub fn forget_key() -> Result<(), String> {
     match entry()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("Credential Manager: {e}")),
+        Err(e) => Err(tr!("Credential Manager: {error}", error = e)),
     }
 }
 
@@ -136,7 +139,7 @@ pub fn update(handle: &AppHandle) {
         let tesseract = Tesseract::find();
         let result = Index::open(&index_file()).and_then(|mut index| {
             if !root.is_dir() {
-                return Err(format!("Saga's folder {} does not exist.", root.display()));
+                return Err(tr!("Saga's folder {folder} does not exist.", folder = root.display()));
             }
             index.update(&root, &local, &never, tesseract.as_ref().map(|t| t as &dyn Ocr), &|done, total| {
                 publish(&|s| (s.done, s.total) = (done, total));
@@ -150,7 +153,7 @@ pub fn update(handle: &AppHandle) {
             Err(e) => log::line(&format!("Saga index: {e}")),
         }
         publish(&|s| match &result {
-            Ok(scan) => s.last = Some(scan.clone()),
+            Ok(scan) => (s.last, s.updated) = (Some(scan.clone()), Some(win::local_time().1)),
             Err(e) => s.error = Some(e.clone()),
         });
         if result.is_ok() {

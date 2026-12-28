@@ -5,6 +5,7 @@
 use crate::kanade::Action;
 use crate::state::{lock, Tomo};
 use crate::{fumi, hako, log, popup, saga, tray_icon};
+use suite_i18n::tr;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Listener, Manager, Wry};
@@ -50,7 +51,7 @@ pub fn waiting(handle: &AppHandle) -> Option<Waiting> {
 
 fn show_waiting(handle: &AppHandle) {
     let Some(waiting) = waiting(handle) else { return };
-    log::line(&format!("update: {}", waiting.tip()));
+    log::line(&format!("update: {} is ready", waiting.version));
     set_waiting(handle, waiting);
     refresh_menu(handle);
 }
@@ -99,22 +100,22 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::with_items(
         handle,
         &[
-            &item("open", "Open Tomo", true)?,
-            &item("saga", "Saga (PDF search)\tCtrl+Alt+F", s.saga)?,
-            &item("fumi", "Sort mail now", s.fumi)?,
-            &item("hako", "Hako (clipboard)	Ctrl+Alt+V", s.hako)?,
+            &item("open", &tr!("Open Tomo"), true)?,
+            &item("saga", &tr!("Saga (PDF search)\tCtrl+Alt+F"), s.saga)?,
+            &item("fumi", &tr!("Sort mail now"), s.fumi)?,
+            &item("hako", &tr!("Hako (clipboard)\tCtrl+Alt+V"), s.hako)?,
             &line()?,
             &item("mode:auto", "Auto", s.shizuka)?,
-            &item("mode:quiet", "Quiet", s.shizuka)?,
-            &item("mode:balanced", "Balanced", s.shizuka)?,
-            &item("mode:performance", "Performance", s.shizuka)?,
-            &item("too_loud", "Too loud", s.shizuka)?,
-            &item("more_power", "More power", s.shizuka)?,
+            &item("mode:quiet", &tr!("Quiet"), s.shizuka)?,
+            &item("mode:balanced", &tr!("Balanced"), s.shizuka)?,
+            &item("mode:performance", &tr!("Performance"), s.shizuka)?,
+            &item("too_loud", &tr!("Too loud"), s.shizuka)?,
+            &item("more_power", &tr!("More power"), s.shizuka)?,
             &line()?,
-            &item("next", "Next output\tCtrl+Alt+F11", s.kanade)?,
-            &item("mute", "Mute microphone\tCtrl+Alt+M", s.kanade)?,
+            &item("next", &tr!("Next output\tCtrl+Alt+F11"), s.kanade)?,
+            &item("mute", &tr!("Mute microphone\tCtrl+Alt+M"), s.kanade)?,
             &line()?,
-            &item("quit", "Quit Tomo", true)?,
+            &item("quit", &tr!("Quit Tomo"), true)?,
         ],
     )?;
     if let Some(waiting) = waiting(handle) {

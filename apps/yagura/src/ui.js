@@ -1,6 +1,7 @@
 // Small DOM helpers shared by the screens. Text from the evidence only ever becomes text nodes.
 
 import { api } from './bridge.js';
+import { locale, t } from './i18n.js';
 
 /** h('div', { class: 'x', onclick: fn, value: 1 }, child, [children], 'text') */
 export function h(tag, props = {}, ...children) {
@@ -35,16 +36,21 @@ export async function attempt(action) {
 const words = (at) => {
   const ms = Date.now() - new Date(at);
   const minutes = Math.round(Math.abs(ms) / 60000);
-  const span = minutes < 60 ? `${minutes} min` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} days`;
-  return minutes < 1 ? 'now' : ms < 0 ? `in ${span}` : `${span} ago`;
+  if (minutes < 1) return t('now');
+  if (minutes >= 48 * 60) {
+    const count = Math.round(minutes / 1440);
+    return ms < 0 ? t('in {count} days', { count }) : t('{count} days ago', { count });
+  }
+  const span = minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+  return ms < 0 ? t('in {span}', { span }) : t('{span} ago', { span });
 };
 
 /** "12 min ago", amber when stale. Text that is no time shows as it is. */
 export function age(at, stale = false) {
   if (!at) return h('span', { class: 'faint' }, '–');
   if (Number.isNaN(Date.parse(at))) return h('span', {}, at);
-  const el = h('time', { class: stale ? 'warn-text' : 'muted', title: new Date(at).toLocaleString(), datetime: at }, words(at));
-  return stale ? h('span', {}, el, h('span', { class: 'warn-text' }, ' (not current)')) : el;
+  const el = h('time', { class: stale ? 'warn-text' : 'muted', title: new Date(at).toLocaleString(locale()), datetime: at }, words(at));
+  return stale ? h('span', {}, el, h('span', { class: 'warn-text' }, ` ${t('(not current)')}`)) : el;
 }
 
 export const refreshAges = () => {
@@ -52,14 +58,14 @@ export const refreshAges = () => {
 };
 
 /** columns: [title, cell(row), class]; without rows it says so. */
-export function table(columns, rows, none = 'No readable evidence, or it lists nothing.') {
+export function table(columns, rows, none = t('No readable evidence, or it lists nothing.')) {
   if (!rows.length) return h('p', { class: 'hint pad' }, none);
   return h('table', { class: 'grid' },
     h('thead', {}, h('tr', {}, columns.map(([title, , cls]) => h('th', { class: cls }, title)))),
     h('tbody', {}, rows.map((row) => h('tr', {}, columns.map(([, cell, cls]) => h('td', { class: cls }, cell(row)))))));
 }
 
-export const collected = ['Collected', (r) => age(r.at, r.stale)];
+export const collected = [t('Collected'), (r) => age(r.at, r.stale)];
 
 export const card = (title, ...content) => h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', {}, title)), content);
 
@@ -75,11 +81,19 @@ export function details(key, summary, ...content) {
 export const link = (url, text = url) =>
   /^https:\/\//i.test(url) ? h('button', { class: 'link', title: url, onclick: () => attempt(() => api.openLink(url)) }, text) : h('span', {}, text);
 
+/** The state words Yagura or the collectors' tools use; any other word is shown as the evidence has it. */
+const states = {
+  current: t('current'), late: t('late'), old: t('old'), 'dated ahead': t('dated ahead'), missing: t('missing'), unreadable: t('unreadable'),
+  up: t('up'), down: t('down'), paused: t('paused'), pending: t('pending'), maintenance: t('maintenance'), needed: t('needed'),
+  active: t('active'), inactive: t('inactive'), failed: t('failed'), disconnected: t('disconnected'), 'never connected': t('never connected'),
+};
+
 /** A state word: good ones green, the rest red, unknown ones amber. */
 export function badge(text, good, bad = []) {
   const kind = good.includes(text) ? 'ok' : bad.includes(text) ? 'bad' : 'warn';
-  return h('span', { class: `badge is-${kind}` }, String(text).replaceAll('_', ' '));
+  const word = String(text).replaceAll('_', ' ');
+  return h('span', { class: `badge is-${kind}` }, Object.hasOwn(states, word) ? states[word] : word);
 }
 
-export const number = (n) => (n == null ? '–' : n.toLocaleString('en-IE'));
-export const percent = (n) => (n == null ? '–' : `${n.toFixed(1)} %`);
+export const number = (n) => (n == null ? '–' : n.toLocaleString(locale('en-IE')));
+export const percent = (n, digits = 1) => (n == null ? '–' : `${Number(n.toFixed(digits)).toLocaleString(locale('en-IE'), { minimumFractionDigits: digits })} %`);

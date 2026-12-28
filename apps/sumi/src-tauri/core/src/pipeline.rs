@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use suite_i18n::tr;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -79,7 +80,7 @@ pub fn detect(dir: &Path, custom: Option<&str>, make_available: bool) -> Project
 
     info.build = if let Some(command) = custom.filter(|c| !c.trim().is_empty()) {
         Some(Build::Custom {
-            label: "Custom command".into(),
+            label: tr!("Custom command"),
             command: command.into(),
         })
     } else if let Some(script) = SCRIPTS.iter().find(|s| dir.join(s).is_file()) {

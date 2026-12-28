@@ -5,7 +5,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { translations } from '../../../shared/i18n.js';
+import de from '../de.json';
 import './saga.css';
+
+const { t, translatePage } = translations(de);
+translatePage();
 
 const $ = (id) => document.getElementById(id);
 const thread = $('thread');
@@ -45,23 +50,24 @@ function open(path, page) {
 }
 
 function card(hit, n) {
+  const reason = hit.local ? t('Not sent to Claude (local-only folder)') : hit.private ? t('Not sent to Claude (excluded folder)') : hit.reason;
   return el('li', {},
     el('button', {
       class: 'card',
       'data-nav': '',
-      'aria-label': `${n}. ${hit.file}, page ${hit.page}${hit.reason ? `. ${hit.reason}` : ''}. Opens in Kami.`,
+      'aria-label': t('{n}. {file}, page {page}{reason}. Opens in Kami.', { n, file: hit.file, page: hit.page, reason: reason ? `. ${reason}` : '' }),
       onclick: () => open(hit.path, hit.page),
     },
     el('span', { class: 'top' },
-      el('span', { class: 'file' }, hit.file, hit.local && el('span', { class: 'badge' }, 'local only')),
-      el('span', { class: 'meta' }, `p. ${hit.page}${hit.date ? ` · ${hit.date}` : ''} · ${folder(hit.path)}`)),
+      el('span', { class: 'file' }, hit.file, hit.local && el('span', { class: 'badge' }, t('local only'))),
+      el('span', { class: 'meta' }, `${t('p. {page}', { page: hit.page })}${hit.date ? ` · ${hit.date}` : ''} · ${folder(hit.path)}`)),
     el('span', { class: 'snippet' }, snippet(hit.snippet)),
-    hit.reason && el('span', { class: `reason${hit.private ? ' private' : ''}` }, hit.reason)));
+    reason && el('span', { class: `reason${hit.private ? ' private' : ''}` }, reason)));
 }
 
 /** The best few results, and a button for the rest. */
 function results(hits) {
-  const list = el('ol', { class: 'results', 'aria-label': `${hits.length} results` }, hits.slice(0, SHOWN).map((h, i) => card(h, i + 1)));
+  const list = el('ol', { class: 'results', 'aria-label': t('{count} results', { count: hits.length }) }, hits.slice(0, SHOWN).map((h, i) => card(h, i + 1)));
   const rest = hits.slice(SHOWN);
   const more = rest.length > 0 && el('button', {
     class: 'more',
@@ -72,7 +78,7 @@ function results(hits) {
       more.remove();
       cards[0].querySelector('button').focus();
     },
-  }, `Show ${rest.length} more`);
+  }, t('Show {count} more', { count: rest.length }));
   return [list, more];
 }
 
@@ -86,8 +92,8 @@ function renderAnswer(text, sources) {
       const s = sources[Number(n) - 1];
       if (!s) return `[${n}]`;
       return el('button', {
-        class: 'cite', 'data-nav': '', title: `${s.file}, page ${s.page}`,
-        'aria-label': `Source ${n}: ${s.file}, page ${s.page}`, onclick: () => open(s.path, s.page),
+        class: 'cite', 'data-nav': '', title: t('{file}, page {page}', { file: s.file, page: s.page }),
+        'aria-label': t('Source {n}: {file}, page {page}', { n, file: s.file, page: s.page }), onclick: () => open(s.path, s.page),
       }, n);
     });
   });
@@ -102,7 +108,7 @@ async function ask(question) {
   const turn = { id: nextId++, question, hits: [], answer: '' };
   const node = el('section', { class: 'turn', 'aria-busy': 'true' },
     el('div', { class: 'q' }, question),
-    el('div', { class: 'working' }, 'Searching…'));
+    el('div', { class: 'working' }, t('Searching…')));
   turn.node = node;
   thread.append(node);
   scrollDown();
@@ -112,17 +118,17 @@ async function ask(question) {
     const found = await invoke('saga_find', { question, history });
     turn.hits = found.hits;
     const p = found.plan;
-    const plan = [p.keywords.join(', '), p.date_from && `from ${p.date_from}`, p.date_to && `to ${p.date_to}`, p.sender, ...p.folders].filter(Boolean).join(' · ');
+    const plan = [p.keywords.join(', '), p.date_from && t('from {date}', { date: p.date_from }), p.date_to && t('to {date}', { date: p.date_to }), p.sender, ...p.folders].filter(Boolean).join(' · ');
     node.querySelector('.working').remove();
     node.append(...[
-      el('div', { class: 'plan' }, `Searched for ${plan || '(nothing)'}`),
+      el('div', { class: 'plan' }, t('Searched for {plan}', { plan: plan || t('(nothing)') })),
       found.hits.length
         ? results(found.hits)
-        : el('p', { class: 'none' }, 'Nothing found. Try other words, or a wider date range.'),
+        : el('p', { class: 'none' }, t('Nothing found. Try other words, or a wider date range.')),
       found.note && el('p', { class: 'note' }, found.note),
     ].flat().filter(Boolean));
     if (found.hits.length && hasKey) {
-      node.append(el('button', { class: 'answer-btn', onclick: () => answer(turn) }, 'Answer from these (A)'));
+      node.append(el('button', { class: 'answer-btn', onclick: () => answer(turn) }, t('Answer from these (A)')));
       if (p.intent === 'answer') answer(turn);
     }
   } catch (e) {
@@ -137,7 +143,7 @@ async function answer(turn) {
   if (turn.answering) return;
   turn.answering = true;
   turn.node.querySelector('.answer-btn')?.remove();
-  const box = el('div', { class: 'answer', 'aria-live': 'polite' }, el('span', { class: 'working' }, 'Claude is reading the excerpts…'));
+  const box = el('div', { class: 'answer', 'aria-live': 'polite' }, el('span', { class: 'working' }, t('Claude is reading the excerpts…')));
   turn.node.append(box);
   turn.stream = (text) => {
     if (!turn.answer) box.replaceChildren();
@@ -168,21 +174,20 @@ function newSearch() {
 
 // ---------------------------------------------------------------- status
 
-/** The semantic index's state: words only until the model is downloaded and the pages embedded. */
+/** The semantic index while it is not complete: words only until the model is downloaded and the pages embedded. */
 function semanticText(st) {
   const [done, total] = st.embedding;
-  if (st.model.startsWith('downloading')) return `meaning: model ${st.model.slice(12)} (words only until then)`;
-  if (st.model.startsWith('failed')) return 'meaning: off (model failed, words only)';
-  if (total) return `meaning: ${done} of ${total} PDFs`;
-  if (st.model === 'ready') return `meaning: ${st.chunks.toLocaleString()} passages`;
-  return st.model === 'loading' ? 'meaning: loading model' : '';
+  if (st.model.startsWith('downloading')) return t('meaning: model {progress} (words only until then)', { progress: st.model.slice(12) });
+  if (st.model.startsWith('failed')) return t('meaning: off (model failed, words only)');
+  if (total) return t('meaning: {done} of {total} PDFs', { done, total });
+  return '';
 }
 
 function showStatus(st) {
   const last = st.last;
   const text = st.error ? st.error
-    : st.updating && st.total && st.done < st.total ? `Indexing ${st.done} of ${st.total}`
-      : last ? `${last.files.toLocaleString()} PDFs · ${last.pages.toLocaleString()} pages` : 'Index not built yet';
+    : st.updating && st.total && st.done < st.total ? t('Indexing {done} of {total}', { done: st.done, total: st.total })
+      : last ? t('{files} PDFs', { files: last.files.toLocaleString() }) : t('Index not built yet');
   $('status').textContent = [text, semanticText(st)].filter(Boolean).join(' · ');
 }
 

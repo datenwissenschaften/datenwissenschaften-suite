@@ -3,6 +3,7 @@
 
 use regex::Regex;
 use serde::Deserialize;
+use suite_i18n::tr;
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -134,20 +135,25 @@ pub struct Rules {
 }
 
 fn re(pattern: &str, what: &str) -> Result<Regex, String> {
-    Regex::new(pattern).map_err(|e| format!("Fumi rules, {what}: {e}"))
+    Regex::new(pattern).map_err(|e| tr!("Fumi rules, {place}: {error}", place = what, error = e))
 }
 
 fn joined(rules: &[Rule], kind: &str, wrap: impl Fn(&str) -> String) -> Result<Vec<(String, Regex)>, String> {
     rules
         .iter()
-        .map(|r| Ok((r.folder.clone(), re(&wrap(&r.patterns.join("|")), &format!("{kind} for {}", r.folder))?)))
+        .map(|r| {
+            Ok((
+                r.folder.clone(),
+                re(&wrap(&r.patterns.join("|")), &tr!("{kind} for {folder}", kind = kind, folder = r.folder))?,
+            ))
+        })
         .collect()
 }
 
 impl Rules {
     /// Parses and compiles `fumi.toml`; unknown keys and broken patterns are refused with where they are.
     pub fn from_toml(text: &str) -> Result<Rules, String> {
-        let config: Config = toml::from_str(text).map_err(|e| format!("Fumi rules: {}", e.message()))?;
+        let config: Config = toml::from_str(text).map_err(|e| tr!("Fumi rules: {error}", error = e.message()))?;
         let s = &config.sorting;
         let vendors = config.xolo.as_ref().map_or(Ok(Vec::new()), |x| {
             x.vendors
@@ -155,9 +161,9 @@ impl Rules {
                 .map(|v| {
                     Ok(CompiledVendor {
                         name: v.name.clone(),
-                        sender: re(&v.sender, &format!("Xolo vendor {}", v.name))?,
+                        sender: re(&v.sender, &tr!("Xolo vendor {name}", name = v.name))?,
                         subject: (!v.subject.is_empty())
-                            .then(|| re(&v.subject, &format!("Xolo vendor {}", v.name)))
+                            .then(|| re(&v.subject, &tr!("Xolo vendor {name}", name = v.name)))
                             .transpose()?,
                         body: v.body,
                         hold: v.hold.trim().to_string(),
@@ -168,7 +174,7 @@ impl Rules {
         let since = config
             .xolo
             .as_ref()
-            .map(|x| super::day(&x.since).ok_or(format!("Fumi rules: xolo.since {} is not YYYY-MM-DD", x.since)))
+            .map(|x| super::day(&x.since).ok_or(tr!("Fumi rules: xolo.since {date} is not YYYY-MM-DD", date = x.since)))
             .transpose()?;
         Ok(Rules {
             invoice: re(&s.invoice, "invoice")?,
@@ -181,8 +187,8 @@ impl Rules {
                 .map(|r| {
                     Ok((
                         r.folder.clone(),
-                        re(&r.address, &format!("sender for {}", r.folder))?,
-                        re(&r.text, &format!("sender for {}", r.folder))?,
+                        re(&r.address, &tr!("sender for {folder}", folder = r.folder))?,
+                        re(&r.text, &tr!("sender for {folder}", folder = r.folder))?,
                     ))
                 })
                 .collect::<Result<_, String>>()?,

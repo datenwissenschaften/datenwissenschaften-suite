@@ -5,6 +5,7 @@ import './styles.css';
 import { api } from './bridge.js';
 import { icon } from './icons.js';
 import { h, attempt } from './ui.js';
+import { t, translatePage } from './i18n.js';
 import { day } from './views/day.js';
 import { week } from './views/week.js';
 import { dashboard } from './views/dashboard.js';
@@ -41,7 +42,7 @@ function theme() {
 function chrome() {
   const nav = document.getElementById('nav');
   for (const [name, s] of Object.entries(screens)) {
-    nav.append(h('button', { 'data-screen': name, title: `${s.title} (Ctrl+${s.key})`, onclick: () => show(name), html: icon(s.icon) }, h('span', {}, s.title)));
+    nav.append(h('button', { 'data-screen': name, title: t('{screen} (Ctrl+{key})', { screen: s.title, key: s.key }), onclick: () => show(name), html: icon(s.icon) }, h('span', {}, s.title)));
   }
   document.getElementById('btn-theme').addEventListener('click', async () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -65,6 +66,7 @@ function chrome() {
 }
 
 async function start() {
+  translatePage();
   await reload();
   chrome();
   theme();

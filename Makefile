@@ -41,6 +41,7 @@ build:          ## bundle every renderer into apps/*/dist
 test:           ## Gherkin acceptance suite, unit tests and the editor's table test
 	cargo test --workspace --locked
 	cd apps/sumi && node src/editor/tables.test.mjs
+	node shared/i18n.test.mjs
 
 fmt:            ## format the Rust code
 	cargo fmt --all

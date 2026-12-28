@@ -2,12 +2,13 @@
 
 use crate::state::{show, Yagura};
 use crate::tray;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use yagura_core::alerts::Shown;
 use yagura_core::settings::Settings;
 use yagura_core::view::View;
 
@@ -62,20 +63,20 @@ pub async fn pick_pdf(window: WebviewWindow) -> Option<String> {
     file?.into_path().ok().map(|p| p.display().to_string())
 }
 
-/// `until`: the newest alert the window showed in this group.
+/// `shown`: the groups the window showed, one or all of the new ones.
 #[tauri::command]
-pub async fn alert_seen(handle: AppHandle, yagura: State<'_, Yagura>, rule: String, agent: String, until: DateTime<Utc>) -> Res<()> {
+pub async fn alerts_seen(handle: AppHandle, yagura: State<'_, Yagura>, shown: Vec<Shown>) -> Res<()> {
     {
         let mut inner = yagura.lock();
         let groups = inner.view().map(|v| v.all.alerts).unwrap_or_default();
-        let group = groups
-            .iter()
-            .find(|g| g.rule == rule && g.agent == agent)
-            .ok_or("this alert is no longer in the evidence")?;
+        if !groups.iter().any(|g| shown.iter().any(|s| g.rule == s.rule && g.agent == s.agent)) {
+            return Err(suite_i18n::tr!("this alert is no longer in the evidence"));
+        }
         let mut seen = inner.seen.clone();
-        if let Some(reaction) = seen.mark(group, until, Utc::now()) {
+        let reactions = seen.mark_all(&groups, &shown, Utc::now());
+        if !reactions.is_empty() {
             yagura.save_seen(&seen)?;
-            yagura.log(&reaction);
+            reactions.iter().for_each(|r| yagura.log(r));
             inner.seen = seen;
         }
     }

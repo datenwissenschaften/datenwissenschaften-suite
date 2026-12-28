@@ -4,6 +4,7 @@
 use crate::{fumi, hako, hotkeys, ichi, kanade, log, popup, saga, shizuka, tray};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use suite_i18n::tr;
 use tauri::{AppHandle, Manager};
 use tomo_core::settings::{FumiSettings, HakoSettings, SagaSettings, Settings};
 
@@ -30,7 +31,7 @@ fn read(file: &Path) -> Result<Settings, String> {
     match std::fs::read_to_string(file) {
         Ok(text) => Settings::from_json(Some(&text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::from_json(None),
-        Err(e) => Err(format!("Tomo settings: {e}")),
+        Err(e) => Err(tr!("Tomo settings: {error}", error = e)),
     }
 }
 

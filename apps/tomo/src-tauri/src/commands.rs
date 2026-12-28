@@ -5,6 +5,7 @@ use crate::state::{self, lock, Tomo};
 use crate::{ichi, shizuka, tray};
 use serde::Serialize;
 use serde_json::Value;
+use suite_i18n::tr;
 use tauri::{AppHandle, State};
 use tomo_core::settings::Sections;
 use tomo_core::shizuka::control::{Question, Telemetry};
@@ -47,6 +48,10 @@ pub async fn section_set(handle: AppHandle, name: String, on: bool) -> Res<()> {
 
 #[tauri::command]
 pub fn shizuka_send(handle: AppHandle, tomo: State<Tomo>, name: String, value: Option<String>) -> Res<()> {
+    // Said here: `dispatch` also answers the local HTTP API, which stays English.
+    if !tomo.shizuka.is_on() {
+        return Err(tr!("Shizuka is off in Tomo"));
+    }
     tomo.shizuka.dispatch(&handle, &name, value.as_deref())
 }
 

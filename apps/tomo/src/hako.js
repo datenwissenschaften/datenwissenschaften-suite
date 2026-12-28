@@ -5,7 +5,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { translations } from '../../../shared/i18n.js';
+import de from '../de.json';
 import './hako.css';
+
+const { t, translatePage } = translations(de);
+translatePage();
 
 const $ = (id) => document.getElementById(id);
 const strip = $('strip');
@@ -24,27 +29,27 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-const LABELS = { text: 'Text', link: 'Link', image: 'Image', files: 'Files' };
+const LABELS = { text: 'Text', link: 'Link', image: t('Image'), files: t('Files') };
 
 /** "now", "5 min", "3 h", "Yesterday 14:05", "Mon 09:12", "12 Dec". */
 function when(seconds) {
-  const t = new Date(seconds * 1000);
-  const ago = (Date.now() - t) / 1000;
-  const time = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (ago < 60) return 'now';
-  if (ago < 3600) return `${Math.floor(ago / 60)} min`;
+  const at = new Date(seconds * 1000);
+  const ago = (Date.now() - at) / 1000;
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (ago < 60) return t('now');
+  if (ago < 3600) return t('{n} min', { n: Math.floor(ago / 60) });
   const today = new Date().setHours(0, 0, 0, 0);
-  if (t >= today) return `${Math.floor(ago / 3600)} h`;
-  if (t >= today - 86400000) return `Yesterday ${time}`;
-  if (t >= today - 6 * 86400000) return `${t.toLocaleDateString([], { weekday: 'short' })} ${time}`;
-  return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  if (at >= today) return t('{n} h', { n: Math.floor(ago / 3600) });
+  if (at >= today - 86400000) return t('Yesterday {time}', { time });
+  if (at >= today - 6 * 86400000) return `${at.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+  return at.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
 /** `chrome.exe` → "Chrome". */
-const app = (exe) => (exe ? exe.replace(/\.exe$/i, '').replace(/^./, (c) => c.toUpperCase()) : 'Unknown app');
+const app = (exe) => (exe ? exe.replace(/\.exe$/i, '').replace(/^./, (c) => c.toUpperCase()) : t('Unknown app'));
 
 function body(c) {
-  if (c.kind === 'image') return el('div', { class: 'body image' }, el('img', { src: c.thumb, alt: 'Copied image' }));
+  if (c.kind === 'image') return el('div', { class: 'body image' }, el('img', { src: c.thumb, alt: t('Copied image') }));
   if (c.kind === 'link') {
     try {
       const u = new URL(c.text.trim());
@@ -54,31 +59,31 @@ function body(c) {
   if (c.kind === 'files') {
     const files = c.text.split('\n');
     return el('div', { class: 'body files' }, files.slice(0, 6).map((f) => el('div', { title: f }, f.split('\\').pop())),
-      files.length > 6 && el('small', {}, `and ${files.length - 6} more`));
+      files.length > 6 && el('small', {}, t('and {count} more', { count: files.length - 6 })));
   }
   const code = /[{};=<>]|^\s{2,}/m.test(c.text);
   return el('div', { class: `body text${code ? ' mono' : ''}` }, c.text.slice(0, 600));
 }
 
 function card(c, i) {
-  const size = c.kind === 'text' ? `${c.text.length.toLocaleString()} characters`
-    : c.kind === 'files' ? `${c.text.split('\n').length} file(s)` : c.kind === 'link' ? c.text.trim() : '';
+  const size = c.kind === 'text' ? t('{count} characters', { count: c.text.length.toLocaleString() })
+    : c.kind === 'files' ? t('{count} file(s)', { count: c.text.split('\n').length }) : c.kind === 'link' ? c.text.trim() : '';
   return el('div', {
     class: `clip${i === sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === sel), title: c.kind === 'image' ? '' : c.text.slice(0, 400),
     onclick: () => { sel = i; render(); }, ondblclick: () => paste(),
   },
   el('div', { class: 'top' },
     el('span', { class: `kind ${c.kind}` }, LABELS[c.kind]),
-    c.pinned && el('span', { class: 'pin', title: 'Pinned' }, '● pinned'),
+    c.pinned && el('span', { class: 'pin', title: t('Pinned') }, t('● pinned')),
     el('span', { class: 'when' }, when(c.copied))),
   body(c),
   el('div', { class: 'foot' }, [app(c.source), size].filter(Boolean).join(' · ')));
 }
 
 function render() {
-  $('count').textContent = clips.length ? `${clips.length} clip${clips.length === 1 ? '' : 's'}` : '';
+  $('count').textContent = !clips.length ? '' : clips.length === 1 ? t('1 clip') : t('{count} clips', { count: clips.length });
   if (!clips.length) {
-    strip.replaceChildren(el('div', { class: 'empty' }, input.value ? 'Nothing matches.' : 'Nothing copied yet. Copy something and press Ctrl+Alt+V.'));
+    strip.replaceChildren(el('div', { class: 'empty' }, input.value ? t('Nothing matches.') : t('Nothing copied yet. Copy something and press Ctrl+Alt+V.')));
     return;
   }
   strip.replaceChildren(...clips.map(card));

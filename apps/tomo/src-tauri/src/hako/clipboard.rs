@@ -3,6 +3,7 @@
 
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 use std::time::Duration;
+use suite_i18n::tr;
 use tomo_core::hako::image::{self, Rgba};
 use tomo_core::hako::{Content, Marks, Seal};
 use windows::core::{w, PCWSTR};
@@ -124,7 +125,7 @@ fn open() -> Result<Opened, String> {
         }
         std::thread::sleep(Duration::from_millis(25));
     }
-    Err("the clipboard stayed busy".into())
+    Err(tr!("the clipboard stayed busy"))
 }
 
 struct Opened;
@@ -274,7 +275,7 @@ fn set(format: u32, data: &[u8]) -> Result<(), String> {
         let global = GlobalAlloc(GMEM_MOVEABLE, data.len()).map_err(|e| e.to_string())?;
         let ptr = GlobalLock(global);
         if ptr.is_null() {
-            return Err("no memory for the clipboard".into());
+            return Err(tr!("no memory for the clipboard"));
         }
         std::ptr::copy_nonoverlapping(data.as_ptr(), ptr as *mut u8, data.len());
         let _ = GlobalUnlock(global);

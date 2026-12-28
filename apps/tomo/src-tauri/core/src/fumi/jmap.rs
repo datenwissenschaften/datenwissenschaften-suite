@@ -6,6 +6,7 @@ use super::run::{Content, Header, Inbox, Mailbox, Outbox, Part};
 use super::{day, rfc3339, LOGIN_FAILED};
 use serde_json::{json, Value};
 use std::time::Duration;
+use suite_i18n::tr;
 
 pub const SESSION: &str = "https://api.fastmail.com/jmap/session";
 const USING: [&str; 3] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"];
@@ -52,7 +53,7 @@ fn status(res: reqwest::blocking::Response) -> Result<reqwest::blocking::Respons
     match res.status().as_u16() {
         200..=299 => Ok(res),
         401 | 403 => Err(LOGIN_FAILED.into()),
-        s => Err(format!("Fastmail answered {s}")),
+        s => Err(tr!("Fastmail answered {status}", status = s)),
     }
 }
 
@@ -62,11 +63,11 @@ impl Jmap {
         let http = crate::saga::claude::http(Some(Duration::from_secs(120)));
         let session: Value = status(http.get(session_url).bearer_auth(token).send().map_err(|e| format!("Fastmail: {e}"))?)?
             .json()
-            .map_err(|e| format!("Fastmail session: {e}"))?;
+            .map_err(|e| tr!("Fastmail session: {error}", error = e))?;
         let s = |k: &str| session[k].as_str().unwrap_or_default().to_string();
         let account = session["primaryAccounts"]["urn:ietf:params:jmap:mail"]
             .as_str()
-            .ok_or("Fastmail session: no mail account")?
+            .ok_or_else(|| tr!("Fastmail session: no mail account"))?
             .to_string();
         Ok(Jmap {
             http,
@@ -133,7 +134,7 @@ impl Jmap {
             .iter()
             .find(|f| f.role.as_deref() == Some(role))
             .map(|f| f.id.clone())
-            .ok_or(format!("Fastmail has no {role} folder"))
+            .ok_or(tr!("Fastmail has no {role} folder", role = role))
     }
 
     /// The id of a folder path like `Work/Jobs`, created with its parents if missing.
@@ -152,7 +153,7 @@ impl Jmap {
                     let created = self.call("Mailbox/set", json!({"create": {"n": {"name": parts[depth - 1], "parentId": parent}}}))?;
                     let id = created["created"]["n"]["id"]
                         .as_str()
-                        .ok_or(format!("Fastmail did not create the folder {sub}"))?
+                        .ok_or(tr!("Fastmail did not create the folder {folder}", folder = sub))?
                         .to_string();
                     self.folders.push(Folder {
                         id: id.clone(),
@@ -165,7 +166,7 @@ impl Jmap {
             };
             parent = Some(id);
         }
-        parent.ok_or("an empty folder name".into())
+        parent.ok_or(tr!("an empty folder name"))
     }
 
     fn query(&self, filter: Value) -> Result<Vec<String>, String> {
@@ -220,9 +221,9 @@ impl Jmap {
                 .get(url)
                 .bearer_auth(&self.token)
                 .send()
-                .map_err(|e| format!("Fastmail download: {e}"))?,
+                .map_err(|e| tr!("Fastmail download: {error}", error = e))?,
         )?;
-        res.bytes().map(|b| b.to_vec()).map_err(|e| format!("Fastmail download: {e}"))
+        res.bytes().map(|b| b.to_vec()).map_err(|e| tr!("Fastmail download: {error}", error = e))
     }
 
     fn put_blob(&self, part: &Part) -> Result<String, String> {
@@ -234,10 +235,10 @@ impl Jmap {
                 .header("Content-Type", &part.mime)
                 .body(part.bytes.clone())
                 .send()
-                .map_err(|e| format!("Fastmail upload: {e}"))?,
+                .map_err(|e| tr!("Fastmail upload: {error}", error = e))?,
         )?;
-        let v: Value = res.json().map_err(|e| format!("Fastmail upload: {e}"))?;
-        v["blobId"].as_str().map(str::to_string).ok_or("Fastmail upload: no blobId".into())
+        let v: Value = res.json().map_err(|e| tr!("Fastmail upload: {error}", error = e))?;
+        v["blobId"].as_str().map(str::to_string).ok_or(tr!("Fastmail upload: no blobId"))
     }
 }
 
@@ -263,7 +264,7 @@ impl Mailbox for Jmap {
             let update: serde_json::Map<String, Value> = chunk.iter().map(|id| (id.clone(), json!({"mailboxIds": {target.clone(): true}}))).collect();
             let res = self.call("Email/set", json!({"update": update}))?;
             if let Some(failed) = res["notUpdated"].as_object().filter(|m| !m.is_empty()) {
-                return Err(format!("Fastmail did not move {} mails to {folder}", failed.len()));
+                return Err(tr!("Fastmail did not move {count} mails to {folder}", count = failed.len(), folder = folder));
             }
         }
         Ok(())
@@ -327,7 +328,7 @@ impl Mailbox for Jmap {
         if res["updated"].as_object().is_some_and(|u| u.contains_key(id)) {
             Ok(())
         } else {
-            Err(format!("Fastmail did not set {}", self.keyword))
+            Err(tr!("Fastmail did not set {keyword}", keyword = self.keyword))
         }
     }
 }
@@ -339,7 +340,7 @@ impl Outbox for Jmap {
             .as_array()
             .and_then(|l| l.iter().find(|i| i["email"].as_str().is_some_and(|e| e.eq_ignore_ascii_case(&xolo.identity))))
             .cloned()
-            .ok_or(format!("No Fastmail identity {}", xolo.identity))?;
+            .ok_or(tr!("No Fastmail identity {address}", address = xolo.identity))?;
         if self.folders.is_empty() {
             self.load_folders()?;
         }
@@ -370,7 +371,7 @@ impl Outbox for Jmap {
         let created = self.call("Email/set", json!({"create": {"x": draft}}))?;
         let email = created["created"]["x"]["id"]
             .as_str()
-            .ok_or(format!("Could not create the forward: {}", created["notCreated"]))?
+            .ok_or(tr!("Could not create the forward: {error}", error = created["notCreated"]))?
             .to_string();
         let submitted = self.call(
             "EmailSubmission/set",
@@ -380,7 +381,7 @@ impl Outbox for Jmap {
             }),
         )?;
         if submitted["created"]["s"].is_null() {
-            return Err(format!("Could not send the forward: {}", submitted["notCreated"]));
+            return Err(tr!("Could not send the forward: {error}", error = submitted["notCreated"]));
         }
         Ok(())
     }

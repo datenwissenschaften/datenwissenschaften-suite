@@ -5,6 +5,7 @@ use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use suite_i18n::tr;
 
 pub const VERSION: u64 = 1;
 /// The largest contract file is a summary of 200,000 characters with 500 targets, well below this.
@@ -76,7 +77,6 @@ pub enum Facts {
     Dns(Dns),
     Tools(Vec<Tool>),
     Calendar(Vec<Deadline>),
-    Ciso(Register),
     Advisories(Vec<Advisory>),
 }
 
@@ -202,59 +202,8 @@ pub struct Advisory {
     pub summary: String,
 }
 
-/// The ISMS register, read from CISO Assistant.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Register {
-    #[serde(default)]
-    pub url: String,
-    pub assessments: Vec<Assessment>,
-    pub requirements: Vec<Requirement>,
-    pub risks: Vec<Risk>,
-    pub controls: Vec<Control>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Assessment {
-    pub name: String,
-    pub framework: String,
-    pub total: u64,
-    pub by_result: Counts,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Requirement {
-    pub assessment: String,
-    #[serde(rename = "ref")]
-    pub reference: String,
-    pub name: String,
-    pub result: String,
-    #[serde(default)]
-    pub note: String,
-    /// Neither met nor out of scope.
-    #[serde(skip_deserializing)]
-    pub open: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Risk {
-    pub name: String,
-    pub current: Option<String>,
-    pub residual: Option<String>,
-    pub treatment: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Control {
-    pub name: String,
-    pub status: String,
-    #[serde(default, deserialize_with = "day")]
-    pub due: Option<NaiveDate>,
-    #[serde(skip_deserializing)]
-    pub overdue: bool,
-}
-
 /// The status categories Yagura knows; others are ignored.
-pub const STATUS: [&str; 11] = [
+pub const STATUS: [&str; 10] = [
     "hosts",
     "wireguard",
     "mamori-status",
@@ -264,7 +213,6 @@ pub const STATUS: [&str; 11] = [
     "dns",
     "tools",
     "calendar",
-    "ciso",
     "advisories",
 ];
 
@@ -279,14 +227,14 @@ fn timestamp<'de, D: Deserializer<'de>>(d: D) -> Result<DateTime<Utc>, D::Error>
     DateTime::parse_from_rfc3339(&text)
         .or_else(|_| DateTime::parse_from_str(&text, "%Y-%m-%dT%H:%M:%S%.f%z"))
         .map(|t| t.to_utc())
-        .map_err(|_| D::Error::custom("not an ISO 8601 time"))
+        .map_err(|_| D::Error::custom(tr!("not an ISO 8601 time")))
 }
 
 /// A day, also given as a full timestamp.
 fn day<'de, D: Deserializer<'de>>(d: D) -> Result<Option<NaiveDate>, D::Error> {
     let Some(text) = Option::<String>::deserialize(d)? else { return Ok(None) };
     let day = text.get(..10).and_then(|t| t.parse().ok());
-    day.map(Some).ok_or_else(|| D::Error::custom("not an ISO 8601 date"))
+    day.map(Some).ok_or_else(|| D::Error::custom(tr!("not an ISO 8601 date")))
 }
 
 /// Reads one file. The error says what is wrong with it.
@@ -294,16 +242,22 @@ pub fn parse(place: &Place, bytes: &[u8]) -> Result<Content, String> {
     let value: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     match value["v"].as_u64() {
         Some(VERSION) => {}
-        Some(v) => return Err(format!("format version {v} is not supported (Yagura reads version {VERSION})")),
-        None => return Err("no format version".into()),
+        Some(v) => {
+            return Err(tr!(
+                "format version {found} is not supported (Yagura reads version {known})",
+                found = v,
+                known = VERSION
+            ))
+        }
+        None => return Err(tr!("no format version")),
     }
     if value["category"] != place.category.as_str() {
-        return Err("belongs to another category".into());
+        return Err(tr!("belongs to another category"));
     }
     if place.evidence {
         let evidence: Evidence = typed(value)?;
         if evidence.date.to_string() != place.name {
-            return Err("belongs to another date".into());
+            return Err(tr!("belongs to another date"));
         }
         return Ok(Content::Evidence(evidence));
     }
@@ -311,7 +265,7 @@ pub fn parse(place: &Place, bytes: &[u8]) -> Result<Content, String> {
     let host = raw.host.unwrap_or_default();
     // A file without a host in its name may still say which host wrote it.
     if !place.name.is_empty() && host != place.name {
-        return Err("belongs to another host".into());
+        return Err(tr!("belongs to another host"));
     }
     let facts = facts(&place.category, &host, raw.facts)?;
     Ok(Content::Status(Status {
@@ -333,7 +287,7 @@ fn facts(category: &str, host: &str, mut facts: Value) -> Result<Facts, String> 
     Ok(match category {
         "hosts" => Facts::Hosts(list(&mut facts, "systems")?),
         "wireguard" => Facts::WireGuard(list(&mut facts, "peers")?),
-        "mamori-status" if host.is_empty() => return Err("doesn't say its host".into()),
+        "mamori-status" if host.is_empty() => return Err(tr!("doesn't say its host")),
         "mamori-status" => Facts::Mamori(Mamori {
             host: host.into(),
             ..typed(facts)?
@@ -347,14 +301,13 @@ fn facts(category: &str, host: &str, mut facts: Value) -> Result<Facts, String> 
         }),
         "tools" => Facts::Tools(list(&mut facts, "tools")?),
         "calendar" => Facts::Calendar(list(&mut facts, "deadlines")?),
-        "ciso" => Facts::Ciso(typed(facts)?),
         "advisories" => Facts::Advisories(list(&mut facts, "advisories")?),
-        other => return Err(format!("unknown category {other}")),
+        other => return Err(tr!("unknown category {name}", name = other)),
     })
 }
 
 fn list<T: DeserializeOwned>(facts: &mut Value, field: &str) -> Result<Vec<T>, String> {
-    let rows = facts.get_mut(field).ok_or_else(|| format!("facts without {field}"))?;
+    let rows = facts.get_mut(field).ok_or_else(|| tr!("facts without {field}", field = field))?;
     typed(rows.take())
 }
 

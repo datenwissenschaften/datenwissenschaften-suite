@@ -6,6 +6,7 @@ use crate::state::{lock, Tomo};
 use crate::tray::ID;
 use crate::tray_icon;
 use serde_json::Value;
+use suite_i18n::tr;
 use tauri::{AppHandle, Manager};
 use tomo_core::shizuka::tier::Tier;
 use tomo_core::update::{tooltip, Waiting};
@@ -49,16 +50,23 @@ pub fn set_waiting(handle: &AppHandle, waiting: Waiting) {
 }
 
 pub fn fan_tip(s: &Value) -> String {
-    let mode = if s["mode"] == "auto" { "Auto" } else { "fixed" };
-    let fan = s["fan"].as_i64().map(|f| format!(" · fan {f} rpm")).unwrap_or_default();
-    format!("Shizuka: {} ({mode}){fan}", s["tier"].as_str().unwrap_or("?"))
+    let mode = if s["mode"] == "auto" { "Auto".to_string() } else { tr!("fixed") };
+    let tier = match s["tier"].as_str() {
+        Some("quiet") => tr!("quiet"),
+        Some("balanced") => tr!("balanced"),
+        Some("performance") => tr!("performance"),
+        _ => "?".to_string(),
+    };
+    let fan = s["fan"].as_i64().map(|f| tr!(" · fan {n} rpm", n = f)).unwrap_or_default();
+    format!("Shizuka: {tier} ({mode}){fan}")
 }
 
 pub fn sound_tip(s: &Snapshot) -> String {
     let mic = match s.muted {
-        None => "not connected",
-        Some(true) => "muted",
-        Some(false) => "on",
+        None => tr!("not connected"),
+        Some(true) => tr!("muted"),
+        Some(false) => tr!("on"),
     };
-    format!("Kanade: {} · microphone {mic}", s.current.as_deref().unwrap_or("other output"))
+    let output = s.current.clone().unwrap_or_else(|| tr!("other output"));
+    tr!("Kanade: {output} · microphone {state}", output = output, state = mic)
 }

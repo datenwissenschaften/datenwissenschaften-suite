@@ -5,6 +5,7 @@ use crate::rates::{parse_history, Owner, Rate};
 use crate::{Result, Store};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use suite_i18n::tr;
 
 /// A customer as the settings screen shows and saves it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -50,10 +51,10 @@ impl Store {
     pub fn save_customer(&self, customer: &Customer) -> Result<i64> {
         let (name, short_name) = (customer.name.trim(), customer.short_name.trim());
         if name.is_empty() {
-            return invalid("A customer needs a name");
+            return invalid(tr!("A customer needs a name"));
         }
         if short_name.is_empty() {
-            return invalid(format!("{name} needs a short name: reports say \"Approved by <short name>\""));
+            return invalid(tr!("{name} needs a short name: reports say \"Approved by <short name>\"", name = name));
         }
         let taken: Option<i64> = self
             .conn
@@ -62,7 +63,7 @@ impl Store {
             })
             .optional()?;
         if taken.is_some() {
-            return invalid(format!("There is already a customer named {name}"));
+            return invalid(tr!("There is already a customer named {name}", name = name));
         }
         let history = parse_history(&customer.rates)?;
         let tx = self.conn.unchecked_transaction()?;
@@ -85,7 +86,7 @@ impl Store {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         if projects {
-            return invalid(format!("{name} still has projects: delete its projects first"));
+            return invalid(tr!("{name} still has projects: delete its projects first", name = name));
         }
         self.conn.execute("DELETE FROM customer WHERE id = ?1", [id])?;
         Ok(())

@@ -37,6 +37,7 @@ fn create_window(handle: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    suite_i18n::follow_windows(include_str!("../../de.json"));
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window(MAIN) {

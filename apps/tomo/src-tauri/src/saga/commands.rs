@@ -5,6 +5,7 @@ use crate::state::{self, lock, Tomo};
 use crate::win;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use suite_i18n::tr;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tomo_core::saga::{self, extract::Tesseract, Found, Hit, Index, Turn};
 use tomo_core::settings::SagaSettings;
@@ -82,7 +83,7 @@ pub async fn saga_answer(handle: AppHandle, tomo: State<'_, Tomo>, id: u32, ques
     // before a folder became never-indexed, and every hit from a local-only root.
     let exclude = lock(&tomo.settings).saga.kept_from_claude(&home());
     blocking(move || {
-        let claude = super::claude().ok_or("Claude is not set up: add the API key in Tomo → Saga.")?;
+        let claude = super::claude().ok_or_else(|| tr!("Claude is not set up: add the API key in Tomo → Saga."))?;
         saga::answer(&claude, question.trim(), &hits, &history, &exclude, &mut |text| {
             let _ = handle.emit_to(LABEL, "saga:delta", Delta { id, text });
         })
@@ -97,10 +98,10 @@ pub fn saga_open(tomo: State<Tomo>, path: String, page: u32) -> Res<()> {
         let saga = &lock(&tomo.settings).saga;
         [vec![saga.root(&home())], saga.local_only(&home()).into_iter().map(PathBuf::from).collect()].concat()
     };
-    let file = std::fs::canonicalize(&path).map_err(|_| format!("{path} is gone"))?;
+    let file = std::fs::canonicalize(&path).map_err(|_| tr!("{path} is gone", path = path))?;
     let inside = roots.iter().any(|r| std::fs::canonicalize(r).is_ok_and(|r| file.starts_with(r)));
     if !inside || !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-        return Err("Only PDFs in Saga's folders open from here.".into());
+        return Err(tr!("Only PDFs in Saga's folders open from here."));
     }
     let kami = std::env::var_os("TOMO_KAMI_EXE").map(PathBuf::from).unwrap_or_else(|| {
         let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
@@ -110,7 +111,7 @@ pub fn saga_open(tomo: State<Tomo>, path: String, page: u32) -> Res<()> {
         .args(saga::kami_args(Path::new(&path), page.max(1)))
         .spawn()
         .map(drop)
-        .map_err(|e| format!("Kami did not start ({}): {e}", kami.display()))
+        .map_err(|e| tr!("Kami did not start ({file}): {error}", file = kami.display(), error = e))
 }
 
 #[tauri::command]

@@ -8,11 +8,10 @@ plain JavaScript in WebView2 (`src/`).
 | Screen | Shows |
 | --- | --- |
 | Overview | What needs attention, the age of every category of evidence, all deadlines |
-| Alerts | Wazuh alerts from level 10, one line per rule and agent; *Seen* hides a line until a newer alert arrives |
+| Alerts | Wazuh alerts from level 10, one line per rule and agent; *Seen* hides a line until a newer alert arrives, *All seen* hides every new one on screen |
 | Servers | Hosts, Mamori, uptime, tools, WireGuard, DNS, Wazuh agents |
 | Findings | The latest scans by severity (and how many have a fix), the most affected targets, each category's history |
 | ISO | Only the names in the certification scope, with their deadlines, and the names no evidence mentions |
-| Register | The ISMS register from CISO Assistant: open requirements, risks, overdue controls first |
 | ISMS handbook | One PDF, when it was built, and whether a source file is newer or the last build failed |
 | Advisories | New until marked seen |
 
@@ -31,7 +30,7 @@ plain JavaScript in WebView2 (`src/`).
   `attention.jsonl` (how long each alert waited for *Seen*; it never leaves the PC). A broken file is set aside as
   `.broken` and reported.
 
-Shortcuts: Ctrl+1 to Ctrl+9 for the screens.
+Shortcuts: Ctrl+1 to Ctrl+8 for the screens.
 
 ## Develop
 
