@@ -7,7 +7,7 @@ This plan covers two apps joining the Datenwissenschaften Suite next to Kami and
   - Shizuka (fan and power);
   - Kanade (audio switch);
   - Ichi (window placement);
-  - Klaus (drop-down Claude Code panel), renamed Kumo (雲, cloud) on 2026-12-21.
+  - Klaus (drop-down Claude Code panel), renamed Kumo (雲, cloud) on 2026-12-21, removed in 3.7.0.
 
 Martin chose all of the following in interviews (2026-12-21). Items are removed from this plan once they are verified. When no open items remain, the file is deleted and its lasting decisions move to the READMEs.
 

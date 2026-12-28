@@ -11,7 +11,6 @@ for days, but looks for a release only at start and installs it only on exit, so
 | When | `suite-updater` checks at start and every 4 hours (as the SYSTEM task does). Per user, the notice appears once the installer is downloaded and its signature is checked, so a restart never waits for a download. |
 | Restart | Per user: "Restart to update" quits Tomo, installs and starts it again. Nothing restarts by itself. |
 | Installed for all users | Only the SYSTEM task may install, and it can't start Tomo in the user's session. The notice says to quit Tomo and open it again after a minute; there is no button. |
-| Base | Branch on top of PR #6 (`feat/machine-install`), which rewrites the updater. Merge #6 first. |
 
 ## Engagement tests
 
