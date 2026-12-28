@@ -72,6 +72,7 @@ pub fn healthy(category: &str, now: DateTime<Utc>) -> Value {
         "dns" => json!({ "queries": 18250, "blocked": 2190, "percent": 12.0 }),
         "tools" => json!({ "tools": [{ "name": "Register", "url": "https://register.company.example", "up": true }] }),
         "calendar" => json!({ "deadlines": [{ "name": "www.company.example", "kind": "certificate", "date": day(60), "error": null },
+            { "name": "Internal audit", "kind": "isms", "date": day(90), "error": null },
             { "name": "company.example", "kind": "registration", "date": null, "error": null }] }),
         "ciso" => json!({ "url": "https://register.company.example/", 
             "assessments": [{ "name": "ISO 27001 internal audit", "framework": "ISO/IEC 27001", "total": 5,
@@ -136,6 +137,7 @@ pub fn pdf(pages: usize) -> Vec<u8> {
 /// The sample: `folder` (evidence), `isms` (Markdown), `handbook.pdf` and `config/settings.json`.
 pub fn write(out: &Path, now: DateTime<Utc>) {
     let root = &out.join("folder");
+    let _ = std::fs::remove_file(out.join("config/seen.json")); // Start with nothing seen.
     let ago = |hours: i64| now - Duration::hours(hours);
     all_healthy(root, now);
     let mut hosts = healthy("hosts", now);
@@ -161,13 +163,13 @@ pub fn write(out: &Path, now: DateTime<Utc>) {
             root,
             "trivy",
             ago(24 * 7 * week),
-            json!({ "critical": week / 3 + 1, "high": 4 + week, "medium": 20 }),
+            json!({ "critical": week / 3 + 1, "critical_fixable": 0, "high": 4 + week, "medium": 20 }),
             json!([{ "name": "registry.example/app:1.2", "counts": { "critical": week / 3 + 1, "high": 1 } }, { "name": "registry.example/web:3", "counts": { "critical": 0, "high": 3 + week } }]),
         );
     }
     put(root, "status/tools.json", b"{\"v\": 1, \"category\": \"tools\", \"rece");
-    put(out, "handbook.pdf", &pdf(12));
     put(out, "isms/policy.md", b"# Synthetic policy\n");
+    put(out, "handbook.pdf", &pdf(12));
     let settings = json!({ "folder": root, "inScope": ["host-a", "laptop-a", "Vault", "registry.example/app", "tablet-a", "www.company.example"],
         "handbook": out.join("handbook.pdf"), "handbookSources": out.join("isms") });
     put(out, "config/settings.json", settings.to_string().as_bytes());

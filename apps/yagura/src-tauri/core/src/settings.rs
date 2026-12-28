@@ -11,15 +11,15 @@ use std::path::{Path, PathBuf};
 const DEFAULT_HOURS: [(&str, u32); 17] = [
     ("status/hosts", 1),
     ("status/wireguard", 1),
-    ("status/mamori-status", 24),
+    ("status/mamori-status", 1),
     ("status/wazuh-alerts", 1),
     ("status/wazuh-agents", 1),
     ("status/uptime-monitors", 1),
     ("status/dns", 1),
     ("status/tools", 1),
-    ("status/calendar", 24),
-    ("status/ciso", 24),
-    ("status/advisories", 24),
+    ("status/calendar", 1),
+    ("status/ciso", 12),
+    ("status/advisories", 1),
     ("evidence/wazuh", 24),
     ("evidence/patching", 24),
     ("evidence/uptime", 24),
@@ -49,8 +49,17 @@ pub struct Settings {
 impl Settings {
     pub fn hours(&self, key: &str) -> u32 {
         let default = || DEFAULT_HOURS.iter().find(|(k, _)| *k == key).map(|(_, h)| *h);
-        let other = if key.starts_with("evidence/backup") { 24 } else { 7 * 24 };
-        self.expected_hours.get(key).copied().or_else(default).unwrap_or(other)
+        self.expected_hours.get(key).copied().or_else(default).unwrap_or_else(|| {
+            let category = key.trim_start_matches("evidence/");
+            // Only exported history: nothing writes these any more.
+            if category == "scope" || ["mamori-status-", "updates-"].iter().any(|p| category.starts_with(p)) {
+                0
+            } else if category.starts_with("backup") || category.starts_with("scope-") {
+                24
+            } else {
+                7 * 24
+            }
+        })
     }
 
     /// Every category with its hours: the defaults, and what the settings add.

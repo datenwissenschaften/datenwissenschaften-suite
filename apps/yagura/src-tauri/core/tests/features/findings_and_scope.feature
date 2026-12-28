@@ -23,7 +23,7 @@ Feature: Findings, the certification scope and the register
     Then the ISO screen has the hosts "host-a"
     And the ISO screen has the monitors "Website, Vault"
     And the ISO screen has the targets "registry.example/app:1.2"
-    And the ISO screen has the deadlines "www.company.example"
+    And the ISO screen has the deadlines "www.company.example, Internal audit"
     And the ISO screen has the alerts "host-a"
     And no evidence mentions "tablet-a"
 

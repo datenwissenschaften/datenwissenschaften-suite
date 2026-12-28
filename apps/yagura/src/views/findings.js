@@ -7,10 +7,14 @@ const TOP = 20;
 
 const count = (severity) => (r) => {
   const n = r.counts[severity];
-  return n == null ? '–' : h('span', { class: n && severity === 'critical' ? 'bad-text' : '' }, number(n));
+  if (n == null) return '–';
+  const fixable = r.counts[`${severity}_fixable`];
+  // Without a count it is unknown whether there is a fix; that is never shown as none.
+  const fix = !n || !['critical', 'high'].includes(severity) ? '' : fixable == null ? 'fix unknown' : fixable ? `${number(fixable)} with a fix` : 'no fix yet';
+  return [h('span', { class: n && severity === 'critical' ? 'bad-text' : '' }, number(n)), fix ? h('div', { class: 'faint' }, fix) : null];
 };
 const columns = severities.map((s) => [s[0].toUpperCase() + s.slice(1), count(s), 'num']);
-const others = (counts) => Object.entries(counts).filter(([k]) => !severities.includes(k)).map(([k, n]) => `${k.replaceAll('_', ' ')} ${number(n)}`).join(', ');
+const others = (counts) => Object.entries(counts).filter(([k]) => !severities.includes(k.replace(/_fixable$/, ''))).map(([k, n]) => `${k.replaceAll('_', ' ')} ${number(n)}`).join(', ');
 
 export const targets = (s, title, rows = s.affected) => card(title, table([['Target', (r) => r.name], ['From', (r) => r.category], ...columns, collected], rows));
 

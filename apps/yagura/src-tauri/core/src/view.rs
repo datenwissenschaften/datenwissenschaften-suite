@@ -274,7 +274,8 @@ fn sections(snapshot: &Snapshot, settings: &Settings, seen: &Seen, now: DateTime
                 .extend(rows(x, at, stale, |r| keep(&r.name) || r.domain.as_deref().is_some_and(&keep))),
             Facts::Dns(x) => s.dns.extend(rows(std::slice::from_ref(x), at, stale, |r| keep(&r.host))),
             Facts::Tools(x) => s.tools.extend(rows(x, at, stale, |r| keep(&r.name))),
-            Facts::Calendar(x) => s.deadlines.extend(rows(x, at, stale, |r| keep(&r.name))),
+            // The ISMS's own deadlines are in scope whatever they are called.
+            Facts::Calendar(x) => s.deadlines.extend(rows(x, at, stale, |r| r.kind == "isms" || keep(&r.name))),
             Facts::Alerts(w) => {
                 alerts.extend(w.alerts.iter().filter(|a| keep(&a.agent)));
                 let counts = w.by_agent.iter().filter(|(agent, _)| keep(agent));
@@ -450,6 +451,8 @@ fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec
         };
         let text = match s.state {
             State::Fresh => continue,
+            // Evidence is written when there is something new, so old evidence doesn't prove a dead collector.
+            State::Late if s.key.starts_with("evidence/") => format!("{name} is old"),
             State::Late => format!("{name} is late"),
             State::Future => format!("{name} is dated in the future"),
             State::Missing => format!("{name} is missing"),
@@ -470,18 +473,24 @@ fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec
     for r in &view.all.findings {
         let critical = r.data.counts.get("critical").copied().unwrap_or(0);
         if critical > 0 {
-            add(Bad, "findings", Some(r.at), format!("{}: {critical} critical", r.data.category), "");
+            // Without the count it is unknown whether there is a fix, which is not the same as none.
+            let fix = match r.data.counts.get("critical_fixable") {
+                Some(0) => "no fix yet".into(),
+                Some(n) => format!("{n} with a fix"),
+                None => String::new(),
+            };
+            add(Bad, "findings", Some(r.at), format!("{}: {critical} critical", r.data.category), &fix);
         }
     }
     let today = now.date_naive();
     for r in &view.all.deadlines {
         let what = format!("{}: {}", r.data.name, r.data.kind);
         if let Some(e) = &r.data.error {
-            add(Warn, "iso", Some(r.at), format!("{what} can't be checked"), e);
+            add(Warn, "overview", Some(r.at), format!("{what} can't be checked"), e);
         } else if let Some(date) = r.data.date {
             match (date - today).num_days() {
-                days if days < 0 => add(Bad, "iso", Some(r.at), format!("{what} overdue"), &format!("since {date}")),
-                days if days <= DEADLINE_DAYS => add(Warn, "iso", Some(r.at), format!("{what} in {days} days"), &format!("on {date}")),
+                days if days < 0 => add(Bad, "overview", Some(r.at), format!("{what} overdue"), &format!("since {date}")),
+                days if days <= DEADLINE_DAYS => add(Warn, "overview", Some(r.at), format!("{what} in {days} days"), &format!("on {date}")),
                 _ => {}
             }
         }

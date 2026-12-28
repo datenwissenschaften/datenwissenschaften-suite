@@ -52,7 +52,7 @@ export const refreshAges = () => {
 };
 
 /** columns: [title, cell(row), class]; without rows it says so. */
-export function table(columns, rows, none = 'Nothing here yet.') {
+export function table(columns, rows, none = 'No readable evidence, or it lists nothing.') {
   if (!rows.length) return h('p', { class: 'hint pad' }, none);
   return h('table', { class: 'grid' },
     h('thead', {}, h('tr', {}, columns.map(([title, , cls]) => h('th', { class: cls }, title)))),

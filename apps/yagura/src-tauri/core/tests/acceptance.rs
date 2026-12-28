@@ -269,6 +269,27 @@ fn critical(w: &mut W, count: u64) {
     sample::evidence(&w.root(), "trivy", w.now, json!({ "critical": count }), json!([]));
 }
 
+#[when(expr = "trivy finds 2 critical weaknesses, {word} of them with a fix")]
+fn trivy_fixable(w: &mut W, fixable: String) {
+    let mut counts = json!({ "critical": 2 });
+    if let Ok(n) = fixable.parse::<u64>() {
+        counts["critical_fixable"] = json!(n);
+    }
+    sample::evidence(&w.root(), "trivy", w.now, counts, json!([]));
+}
+
+#[then(expr = "the attention detail is {string}")]
+fn attention_detail(w: &mut W, expected: String) {
+    let details: Vec<_> = w.view().attention.into_iter().map(|a| a.detail).collect();
+    assert_eq!(details, [expected]);
+}
+
+#[then(expr = "the findings list the categories {string} and {string}")]
+fn finding_categories(w: &mut W, a: String, b: String) {
+    let all: Vec<_> = w.view().all.findings.into_iter().map(|r| r.data.category).collect();
+    assert!(all.contains(&a) && all.contains(&b), "{all:?}");
+}
+
 #[when(regex = r"^the certificate (ends in|ended|can't be checked) ?(\d+|yesterday|)(?: days)?$")]
 fn certificate(w: &mut W, how: String, when: String) {
     let days = if when == "yesterday" { -1 } else { when.parse().unwrap_or(0) };
@@ -366,7 +387,7 @@ fn is_state(w: &mut W, key: String, host: String, expected: String) {
 #[when(expr = "{string} holds only a report dated {int} days ago, received now")]
 fn old_report(w: &mut W, key: String, days: i64) {
     let dir = w.root().join(&key);
-    std::fs::remove_dir_all(&dir).unwrap();
+    let _ = std::fs::remove_dir_all(&dir); // Not every category is there from the start.
     let category = key.trim_start_matches("evidence/");
     let day = w.now - Duration::days(days);
     sample::evidence(&w.root(), category, day, json!({}), json!([]));

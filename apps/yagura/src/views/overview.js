@@ -1,5 +1,6 @@
 // Overview: what needs attention, and how old every category of evidence is.
 
+import { deadlines } from './iso.js';
 import { h, age, badge, card, table } from '../ui.js';
 
 const words = { fresh: 'current', late: 'late', future: 'dated ahead', missing: 'missing', unreadable: 'unreadable' };
@@ -15,11 +16,12 @@ function render({ data, show }) {
     card(attention.length ? `Needs attention (${attention.length})` : 'Needs attention', list),
     card('Evidence', table([
       ['Category', (s) => (s.host ? `${s.key} · ${s.host}` : s.key)],
-      ['State', (s) => badge(words[s.state], ['current'])],
+      ['State', (s) => badge(s.state === 'late' && s.key.startsWith('evidence/') ? 'old' : words[s.state], ['current'])],
       ['Collected', (s) => age(s.at)],
       ['Expected', (s) => (s.hours ? `every ${s.hours % 24 ? `${s.hours} h` : `${s.hours / 24} d`}` : 'not expected')],
       ['', (s) => h('span', { class: 'muted' }, s.detail)],
     ], sources, 'Choose the evidence folder in Settings.')),
+    deadlines(data.view.all.deadlines, 'Deadlines'),
   ];
 }
 

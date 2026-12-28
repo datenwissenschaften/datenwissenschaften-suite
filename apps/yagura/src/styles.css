@@ -116,8 +116,9 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 #nav button:last-child { margin-top: auto; }
 #view { flex: 1; overflow: auto; padding: 22px 28px 40px; }
 #view > * { max-width: 1240px; }
-#view.is-handbook { flex: none; width: 260px; }
-#book { flex: 1; border: 0; min-width: 0; }
+#content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#view.is-handbook { flex: none; max-height: 40%; padding-block: 8px; }
+#book { flex: 1; border: 0; }
 
 .view-head { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }

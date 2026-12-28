@@ -4,7 +4,7 @@ import { api } from '../bridge.js';
 import { h, age, attempt, card, collected, details, number, table } from '../ui.js';
 
 export function groupRow(g, withSeen = true) {
-  const span = g.alerts.length > 1 ? [' · ', age(g.first), ' to ', age(g.newest)] : [' · ', age(g.newest)];
+  const span = g.alerts.length > 1 ? [' · first ', new Date(g.first).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), ', newest ', age(g.newest)] : [' · ', age(g.newest)];
   return h('div', { class: 'group' },
     details(`${g.rule}|${g.agent}`,
       [h('span', { class: `level ${g.level >= 12 ? 'is-bad' : ''}` }, g.level), h('strong', {}, g.description), h('span', { class: 'muted' }, ` ${g.agent} · rule ${g.rule} · ${g.alerts.length}×`, span, g.new && g.new < g.alerts.length ? ` · ${g.new} new` : '')],

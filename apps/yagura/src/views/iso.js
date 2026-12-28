@@ -1,4 +1,4 @@
-// ISO: only what is in the certification scope, and every deadline in it.
+// ISO: only what is in the certification scope, its deadlines first.
 
 import { h, card, collected, number, table } from '../ui.js';
 import { groupRow } from './alerts.js';
@@ -7,7 +7,7 @@ import { tables } from './servers.js';
 
 const daysLeft = (date) => Math.round((Date.parse(date) - Date.parse(new Date().toISOString().slice(0, 10))) / 86400000);
 
-const deadlines = (rows, title) => card(title, table([
+export const deadlines = (rows, title) => card(title, table([
   ['Name', (r) => r.name], ['Kind', (r) => r.kind], ['Date', (r) => r.date ?? '–'],
   ['Left', (r) => {
     if (r.error) return h('span', { class: 'warn-text' }, r.error);
@@ -19,16 +19,14 @@ const deadlines = (rows, title) => card(title, table([
 ], rows));
 
 function render({ data, show }) {
-  const { iso: s, all, scope } = data.view;
+  const { iso: s, scope } = data.view;
   if (!scope.length) {
     return h('div', { class: 'empty' }, h('p', {}, 'No names are in scope yet.'), h('button', { class: 'btn primary', onclick: () => show('settings') }, 'Open Settings'));
   }
   const missing = scope.filter((n) => !n.found).map((n) => n.name);
-  const outside = all.deadlines.filter((d) => !s.deadlines.some((x) => x.name === d.name && x.kind === d.kind));
   return [
     missing.length ? h('p', { class: 'warn-text' }, `No evidence mentions: ${missing.join(', ')}`) : null,
     deadlines(s.deadlines, 'Deadlines in scope'),
-    outside.length ? deadlines(outside, 'Deadlines outside the scope') : null,
     s.alerts.length ? card('Alerts', s.alerts.map((g) => groupRow(g, false))) : null,
     s.agent_counts.length ? card('Alerts per agent, last 24 hours', table([['Agent', (r) => r.agent], ['Alerts', (r) => number(r.count), 'num'], collected], s.agent_counts)) : null,
     Object.entries(tables).map(([name, draw]) => (s[name].length ? draw(s) : null)),

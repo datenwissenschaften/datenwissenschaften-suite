@@ -19,7 +19,7 @@ Feature: Age of the evidence
     # Backups are dated by their last success and delivered every hour.
     When "evidence/patching" holds only a report dated 3 days ago, received now
     Then "evidence/patching" is late
-    And attention says "evidence/patching is late"
+    And attention says "evidence/patching is old"
 
   Scenario: One host that stops reporting is late on its own
     Given "mamori-status" also has the host "host-b", received 49 hours ago
@@ -31,6 +31,12 @@ Feature: Age of the evidence
     Then attention says "status/ciso is missing"
     When "status/ciso" is set to 0 hours in the settings
     Then nothing needs attention
+
+  Scenario: Exported history that nobody writes any more is shown without a warning
+    When "evidence/scope" holds only a report dated 90 days ago, received now
+    And "evidence/mamori-status-host-a" holds only a report dated 90 days ago, received now
+    Then nothing needs attention
+    And the findings list the categories "mamori-status-host-a" and "scope"
 
   Scenario: An evidence category that disappears is missed, also after a restart
     Given evidence of the category "backup-files" was read once
