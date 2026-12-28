@@ -41,7 +41,7 @@ a small company from JSON files in a synced folder.
 | `uptime-monitors` | `monitors`: `name`, `domain`, `status`, `day_percent`, `month_percent` |
 | `dns` | `queries`, `blocked`, `percent` |
 | `tools` | `tools`: `name`, `url`, `up` |
-| `calendar` | `deadlines`: `name`, `kind` (`isms` for the ISMS's own, always in scope), `date` (or null), `error` (or null) |
+| `calendar` | `deadlines`: `name`, `kind` (`isms` for the ISMS's own, always in scope), `date` (or null), `error` (or null); both null: no expiry is published |
 | `ciso` | the ISMS register, read from CISO Assistant: `url` (https, or empty); `assessments`: `name`, `framework`, `total`, `by_result` (result name to count); `requirements`: `assessment`, `ref`, `name`, `result`, `note` (at most 500 characters), at most 600; `risks`: `name`, `current`, `residual`, `treatment`, at most 200; `controls`: `name`, `status`, `due` (or null), at most 300 |
 | `advisories` | `advisories`: `title`, `url`, `published`, `summary`, newest first, at most 20 |
 
