@@ -1,0 +1,36 @@
+//! The one window. Closing hides it; the tray icon and a second start bring it back.
+
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+pub const LABEL: &str = "main";
+
+/// Built hidden at start (building windows later on the main thread would hang the app, see Tomo).
+pub fn create(handle: &AppHandle) -> tauri::Result<()> {
+    let window = WebviewWindowBuilder::new(handle, LABEL, WebviewUrl::App("index.html".into()))
+        .title("Yagura")
+        .inner_size(1180.0, 800.0)
+        .min_inner_size(760.0, 520.0)
+        .center()
+        .decorations(false)
+        .visible(false)
+        .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
+        .build()?;
+    let dark = window.theme().is_ok_and(|t| t == Theme::Dark);
+    let _ = window.set_background_color(Some(if dark { Color(0x1e, 0x1f, 0x22, 0xff) } else { Color(0xff, 0xff, 0xff, 0xff) }));
+    let w = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = w.hide();
+        }
+    });
+    Ok(())
+}
+
+pub fn show(handle: &AppHandle) {
+    let Some(window) = handle.get_webview_window(LABEL) else { return };
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+}
