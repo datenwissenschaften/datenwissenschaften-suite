@@ -143,8 +143,7 @@ mod tests {
     fn no_installer_leaves_a_desktop_shortcut() {
         for app in super::APPS {
             let dir = format!("{}/../../apps/{}/src-tauri", env!("CARGO_MANIFEST_DIR"), app.to_lowercase());
-            let conf: serde_json::Value =
-                serde_json::from_str(&std::fs::read_to_string(format!("{dir}/tauri.conf.json")).unwrap()).unwrap();
+            let conf: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/tauri.conf.json")).unwrap()).unwrap();
             let hooks = conf["bundle"]["windows"]["nsis"]["installerHooks"].as_str().expect(app);
             let hooks = std::fs::read_to_string(format!("{dir}/{hooks}")).unwrap();
             assert!(hooks.contains(r#"Delete "$DESKTOP\${PRODUCTNAME}.lnk""#), "{app}");
