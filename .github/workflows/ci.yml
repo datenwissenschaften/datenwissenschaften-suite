@@ -83,6 +83,8 @@ jobs:
             $version = "$base-dev.$env:GITHUB_RUN_NUMBER"
           }
           (Get-Content Cargo.toml) -replace '^version = ".+"', "version = `"$version`"" | Set-Content Cargo.toml
+          cargo update --workspace  # only our own crates' version: the build runs with --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Build signed installers
         env:
