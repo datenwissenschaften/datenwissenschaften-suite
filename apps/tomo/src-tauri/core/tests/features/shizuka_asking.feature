@@ -10,32 +10,19 @@ Feature: Shizuka asks "How is it?" only now and then
   Scenario: It asks once the rules allow it
     Then it asks at 4000 s
 
-  Scenario: Not again too soon
-    Given it asked at 4000 s
-    Then it does not ask at 4100 s
+  Scenario Outline: It stays silent <when>
+    Given <situation>
+    Then it does not ask at <time> s
 
-  Scenario: Not while I am away
-    Given I have been idle for 120 s
-    Then it does not ask at 9000 s
-
-  Scenario: Not while gaming
-    Given a game runs full screen
-    Then it does not ask at 9000 s
-
-  Scenario: Not in the first 10 minutes
-    Then it does not ask at 500 s
-
-  Scenario: Not before the tier was stable for 3 minutes
-    Given the tier has been stable for 100 s
-    Then it does not ask at 4000 s
-
-  Scenario: Not when I switched questions off
-    Given questions are switched off
-    Then it does not ask at 4000 s
-
-  Scenario: At most 6 times a day
-    Given it asked at 1000, 4000, 7000, 10000, 13000 and 16000 s
-    Then it does not ask at 19000 s
+    Examples:
+      | when                                    | situation                                            | time  |
+      | too soon after the last question        | it asked at 4000 s                                   | 4100  |
+      | while I am away                         | I have been idle for 120 s                           | 9000  |
+      | while gaming                            | a game runs full screen                              | 9000  |
+      | in the first 10 minutes                 | Shizuka started at 0 s                               | 500   |
+      | before the tier was stable for 3 minutes | the tier has been stable for 100 s                  | 4000  |
+      | when I switched questions off           | questions are switched off                           | 4000  |
+      | after 6 questions a day                 | it asked at 1000, 4000, 7000, 10000, 13000 and 16000 s | 19000 |
 
   Scenario: Rarely once the context is known
     Given it asked at 4000 s

@@ -5,7 +5,6 @@ use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
 use std::sync::Mutex;
 use std::time::Duration;
-use tomo_core::ichi::Rect;
 use tomo_core::panel::get_or_build;
 use tomo_core::settings::Settings;
 use tomo_core::shizuka::audio::OutputKind;

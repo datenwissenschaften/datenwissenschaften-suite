@@ -28,28 +28,22 @@ Feature: Hako keeps a private clipboard history
     Then the history is "one, two"
     And the newest card is a "text" from "code.exe" copied at minute 2
 
-  Scenario Outline: Clips Windows marks as private are never kept
-    When "chrome.exe" copies the text "hunter2" marked <mark> at minute 0
+  Scenario Outline: Never kept: <why>
+    When <copy> at minute 0
     Then the history is empty
 
     Examples:
-      | mark                                         |
-      | "ExcludeClipboardContentFromMonitorProcessing" |
-      | "CanIncludeInClipboardHistory=0"             |
-      | "Clipboard Viewer Ignore"                    |
+      | why                               | copy                                                                                             |
+      | marked private for monitors       | "chrome.exe" copies the text "hunter2" marked "ExcludeClipboardContentFromMonitorProcessing"      |
+      | marked private for the history    | "chrome.exe" copies the text "hunter2" marked "CanIncludeInClipboardHistory=0"                    |
+      | marked private for old viewers    | "chrome.exe" copies the text "hunter2" marked "Clipboard Viewer Ignore"                           |
+      | an excluded app in capitals       | "BITWARDEN.EXE" copies the text "correct horse"                                                  |
+      | an excluded app in mixed case     | "KeePassXC.exe" copies the text "battery staple"                                                 |
+      | empty text                        | "chrome.exe" copies the text "   "                                                                |
 
   Scenario: A clip Windows allows in its own history is kept
     When "chrome.exe" copies the text "fine" marked "CanIncludeInClipboardHistory=1" at minute 0
     Then the history is "fine"
-
-  Scenario: Clips from an excluded app are never kept, whatever the case of its name
-    When "BITWARDEN.EXE" copies the text "correct horse" at minute 0
-    And "KeePassXC.exe" copies the text "battery staple" at minute 1
-    Then the history is empty
-
-  Scenario: Empty text is not kept
-    When "chrome.exe" copies the text "   " at minute 0
-    Then the history is empty
 
   Scenario: Over the cap the oldest unpinned card goes
     When "chrome.exe" copies the text "a" at minute 0

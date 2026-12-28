@@ -2,9 +2,11 @@ Feature: Tomo starts in test mode
   While the old tools still run, every section is off until it is switched on, so two tools
   never fight over fans, audio defaults or hotkeys.
 
-  Scenario: First start: every section is off
+  Scenario: First start: every section is off, Fumi only reports and Hako has its caps
     Given there is no Tomo settings file
-    Then the sections "shizuka, kanade, ichi, fumi" are off
+    Then the sections "shizuka, kanade, ichi, fumi, hako" are off
+    And Fumi runs every 10 minutes, moving no mail and forwarding no invoices
+    And Hako keeps at most 200 clips for 30 days and skips "bitwarden.exe, 1password.exe, keepass.exe, keepassxc.exe"
 
   Scenario: Only the switched-on section runs
     Given the Tomo settings:
@@ -14,13 +16,19 @@ Feature: Tomo starts in test mode
     Then the section "ichi" is on
     And the sections "shizuka, kanade" are off
 
-  Scenario: An unknown key is refused and everything stays off
+  Scenario Outline: A settings file with <mistake> is refused and everything stays off
     Given the Tomo settings:
       """
-      {"sections": {"ichi": true, "fans": true}}
+      <json>
       """
-    Then the settings are refused with "unknown field `fans`"
+    Then the settings are refused with "<error>"
     And the sections "shizuka, kanade, ichi" are off
+
+    Examples:
+      | mistake                     | json                                       | error                                |
+      | an unknown key              | {"sections": {"ichi": true, "fans": true}} | unknown field `fans`                 |
+      | an interval below a minute  | {"fumi": {"intervalMinutes": 0}}           | intervalMinutes                      |
+      | no room for a clip          | {"hako": {"maxItems": 0}}                  | hako.maxItems must be at least 1     |
 
   Scenario Outline: A settings file from before the Kumo panel left still loads, and saving drops the switch
     Given the Tomo settings:
@@ -63,10 +71,6 @@ Feature: Tomo starts in test mode
     When the hotkey and the tray open the window at the same time
     Then there is 1 window
 
-  Scenario: Fumi only reports until moving and forwarding are switched on
-    Given there is no Tomo settings file
-    Then Fumi runs every 10 minutes, moving no mail and forwarding no invoices
-
   Scenario: Fumi's switches survive a save and load
     Given the Tomo settings:
       """
@@ -76,22 +80,3 @@ Feature: Tomo starts in test mode
     And Fumi runs every 15 minutes, moving mail and forwarding no invoices
     When I switch "fumi" on and save
     Then the section "fumi" is on after loading again
-
-  Scenario: An interval below one minute is refused
-    Given the Tomo settings:
-      """
-      {"fumi": {"intervalMinutes": 0}}
-      """
-    Then the settings are refused with "intervalMinutes"
-
-  Scenario: Hako, the clipboard history, starts off with its caps
-    Given there is no Tomo settings file
-    Then the sections "hako" are off
-    And Hako keeps at most 200 clips for 30 days and skips "bitwarden.exe, 1password.exe, keepass.exe, keepassxc.exe"
-
-  Scenario: Hako needs room for at least one clip
-    Given the Tomo settings:
-      """
-      {"hako": {"maxItems": 0}}
-      """
-    Then the settings are refused with "hako.maxItems must be at least 1"
