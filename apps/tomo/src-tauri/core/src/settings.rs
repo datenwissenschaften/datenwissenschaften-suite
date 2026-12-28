@@ -86,7 +86,20 @@ impl Default for SagaSettings {
 impl SagaSettings {
     /// The folders never to index, `%USERPROFILE%` expanded to `home` and other `%VAR%`s from the environment.
     pub fn never_index(&self, home: &std::path::Path) -> Vec<String> {
-        expand_all(&self.exclude_from_index, home)
+        self.follow_dropbox(expand_all(&self.exclude_from_index, home), home)
+    }
+
+    /// A folder under `%USERPROFILE%\Dropbox` also counts under Saga's folder when Dropbox moved there,
+    /// so the client folders stay excluded after the move.
+    fn follow_dropbox(&self, folders: Vec<String>, home: &std::path::Path) -> Vec<String> {
+        let (dropbox, root) = (home.join("Dropbox"), self.root(home));
+        let moved = |f: &String| {
+            (root != dropbox)
+                .then(|| std::path::Path::new(f).strip_prefix(&dropbox).ok())
+                .flatten()
+                .map(|rest| root.join(rest).to_string_lossy().into_owned())
+        };
+        folders.iter().flat_map(|f| std::iter::once(f.clone()).chain(moved(f))).collect()
     }
 
     /// The local-only roots, expanded like `never_index`.
@@ -96,7 +109,12 @@ impl SagaSettings {
 
     /// Every folder nothing may be sent to Claude from: excluded from Claude, local-only or never indexed.
     pub fn kept_from_claude(&self, home: &std::path::Path) -> Vec<String> {
-        [expand_all(&self.exclude_from_claude, home), self.local_only(home), self.never_index(home)].concat()
+        [
+            self.follow_dropbox(expand_all(&self.exclude_from_claude, home), home),
+            self.local_only(home),
+            self.never_index(home),
+        ]
+        .concat()
     }
 
     pub fn root(&self, home: &std::path::Path) -> std::path::PathBuf {
