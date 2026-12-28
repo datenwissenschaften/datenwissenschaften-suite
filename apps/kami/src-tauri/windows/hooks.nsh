@@ -2,6 +2,7 @@
 ; shows it with all its types (Windows only lets the user pick the default there). SHCTX is HKLM when
 ; installed for all users, HKCU when installed per user.
 !macro NSIS_HOOK_POSTINSTALL
+  Delete "$DESKTOP\${PRODUCTNAME}.lnk" ; Tauri puts one there after every silent install; the Start menu entry is enough
   WriteRegStr SHCTX "Software\Classes\.pdf\OpenWithProgids" "PDF Document" ""
   WriteRegStr SHCTX "Software\Kami\Capabilities\FileAssociations" ".pdf" "PDF Document"
   WriteRegStr SHCTX "Software\Classes\.png\OpenWithProgids" "Reader.Image" ""
