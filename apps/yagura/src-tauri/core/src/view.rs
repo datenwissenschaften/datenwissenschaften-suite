@@ -1,0 +1,533 @@
+//! What the window and the tray show: every row with its age, the attention list and the certification scope.
+
+use crate::alerts::{group, Group, Seen};
+use crate::contract::*;
+use crate::folder::{Entry, Snapshot};
+use crate::handbook::Handbook;
+use crate::settings::Settings;
+use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
+
+const DEADLINE_DAYS: i64 = 30;
+const ALERT_LEVEL: u64 = 10;
+
+/// A row of a status or evidence file, with when it was collected.
+#[derive(Debug, Clone, Serialize)]
+pub struct Row<T> {
+    pub at: DateTime<Utc>,
+    /// Late or dated in the future: not to be trusted as current.
+    pub stale: bool,
+    #[serde(flatten)]
+    pub data: T,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    Fresh,
+    Late,
+    Future,
+    Missing,
+    Unreadable,
+}
+
+/// One category (or one host's file in it) and how it is doing.
+#[derive(Debug, Clone, Serialize)]
+pub struct Source {
+    pub key: String,
+    pub host: String,
+    pub state: State,
+    pub at: Option<DateTime<Utc>>,
+    pub hours: u32,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Bad,
+    Warn,
+    Info,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Attention {
+    pub level: Level,
+    pub text: String,
+    pub detail: String,
+    pub at: Option<DateTime<Utc>>,
+    /// The screen with the details.
+    pub screen: &'static str,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AgentCount {
+    pub agent: String,
+    pub count: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Totals {
+    pub since: String,
+    pub total: u64,
+    pub events: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Affected {
+    pub name: String,
+    pub category: String,
+    pub counts: Counts,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Category {
+    pub category: String,
+    pub date: NaiveDate,
+    pub counts: Counts,
+    pub summary: String,
+    /// Newest first.
+    pub history: Vec<Day>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Day {
+    pub date: NaiveDate,
+    pub counts: Counts,
+}
+
+/// The rows of every named thing, for all of them or for the certification scope.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Sections {
+    pub hosts: Vec<Row<System>>,
+    pub mamori: Vec<Row<Mamori>>,
+    pub wireguard: Vec<Row<Peer>>,
+    pub dns: Vec<Row<Dns>>,
+    pub monitors: Vec<Row<Monitor>>,
+    pub tools: Vec<Row<Tool>>,
+    pub agents: Vec<Row<Agent>>,
+    /// Soonest first, undated ones last.
+    pub deadlines: Vec<Row<Deadline>>,
+    pub alerts: Vec<Group>,
+    pub agent_counts: Vec<Row<AgentCount>>,
+    pub rules: Vec<Row<Rule>>,
+    /// The worst first.
+    pub affected: Vec<Row<Affected>>,
+    pub findings: Vec<Row<Category>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NewAdvisory {
+    pub key: String,
+    pub new: bool,
+    #[serde(flatten)]
+    pub advisory: Advisory,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Scoped {
+    pub name: String,
+    /// False when no file mentions it.
+    pub found: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct View {
+    pub attention: Vec<Attention>,
+    pub sources: Vec<Source>,
+    pub all: Sections,
+    pub iso: Sections,
+    pub scope: Vec<Scoped>,
+    pub wazuh: Vec<Row<Totals>>,
+    pub advisories: Vec<Row<NewAdvisory>>,
+    pub register: Vec<Row<Register>>,
+    pub handbook: Option<Handbook>,
+}
+
+pub fn view(snapshot: &Snapshot, handbook: Option<Handbook>, settings: &Settings, seen: &Seen, now: DateTime<Utc>) -> View {
+    let in_scope = |name: &str| settings.in_scope.iter().any(|s| same(s, name));
+    let all = sections(snapshot, settings, seen, now, |_| true);
+    let iso = sections(snapshot, settings, seen, now, in_scope);
+    let (mut wazuh, mut advisories, mut register) = (Vec::new(), Vec::new(), Vec::new());
+    for (status, stale) in statuses(snapshot, settings, now) {
+        let at = status.received_at;
+        match &status.facts {
+            Facts::Alerts(w) => wazuh.push(Row {
+                at,
+                stale,
+                data: Totals {
+                    since: w.since.clone(),
+                    total: w.total,
+                    events: w.events,
+                },
+            }),
+            Facts::Advisories(list) => advisories.extend(rows(list, at, stale, |_| true).map(|row| {
+                let key = format!("{} {}", row.data.url, row.data.title);
+                Row {
+                    at,
+                    stale,
+                    data: NewAdvisory {
+                        new: !seen.knows_advisory(&key),
+                        key,
+                        advisory: row.data,
+                    },
+                }
+            })),
+            Facts::Ciso(r) => register.push(Row {
+                at,
+                stale,
+                data: open_first(r, now.date_naive()),
+            }),
+            _ => {}
+        }
+    }
+    let names = names(&all);
+    let scope = settings.in_scope.iter().map(|name| Scoped {
+        name: name.clone(),
+        found: names.iter().any(|n| same(name, n)),
+    });
+    let mut view = View {
+        attention: Vec::new(),
+        sources: sources(snapshot, settings, now),
+        scope: scope.collect(),
+        all,
+        iso,
+        wazuh,
+        advisories,
+        register,
+        handbook,
+    };
+    view.attention = attention(&view, snapshot.error.as_deref(), now);
+    view
+}
+
+/// Scope names match whatever their case; a container image also without its tag or digest.
+fn same(scope: &str, name: &str) -> bool {
+    let untagged = name.split('@').next().unwrap_or(name);
+    let image = match untagged.rsplit_once(':') {
+        Some((image, tag)) if !tag.contains('/') => image,
+        _ => untagged,
+    };
+    scope.eq_ignore_ascii_case(name) || (name.contains('/') && scope.eq_ignore_ascii_case(image))
+}
+
+/// The state of something collected at `at`; `ahead` is how far a clock may run before that is suspicious.
+fn state(at: DateTime<Utc>, hours: u32, now: DateTime<Utc>, ahead: Duration) -> State {
+    if at - now > ahead {
+        State::Future
+    } else if hours > 0 && now - at > Duration::hours(2 * i64::from(hours)) {
+        State::Late
+    } else {
+        State::Fresh
+    }
+}
+
+fn status_state(status: &Status, key: &str, settings: &Settings, now: DateTime<Utc>) -> State {
+    state(status.received_at, settings.hours(key), now, Duration::minutes(15))
+}
+
+/// Evidence is as old as its date, even when it was delivered just now.
+fn evidence_state(evidence: &Evidence, key: &str, settings: &Settings, now: DateTime<Utc>) -> State {
+    let day = evidence.date.and_time(NaiveTime::MIN).and_utc();
+    // The collector's day may already have begun where UTC's hasn't.
+    state(day, settings.hours(key), now, Duration::hours(14))
+}
+
+fn statuses<'a>(snapshot: &'a Snapshot, settings: &'a Settings, now: DateTime<Utc>) -> impl Iterator<Item = (&'a Status, bool)> {
+    snapshot.entries.iter().filter_map(move |e| match e.content.as_deref() {
+        Ok(Content::Status(s)) => Some((s, status_state(s, &e.place.key(), settings, now) != State::Fresh)),
+        _ => None,
+    })
+}
+
+/// Each category's readable evidence, newest first.
+fn evidence(snapshot: &Snapshot) -> BTreeMap<&str, Vec<&Evidence>> {
+    let mut found: BTreeMap<&str, Vec<&Evidence>> = BTreeMap::new();
+    for entry in &snapshot.entries {
+        if let Ok(Content::Evidence(e)) = entry.content.as_deref() {
+            found.entry(&entry.place.category).or_default().push(e);
+        }
+    }
+    for days in found.values_mut() {
+        days.sort_by_key(|e| std::cmp::Reverse(e.date));
+    }
+    found
+}
+
+fn rows<'a, T: Clone + 'a>(list: &'a [T], at: DateTime<Utc>, stale: bool, keep: impl Fn(&T) -> bool + 'a) -> impl Iterator<Item = Row<T>> + 'a {
+    list.iter().filter(move |t| keep(t)).map(move |t| Row { at, stale, data: t.clone() })
+}
+
+fn sections(snapshot: &Snapshot, settings: &Settings, seen: &Seen, now: DateTime<Utc>, keep: impl Fn(&str) -> bool) -> Sections {
+    let mut s = Sections::default();
+    let mut alerts = Vec::new();
+    for (status, stale) in statuses(snapshot, settings, now) {
+        let at = status.received_at;
+        match &status.facts {
+            Facts::Hosts(x) => s.hosts.extend(rows(x, at, stale, |r| keep(&r.name))),
+            Facts::WireGuard(x) => s.wireguard.extend(rows(x, at, stale, |r| keep(&r.name))),
+            Facts::Mamori(x) => s.mamori.extend(rows(std::slice::from_ref(x), at, stale, |r| keep(&r.host))),
+            Facts::Agents(x) => s.agents.extend(rows(x, at, stale, |r| keep(&r.name))),
+            Facts::Monitors(x) => s
+                .monitors
+                .extend(rows(x, at, stale, |r| keep(&r.name) || r.domain.as_deref().is_some_and(&keep))),
+            Facts::Dns(x) => s.dns.extend(rows(std::slice::from_ref(x), at, stale, |r| keep(&r.host))),
+            Facts::Tools(x) => s.tools.extend(rows(x, at, stale, |r| keep(&r.name))),
+            Facts::Calendar(x) => s.deadlines.extend(rows(x, at, stale, |r| keep(&r.name))),
+            Facts::Alerts(w) => {
+                alerts.extend(w.alerts.iter().filter(|a| keep(&a.agent)));
+                let counts = w.by_agent.iter().filter(|(agent, _)| keep(agent));
+                s.agent_counts.extend(counts.map(|(agent, count)| Row {
+                    at,
+                    stale,
+                    data: AgentCount {
+                        agent: agent.clone(),
+                        count: *count,
+                    },
+                }));
+                s.rules.extend(rows(&w.rules, at, stale, |r| r.agents.keys().any(|a| keep(a))));
+            }
+            Facts::Ciso(_) | Facts::Advisories(_) => {}
+        }
+    }
+    s.alerts = group(alerts.into_iter(), seen);
+    s.deadlines.sort_by_key(|r| (r.data.date.is_none(), r.data.date));
+    for (category, days) in evidence(snapshot) {
+        let latest = days[0];
+        let (at, stale) = (
+            latest.received_at,
+            evidence_state(latest, &format!("evidence/{category}"), settings, now) != State::Fresh,
+        );
+        s.affected.extend(latest.targets.iter().filter(|t| keep(&t.name)).map(|t| Row {
+            at,
+            stale,
+            data: Affected {
+                name: t.name.clone(),
+                category: category.into(),
+                counts: t.counts.clone(),
+            },
+        }));
+        if keep(category) {
+            let day = |e: &&Evidence| Day {
+                date: e.date,
+                counts: e.counts.clone(),
+            };
+            let data = Category {
+                category: category.into(),
+                date: latest.date,
+                counts: latest.counts.clone(),
+                summary: latest.summary.clone(),
+                history: days.iter().map(day).collect(),
+            };
+            s.findings.push(Row { at, stale, data });
+        }
+    }
+    let count = |r: &Row<Affected>, severity: &str| std::cmp::Reverse(r.data.counts.get(severity).copied().unwrap_or(0));
+    s.affected.sort_by_key(|r| (count(r, "critical"), count(r, "high")));
+    s
+}
+
+fn names(all: &Sections) -> Vec<&str> {
+    let mut names: Vec<&str> = Vec::new();
+    names.extend(all.hosts.iter().map(|r| r.data.name.as_str()));
+    names.extend(all.mamori.iter().map(|r| r.data.host.as_str()));
+    names.extend(all.wireguard.iter().map(|r| r.data.name.as_str()));
+    names.extend(all.dns.iter().map(|r| r.data.host.as_str()));
+    names.extend(all.agents.iter().map(|r| r.data.name.as_str()));
+    names.extend(
+        all.monitors
+            .iter()
+            .flat_map(|r| [Some(r.data.name.as_str()), r.data.domain.as_deref()])
+            .flatten(),
+    );
+    names.extend(all.tools.iter().map(|r| r.data.name.as_str()));
+    names.extend(all.deadlines.iter().map(|r| r.data.name.as_str()));
+    names.extend(all.alerts.iter().map(|g| g.agent.as_str()));
+    names.extend(all.affected.iter().map(|r| r.data.name.as_str()));
+    names.extend(all.findings.iter().map(|r| r.data.category.as_str()));
+    names
+}
+
+/// Open requirements first (the worst result on top), overdue controls first, then by due date.
+fn open_first(register: &Register, today: NaiveDate) -> Register {
+    let mut r = register.clone();
+    let rank = |result: &str| match result.to_ascii_lowercase().replace([' ', '-'], "_").as_str() {
+        "non_compliant" => 0,
+        "partially_compliant" => 1,
+        "compliant" => 4,
+        "not_applicable" => 5,
+        // Not assessed, and any result Yagura doesn't know.
+        _ => 2,
+    };
+    for q in &mut r.requirements {
+        q.open = rank(&q.result) < 4;
+    }
+    r.requirements.sort_by_key(|q| rank(&q.result));
+    for c in &mut r.controls {
+        let done = matches!(c.status.to_ascii_lowercase().as_str(), "active" | "deprecated");
+        c.overdue = !done && c.due.is_some_and(|due| due < today);
+    }
+    r.controls.sort_by_key(|c| {
+        (
+            !c.overdue,
+            matches!(c.status.to_ascii_lowercase().as_str(), "active" | "deprecated"),
+            c.due.is_none(),
+            c.due,
+        )
+    });
+    r
+}
+
+/// Every expected or present category and how it is doing.
+fn sources(snapshot: &Snapshot, settings: &Settings, now: DateTime<Utc>) -> Vec<Source> {
+    if snapshot.error.is_some() {
+        return Vec::new();
+    }
+    let days = evidence(snapshot);
+    let present = snapshot.entries.iter().map(|e| e.place.key());
+    let keys: BTreeSet<String> = settings.expected().into_keys().chain(present).collect();
+    let mut found = Vec::new();
+    for key in keys {
+        let hours = settings.hours(&key);
+        let source = |state, host: &str, at, detail: String| Source {
+            key: key.clone(),
+            host: host.into(),
+            state,
+            at,
+            hours,
+            detail,
+        };
+        let entries: Vec<&Entry> = snapshot.entries.iter().filter(|e| e.place.key() == key).collect();
+        let unreadable: Vec<String> = entries
+            .iter()
+            .filter_map(|e| Some(format!("{}: {}", e.place.file(), e.content.as_ref().err()?)))
+            .collect();
+        if let Some(first) = unreadable.first() {
+            let more = if unreadable.len() > 1 {
+                format!(" (and {} more)", unreadable.len() - 1)
+            } else {
+                String::new()
+            };
+            found.push(source(State::Unreadable, "", None, format!("{first}{more}")));
+        }
+        for entry in &entries {
+            if let Ok(Content::Status(s)) = entry.content.as_deref() {
+                found.push(source(status_state(s, &key, settings, now), &s.host, Some(s.received_at), String::new()));
+            }
+        }
+        if let Some(latest) = key.strip_prefix("evidence/").and_then(|c| days.get(c)).map(|d| d[0]) {
+            let state = evidence_state(latest, &key, settings, now);
+            found.push(source(state, "", Some(latest.received_at), format!("dated {}", latest.date)));
+        }
+        if entries.is_empty() && hours > 0 {
+            found.push(source(State::Missing, "", None, String::new()));
+        }
+    }
+    found
+}
+
+fn attention(view: &View, folder_error: Option<&str>, now: DateTime<Utc>) -> Vec<Attention> {
+    let mut found = Vec::new();
+    let mut add = |level, screen, at, text: String, detail: &str| {
+        found.push(Attention {
+            level,
+            text,
+            detail: detail.into(),
+            at,
+            screen,
+        })
+    };
+    use Level::{Bad, Info, Warn};
+    if let Some(e) = folder_error {
+        add(Bad, "settings", None, "The evidence folder can't be read".into(), e);
+    }
+    for s in &view.sources {
+        let name = if s.host.is_empty() {
+            s.key.clone()
+        } else {
+            format!("{} of {}", s.key, s.host)
+        };
+        let text = match s.state {
+            State::Fresh => continue,
+            State::Late => format!("{name} is late"),
+            State::Future => format!("{name} is dated in the future"),
+            State::Missing => format!("{name} is missing"),
+            State::Unreadable => format!("{name} can't be read"),
+        };
+        add(Warn, "overview", s.at, text, &s.detail);
+    }
+    for g in view.all.alerts.iter().filter(|g| g.new > 0 && g.level >= ALERT_LEVEL) {
+        let times = if g.new > 1 { format!(" ({} times)", g.new) } else { String::new() };
+        add(
+            Bad,
+            "alerts",
+            Some(g.newest),
+            format!("{} on {}{times}", g.description, g.agent),
+            &format!("Level {}, rule {}", g.level, g.rule),
+        );
+    }
+    for r in &view.all.findings {
+        let critical = r.data.counts.get("critical").copied().unwrap_or(0);
+        if critical > 0 {
+            add(Bad, "findings", Some(r.at), format!("{}: {critical} critical", r.data.category), "");
+        }
+    }
+    let today = now.date_naive();
+    for r in &view.all.deadlines {
+        let what = format!("{}: {}", r.data.name, r.data.kind);
+        if let Some(e) = &r.data.error {
+            add(Warn, "iso", Some(r.at), format!("{what} can't be checked"), e);
+        } else if let Some(date) = r.data.date {
+            match (date - today).num_days() {
+                days if days < 0 => add(Bad, "iso", Some(r.at), format!("{what} overdue"), &format!("since {date}")),
+                days if days <= DEADLINE_DAYS => add(Warn, "iso", Some(r.at), format!("{what} in {days} days"), &format!("on {date}")),
+                _ => {}
+            }
+        }
+    }
+    for r in &view.all.hosts {
+        if !matches!(r.data.status.as_str(), "up" | "paused") {
+            add(Bad, "servers", Some(r.at), format!("{} is {}", r.data.name, r.data.status), "");
+        }
+    }
+    for r in &view.all.monitors {
+        if !matches!(r.data.status.as_str(), "up" | "paused" | "maintenance") {
+            add(
+                Bad,
+                "servers",
+                Some(r.at),
+                format!("{} is {}", r.data.name, r.data.status),
+                r.data.domain.as_deref().unwrap_or(""),
+            );
+        }
+    }
+    for r in view.all.tools.iter().filter(|r| !r.data.up) {
+        add(Bad, "servers", Some(r.at), format!("{} is down", r.data.name), &r.data.url);
+    }
+    for r in &view.all.mamori {
+        let (host, updates) = (&r.data.host, r.data.security_updates);
+        let text = match (updates > 0, r.data.reboot_required) {
+            (true, true) => format!("{host}: {updates} security updates, and it needs a reboot"),
+            (true, false) => format!("{host}: {updates} security updates"),
+            (false, true) => format!("{host} needs a reboot"),
+            (false, false) => continue,
+        };
+        add(Warn, "servers", Some(r.at), text, "");
+    }
+    let new = view.advisories.iter().filter(|r| r.data.new).count();
+    if new > 0 {
+        let plural = if new > 1 { "advisories" } else { "advisory" };
+        add(Info, "advisories", view.advisories.first().map(|r| r.at), format!("{new} new {plural}"), "");
+    }
+    if let Some(book) = &view.handbook {
+        if let Some(e) = [&book.error, &book.build_error, &book.sources_error].into_iter().flatten().next() {
+            add(Warn, "handbook", None, "The ISMS handbook needs a look".into(), e);
+        } else if book.newer_count > 0 {
+            let detail = format!("{} newer source files, such as {}", book.newer_count, book.newer[0]);
+            add(Warn, "handbook", book.built_at, "The ISMS handbook is older than its sources".into(), &detail);
+        }
+    }
+    found.sort_by_key(|a| a.level);
+    found
+}
