@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 const DEFAULT_HOURS: [(&str, u32); 17] = [
     ("status/hosts", 1),
     ("status/wireguard", 1),
-    ("status/mamori-status", 1),
+    ("status/mamori-status", 6),
     ("status/wazuh-alerts", 1),
     ("status/wazuh-agents", 1),
     ("status/uptime-monitors", 1),

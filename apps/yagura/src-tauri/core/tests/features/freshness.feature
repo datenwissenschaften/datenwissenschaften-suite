@@ -21,6 +21,15 @@ Feature: Age of the evidence
     Then "evidence/patching" is late
     And attention says "evidence/patching is old"
 
+  Scenario Outline: A Mamori report is written every 6 hours and dated by when it was made
+    Given "mamori-status" also has the host "host-b", received <age>
+    Then "status/mamori-status" of "host-b" is <state>
+
+    Examples:
+      | age          | state |
+      | 11 hours ago | fresh |
+      | 13 hours ago | late  |
+
   Scenario: One host that stops reporting is late on its own
     Given "mamori-status" also has the host "host-b", received 49 hours ago
     Then "status/mamori-status" of "host-b" is late
