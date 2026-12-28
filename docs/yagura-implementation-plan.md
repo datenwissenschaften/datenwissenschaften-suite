@@ -15,6 +15,8 @@ a small company from JSON files in a synced folder.
 | Private data | This repository is public: no host names, addresses, domains, client names or real evidence in code, tests, docs or screenshots. Tests use synthetic files. The in-scope list is a local setting. |
 | Untrusted input | A file is data: size limit, strict types, text rendered as text (never as HTML), links opened only when https. A broken or half-synced file shows as unreadable and never hides the others. |
 | Age | Every figure shows when it was collected. Missing, late or unreadable evidence is a warning, never "all fine". |
+| Late or old | A status is late after twice its interval since `received_at` (statuses are rewritten at every run, so that proves the collector is alive). Evidence is written only when there is something new, so it is judged by its date and called old, not late. Intervals are a local setting in whole hours; 0 means not expected. |
+| Evidence nobody writes any more | `scope`, `mamori-status-<host>` and `updates-<host>` evidence is exported history: shown, never expected. Other unknown evidence categories are shown and expected every 7 days (`backup*` and `scope-*` every day) from the first time they are seen, so one that disappears is missed. |
 | Attention | A dot on the tray icon and a list "Needs attention" at the top. No Windows notifications (Martin switched them off). |
 | Reports | The monthly and quarterly ISMS reports stay with the existing PC job, which reads the same folder. Not in Yagura. |
 
@@ -22,7 +24,8 @@ a small company from JSON files in a synced folder.
 
 - `evidence/<category>/<YYYY-MM-DD>.json`: dated evidence, kept as history (one file per category and day; a second
   run that day replaces it). Fields: `v` (1), `category`, `date`, `received_at` (UTC, ISO 8601), `counts`
-  (name to whole number), `summary` (Markdown, may be empty), `targets` (list of `name` and `counts`).
+  (name to whole number; `<severity>_fixable` counts the findings with a fix, 0 means none has one, a missing key means
+  unknown), `summary` (Markdown, may be empty), `targets` (list of `name` and `counts`).
 - `status/<category>.json`, or `status/<category>/<host>.json` for one file per host: the latest state, replaced at
   every run. Fields: `v`, `category`, `host` (or empty), `received_at`, `facts` (below).
 - Names match `[a-z][a-z0-9_-]{0,31}`. Files are written complete (upload, then rename or an atomic upload).
@@ -38,7 +41,7 @@ a small company from JSON files in a synced folder.
 | `uptime-monitors` | `monitors`: `name`, `domain`, `status`, `day_percent`, `month_percent` |
 | `dns` | `queries`, `blocked`, `percent` |
 | `tools` | `tools`: `name`, `url`, `up` |
-| `calendar` | `deadlines`: `name`, `kind`, `date` (or null), `error` (or null) |
+| `calendar` | `deadlines`: `name`, `kind` (`isms` for the ISMS's own, always in scope), `date` (or null), `error` (or null) |
 | `ciso` | the ISMS register, read from CISO Assistant: `url` (https, or empty); `assessments`: `name`, `framework`, `total`, `by_result` (result name to count); `requirements`: `assessment`, `ref`, `name`, `result`, `note` (at most 500 characters), at most 600; `risks`: `name`, `current`, `residual`, `treatment`, at most 200; `controls`: `name`, `status`, `due` (or null), at most 300 |
 | `advisories` | `advisories`: `title`, `url`, `published`, `summary`, newest first, at most 20 |
 
@@ -56,7 +59,10 @@ a small company from JSON files in a synced folder.
    and residual level, the controls with overdue ones first. Read only, with a link to the register.
 8. **ISMS handbook**: one PDF of all ISMS documents, built on the PC with the Sumi project's house style and shown in
    the window. Its path is a local setting. Yagura shows when it was built and reloads it when the file changes. If a
-   source document (a Markdown file below the PDF's configured source folder) is newer, it says so.
+   source document (a Markdown file below the PDF's configured source folder) is newer, it says so; `_build` folders and
+   the source folder's subfolder that holds the PDF don't count. It also shows the note a failed build leaves (path in
+   the settings). WebView2's own viewer shows the PDF through `http://handbook.localhost/`, which serves only that file; a
+   new build starts at page 1, because the viewer doesn't tell its page.
 
 ## Engagement tests
 
@@ -74,4 +80,9 @@ a small company from JSON files in a synced folder.
 
 ## Open items
 
-- All of the above.
+- Yagura is built and tested against synthetic files and against the files the collectors' own tests produce. Next:
+  steps 2 to 4 above, then check the overview against the portal's on the same day.
+- Look at the tray dot and the window on a real screen: `make yagura-sample`, then the first installed release
+  (autostart, pinning next to the clock and updates can't run from source).
+- The interval of a status is at least 1 hour, so a 15-minute status is late after 2 hours. Next: minutes, if that is
+  too slow in practice.
