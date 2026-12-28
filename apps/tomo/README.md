@@ -13,6 +13,7 @@ WebView2 (`src/`).
 | Kumo (雲) | Panel | the Electron Klaus | A drop-down Claude Code panel at the top of the screen |
 | Saga (探) | Saga | (new) | Finds PDFs by meaning, explains each hit and answers questions with cited pages, via Claude |
 | Fumi (文) | Mail | `sort_mail.py` | Sorts the Fastmail and iCloud inboxes by local rules and forwards new company invoices to Xolo |
+| Hako (箱) | Clips | PasteBar | A clipboard history: Ctrl+Alt+V shows the recent clips as cards, Enter pastes |
 
 - **Tray icon:** left click opens the pop-up, right click has a menu (modes, feedback, next output,
   mute, the panel, Quit). A dot shows Shizuka's tier (green Quiet, blue Balanced, orange Performance)
@@ -26,8 +27,10 @@ WebView2 (`src/`).
   `%APPDATA%\com.datenwissenschaften.tomo\settings.json`:
 
   ```json
-  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true, "fumi": false },
+  { "sections": { "shizuka": false, "kanade": false, "ichi": false, "kumo": false, "saga": true, "fumi": false, "hako": false },
     "fumi": { "intervalMinutes": 10, "sortMail": false, "forwardInvoices": false },
+    "hako": { "maxItems": 200, "maxDays": 30,
+              "excludeApps": ["bitwarden.exe", "1password.exe", "keepass.exe", "keepassxc.exe"] },
     "saga": { "root": "", "excludeFromClaude": [],
               "excludeFromIndex": ["%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients",
                                    "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault",
@@ -54,6 +57,7 @@ WebView2 (`src/`).
 | Ctrl+Alt+M | Kanade: mute or unmute the microphone |
 | Ctrl+Alt+K | Kumo: show or hide the panel |
 | Ctrl+Alt+F | Saga: show or hide its window |
+| Ctrl+Alt+V | Hako: show or hide the clip strip (Office's Paste Special shortcut while Hako is on) |
 
 In the panel: Ctrl+C copies a selection, Ctrl+V or a right click pastes, Shift+Enter is a new line,
 Ctrl + / − / 0 zoom, Enter after Claude exits starts it again.
@@ -283,6 +287,28 @@ replaces `sort_mail.py`. It is rule-based: no mail text goes to Claude or any ot
   or the repository.
 - **Log:** one line per mailbox and run in `tomo.log` (counts only).
 
+## Hako (Clips)
+
+Hako (箱, box) replaces PasteBar. While the section is on, Windows tells Tomo about every clipboard change (no
+polling) and Hako keeps text, links (a single http(s) address), images (as PNG, at most 20 MB) and file lists
+(the paths, not the files). Text over 1 MB is not kept. The same content again moves its card to the front.
+
+- **Strip:** Ctrl+Alt+V opens a strip along the bottom of the monitor under the mouse: one card per clip, pinned
+  first, then newest first, each with its type, source app, time and a preview. Typing searches the text, file
+  names and the app (every word must match). ← → (Tab) choose, Enter or a double click pastes into the app that
+  was in front, Ctrl+P pins or unpins, Delete deletes, Esc clears the search, then hides. Clicking elsewhere hides.
+- **Never kept:** clips an app marks as private for clipboard tools (`ExcludeClipboardContentFromMonitorProcessing`,
+  `CanIncludeInClipboardHistory` = 0, `Clipboard Viewer Ignore`: password managers and password fields set them),
+  and clips copied by an app in `hako.excludeApps` (exe names, any case). Hako reads only these marks and the
+  owner app before deciding, so a private clip's content is never read.
+- **Caps:** `hako.maxItems` (200) and `hako.maxDays` (30) for unpinned clips; pinned ones stay until unpinned or
+  deleted. *Clear history* in the Clips tab deletes the unpinned clips, *Clear, pinned too* all.
+- **At rest:** `%LOCALAPPDATA%\Tomo\hako\`: `history.dat` and one `<id>.dat` per image, each sealed with DPAPI for
+  the signed-in Windows account (only that account on this PC opens them). A history that doesn't open (another
+  account, a copied disk) is set aside as `history.dat.bad` and Hako starts empty. No network: Hako sends nothing
+  anywhere, and nothing goes to Claude.
+- **Log:** `tomo.log` says when Hako pastes (the type only) and when the history is cleared, never content.
+
 ## Dropped from the old tools
 
 - `shizukaw` and `kanade --list` (Kanso: no CLI scripts). Their functions are the pop-up and the status API.
@@ -316,7 +342,8 @@ See the [suite README](../../README.md#develop). `npm run start` in `apps/tomo` 
   in `tests/features/*.feature` (cucumber-rs), plus a property test that biases stay within ±1.5.
   `saga/`: the PDF index, the Claude client and its three roles (planner, ranker, answerer).
   `fumi/`: the mail rules, a run (sort, forward, sent-log), the JMAP and IMAP clients.
-- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`, `saga/`, `fumi/`), the tray, the
+  `hako/`: the clipboard history (what may be kept, caps, search, pins, the sealed files) and its pictures.
+- `src-tauri/src/`: one folder per section (`shizuka/`, `kanade/`, `ichi/`, `kumo/`, `saga/`, `fumi/`, `hako/`), the tray, the
   pop-up, hotkeys and the settings file.
-- `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm), Saga (`saga.js`)
-  and the question window (`ask.js`).
+- `src/`: the pop-up (`popup.js`), the Kumo panel (`panel.js`, xterm), Saga (`saga.js`), the Hako strip
+  (`hako.js`) and the question window (`ask.js`).

@@ -5,6 +5,7 @@ mod control;
 mod control_checks;
 mod fumi;
 mod fumi_net;
+mod hako;
 mod kanade;
 mod learning;
 mod mock;
@@ -66,6 +67,7 @@ pub struct W {
     saga: saga::Saga,
     fumi: fumi::Fumi,
     waiting: Option<tomo_core::update::Waiting>,
+    hako: hako::Hako,
 }
 
 pub fn tier(name: &str) -> Tier {

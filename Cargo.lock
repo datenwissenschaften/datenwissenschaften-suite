@@ -6396,10 +6396,12 @@ dependencies = [
 name = "tomo-core"
 version = "3.6.0"
 dependencies = [
+ "base64 0.22.1",
  "cucumber",
  "futures",
  "lopdf",
  "mail-parser",
+ "png",
  "proptest",
  "regex",
  "reqwest",

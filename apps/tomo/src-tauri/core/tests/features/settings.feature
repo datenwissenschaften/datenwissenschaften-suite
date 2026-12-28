@@ -80,3 +80,15 @@ Feature: Tomo starts in test mode
       {"fumi": {"intervalMinutes": 0}}
       """
     Then the settings are refused with "intervalMinutes"
+
+  Scenario: Hako, the clipboard history, starts off with its caps
+    Given there is no Tomo settings file
+    Then the sections "hako" are off
+    And Hako keeps at most 200 clips for 30 days and skips "bitwarden.exe, 1password.exe, keepass.exe, keepassxc.exe"
+
+  Scenario: Hako needs room for at least one clip
+    Given the Tomo settings:
+      """
+      {"hako": {"maxItems": 0}}
+      """
+    Then the settings are refused with "hako.maxItems must be at least 1"

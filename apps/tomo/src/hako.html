@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hako</title>
+  <link rel="stylesheet" href="hako.css">
+</head>
+<body>
+  <header>
+    <span class="brand"><b>箱</b> Hako</span>
+    <label for="q" class="sr-only">Search clips</label>
+    <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Type to search…">
+    <span id="count" class="count" role="status" aria-live="polite"></span>
+    <span class="keys">← → choose · Enter paste · Ctrl+P pin · Del delete · Esc close</span>
+  </header>
+  <main id="strip" role="listbox" aria-label="Clips" aria-orientation="horizontal"></main>
+  <script src="hako.js"></script>
+</body>
+</html>
