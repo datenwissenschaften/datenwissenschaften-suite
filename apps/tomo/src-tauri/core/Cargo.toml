@@ -5,7 +5,7 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 publish = false
-description = "Tomo's decisions (Shizuka, Kanade, Ichi, Kumo, Saga, Fumi), free of any UI and of the Windows API"
+description = "Tomo's decisions (Shizuka, Kanade, Ichi, Saga, Fumi), free of any UI and of the Windows API"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

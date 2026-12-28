@@ -1,5 +1,5 @@
 //! Tomo (友, "companion"): one tray app for Shizuka (fans and power), Kanade (sound), Ichi (window
-//! placement), Kumo (the Claude Code panel), Saga (PDF search with Claude), Fumi (mail sorting) and Hako (clipboard history). The decisions live in
+//! placement), Saga (PDF search with Claude), Fumi (mail sorting) and Hako (clipboard history). The decisions live in
 //! `tomo-core`; this crate reads Windows and carries them out. Every section starts off (test mode) until switched on in the pop-up.
 
 mod commands;
@@ -8,7 +8,6 @@ mod hako;
 mod hotkeys;
 mod ichi;
 mod kanade;
-mod kumo;
 mod log;
 mod popup;
 mod saga;
@@ -41,13 +40,6 @@ pub fn run() {
             commands::kanade_mute,
             commands::update_now,
             commands::quit,
-            kumo::commands::panel_start,
-            kumo::commands::panel_write,
-            kumo::commands::panel_resize,
-            kumo::commands::panel_stop,
-            kumo::commands::panel_toggle,
-            kumo::commands::panel_restart,
-            kumo::commands::open_link,
             saga::commands::saga_overview,
             saga::commands::saga_find,
             saga::commands::saga_answer,

@@ -105,17 +105,6 @@ function windows() {
   ];
 }
 
-function panel() {
-  return [
-    sectionSwitch('kumo', 'Kumo', 'Klaus'),
-    el('div', { class: 'row' },
-      el('button', { onclick: () => run('panel_toggle') }, 'Show panel'),
-      el('button', { onclick: () => run('panel_restart') }, 'Restart Claude')),
-    el('p', { class: 'hint' }, 'Ctrl+Alt+K (while on) shows or hides Claude Code at the top of the screen under the mouse. '
-      + 'It runs %USERPROFILE%\\.claude\\launchers\\claude-home.cmd with CLAUDE_PANEL=1.'),
-  ];
-}
-
 // Typed values outlive the re-render that a status change (the index growing) causes.
 const draft = {};
 const field = (key, value, attrs) => {
@@ -257,7 +246,6 @@ const VIEWS = {
   fan: () => [sectionSwitch('shizuka', 'Shizuka', 'Shizuka'), data.shizuka ? fanOn(data.shizuka) : fanOff()],
   audio,
   windows,
-  panel,
   saga,
   mail,
   clips,

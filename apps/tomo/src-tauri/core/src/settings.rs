@@ -9,8 +9,9 @@ pub struct Sections {
     pub shizuka: bool,
     pub kanade: bool,
     pub ichi: bool,
-    /// The panel; `klaus` is its name in settings files written before the rename.
-    #[serde(alias = "klaus")]
+    /// The Claude Code panel left in 3.7.0. Settings files from before still name it (first as `klaus`): read, never
+    /// used or written.
+    #[serde(alias = "klaus", skip_serializing)]
     pub kumo: bool,
     /// Saga, the PDF search on Ctrl+Alt+F. On unless switched off.
     pub saga: bool,
@@ -163,7 +164,7 @@ impl Default for Sections {
     }
 }
 
-pub const SECTIONS: [&str; 7] = ["shizuka", "kanade", "ichi", "kumo", "saga", "fumi", "hako"];
+pub const SECTIONS: [&str; 6] = ["shizuka", "kanade", "ichi", "saga", "fumi", "hako"];
 
 impl Settings {
     /// No file means first start (all off but Saga); a file that doesn't parse is refused.
@@ -187,7 +188,6 @@ impl Settings {
             "shizuka" => self.sections.shizuka,
             "kanade" => self.sections.kanade,
             "ichi" => self.sections.ichi,
-            "kumo" => self.sections.kumo,
             "saga" => self.sections.saga,
             "fumi" => self.sections.fumi,
             "hako" => self.sections.hako,
@@ -201,7 +201,6 @@ impl Settings {
             "shizuka" => &mut self.sections.shizuka,
             "kanade" => &mut self.sections.kanade,
             "ichi" => &mut self.sections.ichi,
-            "kumo" => &mut self.sections.kumo,
             "saga" => &mut self.sections.saga,
             "fumi" => &mut self.sections.fumi,
             "hako" => &mut self.sections.hako,

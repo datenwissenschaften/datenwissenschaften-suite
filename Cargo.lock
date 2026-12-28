@@ -6375,7 +6375,6 @@ version = "3.6.0"
 dependencies = [
  "fastembed",
  "keyring",
- "portable-pty",
  "serde",
  "serde_json",
  "suite-updater",

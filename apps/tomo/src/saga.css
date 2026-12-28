@@ -1,4 +1,4 @@
-/* The Saga window: Kumo's dark surface, a light variant that follows Windows, the red accent. */
+/* The Saga window: a dark surface, a light variant that follows Windows, the red accent. */
 :root {
   --bg: #141417; --card: #1c1c21; --line: #2c2c33; --fg: #ececee; --muted: #9a9aa3; --red: #ff0d35;
   --mark: #ff0d3533; --focus: #b9a6ff; --note: #f5c26b;

@@ -1,7 +1,7 @@
 //! Tomo's state and its settings file `%APPDATA%\com.datenwissenschaften.tomo\settings.json`, which
 //! holds the section switches. A section runs only while switched on (test mode until then).
 
-use crate::{fumi, hako, hotkeys, ichi, kanade, kumo, log, popup, saga, shizuka, tray};
+use crate::{fumi, hako, hotkeys, ichi, kanade, log, popup, saga, shizuka, tray};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Manager};
@@ -15,7 +15,6 @@ pub struct Tomo {
     pub shizuka: shizuka::Service,
     pub kanade: kanade::Service,
     pub ichi: ichi::Service,
-    pub kumo: kumo::Panel,
     pub saga: saga::Service,
     pub fumi: fumi::Service,
     pub hako: hako::Service,
@@ -50,7 +49,6 @@ pub fn setup(handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         shizuka: shizuka::Service::start(handle),
         kanade: kanade::Service::start(handle),
         ichi: ichi::Service::default(),
-        kumo: kumo::Panel::default(),
         saga: saga::Service::default(),
         fumi: fumi::Service::default(),
         hako: hako::Service::default(),

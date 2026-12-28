@@ -1,4 +1,4 @@
-/* The Hako strip: Kumo's dark surface (a light variant follows Windows), cards in a row, the red accent. */
+/* The Hako strip: a dark surface (a light variant follows Windows), cards in a row, the red accent. */
 :root {
   --bg: #141417; --card: #1c1c21; --line: #2c2c33; --fg: #ececee; --muted: #9a9aa3; --red: #ff0d35;
   --text: #9a9aa3; --link: #6fa8ff; --image: #5ad1a0; --files: #f5c26b;

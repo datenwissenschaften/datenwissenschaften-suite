@@ -4,7 +4,7 @@ Feature: Tomo starts in test mode
 
   Scenario: First start: every section is off
     Given there is no Tomo settings file
-    Then the sections "shizuka, kanade, ichi, kumo, fumi" are off
+    Then the sections "shizuka, kanade, ichi, fumi" are off
 
   Scenario: Only the switched-on section runs
     Given the Tomo settings:
@@ -12,7 +12,7 @@ Feature: Tomo starts in test mode
       {"sections": {"ichi": true}}
       """
     Then the section "ichi" is on
-    And the sections "shizuka, kanade, kumo" are off
+    And the sections "shizuka, kanade" are off
 
   Scenario: An unknown key is refused and everything stays off
     Given the Tomo settings:
@@ -20,15 +20,21 @@ Feature: Tomo starts in test mode
       {"sections": {"ichi": true, "fans": true}}
       """
     Then the settings are refused with "unknown field `fans`"
-    And the sections "shizuka, kanade, ichi, kumo" are off
+    And the sections "shizuka, kanade, ichi" are off
 
-  Scenario: A settings file from before Klaus was renamed to Kumo still switches the panel
+  Scenario Outline: A settings file from before the Kumo panel left still loads, and saving drops the switch
     Given the Tomo settings:
       """
-      {"sections": {"shizuka": true, "klaus": true}}
+      {"sections": {"kanade": true, "<key>": true}}
       """
-    Then the section "kumo" is on
-    And the section "shizuka" is on
+    Then the section "kanade" is on
+    And there is no section "kumo"
+    And the saved settings do not mention "kumo"
+
+    Examples:
+      | key   |
+      | kumo  |
+      | klaus |
 
   Scenario: Switches survive a save and load
     Given there is no Tomo settings file
@@ -52,13 +58,10 @@ Feature: Tomo starts in test mode
     Then the Shizuka mode is "auto"
     And questions are on
 
-  Scenario: The Kumo panel docks at the top, 55 % of the work area high
-    Then a work area at 0, 40 sized 2560 x 1400 docks the panel at 0, 40 sized 2560 x 770
-
-  Scenario: Opening the Kumo panel from two places at once builds one window
-    Given building the Kumo panel takes 300 ms
-    When the hotkey and the tray open the Kumo panel at the same time
-    Then there is 1 Kumo panel window
+  Scenario: Opening a window from two places at once builds it once
+    Given building the window takes 300 ms
+    When the hotkey and the tray open the window at the same time
+    Then there is 1 window
 
   Scenario: Fumi only reports until moving and forwarding are switched on
     Given there is no Tomo settings file
