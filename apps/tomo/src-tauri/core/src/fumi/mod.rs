@@ -9,7 +9,7 @@ pub mod run;
 pub mod sentlog;
 
 pub use config::{invoice_pdfs, Decision, How, Rules};
-pub use run::{run, BoxReport, Content, Forward, Header, Mailbox, Memory, Options, Outbox, Part, Report};
+pub use run::{run, BoxReport, Content, Forward, Header, Mailbox, Memory, Options, Outbox, Part, Report, SORTING_STOPPED};
 pub use sentlog::SentLog;
 
 /// What a refused login shows: the runtime copy in Credential Manager is stale.

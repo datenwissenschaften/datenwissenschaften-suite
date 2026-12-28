@@ -11,6 +11,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 /// How far back forwarding looks (and never before `xolo.since`), so a run stays small as mail piles up.
 pub const LOOKBACK: i64 = 45 * 86_400;
 
+/// Mails per move command. iCloud copies slowly: with 500 the answer came after the read timeout, although the
+/// copies were made, and the next run copied them again.
+const BATCH: usize = 100;
+
+/// How a sorting problem starts in the report; Tomo's log shows these in full.
+pub const SORTING_STOPPED: &str = "Sorting stopped: ";
+
 #[derive(Clone, Debug, Default)]
 pub struct Header {
     pub id: String,
@@ -133,7 +140,7 @@ pub fn run(rules: &Rules, boxes: &mut [&mut dyn Mailbox], mut out: Option<&mut d
             ..BoxReport::default()
         };
         if let Err(e) = sort(rules, &mut **mb, memory, opts.sort, &mut r) {
-            r.errors.push(e);
+            r.errors.push(format!("{SORTING_STOPPED}{e}"));
         }
         let stop = forward(
             rules,
@@ -164,17 +171,33 @@ fn sort(rules: &Rules, mb: &mut dyn Mailbox, memory: &mut Memory, apply: bool, r
             pending.entry(folder.to_string()).or_default().push(h.id.clone());
         }
     }
-    r.moved = pending.iter().map(|(f, ids)| (f.clone(), ids.len())).collect();
-    r.left = inbox.total.saturating_sub(pending.values().map(Vec::len).sum());
-    if apply {
-        while let Some((folder, ids)) = pending.pop_first() {
-            if let Err(e) = mb.move_to(&folder, &ids) {
-                pending.insert(folder, ids);
+    r.left = inbox.total;
+    // Counted batch by batch, so a move that breaks off reports and forgets only what was really moved.
+    for (folder, ids) in pending.iter_mut() {
+        let all = ids.len();
+        let mut done = if apply { 0 } else { all };
+        while done < all {
+            let n = ids.len().min(BATCH);
+            if let Err(e) = mb.move_to(folder, &ids[..n]) {
+                count(r, folder, done);
                 return Err(e);
             }
+            ids.drain(..n);
+            done += n;
         }
+        count(r, folder, done);
+    }
+    if apply {
+        pending.clear();
     }
     Ok(())
+}
+
+fn count(r: &mut BoxReport, folder: &str, n: usize) {
+    if n > 0 {
+        r.moved.insert(folder.to_string(), n);
+        r.left = r.left.saturating_sub(n);
+    }
 }
 
 fn forward(

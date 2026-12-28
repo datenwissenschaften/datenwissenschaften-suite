@@ -16,7 +16,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 use tomo_core::fumi::imap::{self, ImapState};
 use tomo_core::fumi::jmap::{self, Jmap};
-use tomo_core::fumi::{run, BoxReport, Mailbox, Memory, Options, Outbox, Report, Rules, SentLog};
+use tomo_core::fumi::{run, BoxReport, Mailbox, Memory, Options, Outbox, Report, Rules, SentLog, SORTING_STOPPED};
 
 #[derive(Default)]
 pub struct Service {
@@ -219,6 +219,10 @@ fn summarise(handle: &AppHandle, report: &Report, opts: &Options) {
             count("would send"),
             b.errors.len()
         ));
+        // The other problems name mails, which don't belong in the log.
+        for e in b.errors.iter().filter(|e| e.starts_with(SORTING_STOPPED)) {
+            log::line(&format!("Fumi {}: {e}", b.name));
+        }
     }
     if let Some(stop) = &report.stopped {
         log::line(&format!("Fumi stopped: {stop}"));

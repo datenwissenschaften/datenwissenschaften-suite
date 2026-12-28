@@ -29,6 +29,8 @@ use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Windows reads it when a program starts: `RunAsInvoker` means "with the rights of whoever starts it".
+const COMPAT_LAYER: &str = "__COMPAT_LAYER";
 
 /// Emitted once a newer version is ready.
 pub const READY: &str = "suite-update-ready";
@@ -57,6 +59,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("suite-updater")
         .setup(|app, _| {
             app.manage(Pending::default());
+            // Left over when an update restarted the app; what the app starts must not inherit it.
+            std::env::remove_var(COMPAT_LAYER);
             if cfg!(debug_assertions) {
                 return Ok(());
             }
@@ -184,6 +188,9 @@ fn install<R: Runtime>(app: &AppHandle<R>) {
     let update = lock(pending.inner()).take();
     if let Some((update, Some(bytes))) = update {
         let restart = pending.restart.load(Ordering::Relaxed);
+        // The installer asks for the highest rights the account can get. That is a UAC prompt even for a standard
+        // user in a group such as Network Configuration Operators, and a per-user install needs none of them.
+        std::env::set_var(COMPAT_LAYER, "RunAsInvoker");
         if let Err(e) = update.restart_after_install(restart).install(bytes) {
             eprintln!("update install failed: {e}");
         }

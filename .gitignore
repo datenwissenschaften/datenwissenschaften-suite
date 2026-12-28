@@ -3,3 +3,4 @@ dist/
 target/
 gen/
 scratch-*.cmd
+/apps/yagura/sample/

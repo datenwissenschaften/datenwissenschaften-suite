@@ -66,6 +66,16 @@ Feature: A Fumi run sorts both inboxes and forwards new invoices to Xolo
     Then Fastmail moved 1 to "Shopping"
     And Xolo receives nothing
 
+  Scenario: A move that breaks off reports only what was moved, and the next run moves the rest
+    Given the iCloud inbox holds 250 mails from "orders@shop.example"
+    And the connection to iCloud breaks after 100 moved mails
+    When Fumi runs with moving on and forwarding off
+    Then iCloud moved 100 to "Shopping"
+    And 150 mails stay in the iCloud inbox
+    And the iCloud run reports the problem "Sorting stopped: the connection broke"
+    When Fumi runs with moving on and forwarding off
+    Then 0 mails stay in the iCloud inbox
+
   Scenario: An invoice goes to Xolo as its invoice PDF, then the original is marked
     Given Fastmail has a mail from "billing@hoster.example" with the subject "Your invoice 7" received at "2026-12-29T09:00:00Z" with the PDFs "Invoice-7.pdf, Receipt-7.pdf"
     When Fumi runs with moving on and forwarding on
