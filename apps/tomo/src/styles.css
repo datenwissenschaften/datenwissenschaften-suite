@@ -39,6 +39,9 @@ button.link { background: none; border: none; color: var(--muted); text-decorati
 .clickable { cursor: pointer; text-decoration: underline dotted; }
 h3 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 4px; }
 .error { margin: 8px 18px 0; padding: 8px 10px; border-radius: 8px; background: #3a0a14; color: #ffb3c0; }
+.update { margin: 8px 18px 0; padding: 8px 10px; border: 1px solid var(--fg); border-radius: 8px; background: var(--card); }
+.update button { display: block; margin-top: 8px; }
+.update[hidden] { display: none; }
 label { display: flex; gap: 8px; align-items: center; color: var(--muted); margin-top: 10px; }
 label.stack { flex-direction: column; align-items: stretch; gap: 4px; font-size: 12px; }
 input[type=text], input[type=password], textarea { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; resize: vertical; user-select: text; }

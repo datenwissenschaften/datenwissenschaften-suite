@@ -237,6 +237,10 @@ function render() {
   const count = Object.values(data.sections);
   mode.textContent = anyOn ? `${count.filter(Boolean).length} of ${count.length} on` : 'Test mode: all off';
   mode.className = `pill${anyOn ? '' : ' test'}`;
+  const [text, button] = data.update ?? [];
+  const update = document.getElementById('update');
+  update.hidden = !text;
+  update.replaceChildren(...[text, button && el('button', { onclick: () => invoke('update_now').catch(showError) }, button)].filter(Boolean));
   if (data.settingsError) showError(data.settingsError);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   const focused = document.activeElement?.id;

@@ -1,4 +1,5 @@
-//! What the tray icon shows: Shizuka's tier as a dot, a muted microphone as a badge, and a tooltip.
+//! What the tray icon shows: Shizuka's tier as a dot, a muted microphone as a badge, a waiting
+//! update as a white dot, and a tooltip.
 
 use crate::kanade::Snapshot;
 use crate::state::{lock, Tomo};
@@ -7,6 +8,7 @@ use crate::tray_icon;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 use tomo_core::shizuka::tier::Tier;
+use tomo_core::update::{tooltip, Waiting};
 
 #[derive(Default, PartialEq, Clone)]
 pub struct Look {
@@ -14,6 +16,7 @@ pub struct Look {
     muted: Option<bool>,
     fan: String,
     sound: String,
+    waiting: Option<Waiting>,
 }
 
 fn update(handle: &AppHandle, change: impl FnOnce(&mut Look)) {
@@ -29,9 +32,8 @@ fn update(handle: &AppHandle, change: impl FnOnce(&mut Look)) {
     };
     // Tray calls wait for the main thread, so no lock is held across them.
     let Some(tray) = handle.tray_by_id(ID) else { return };
-    let tip: Vec<&str> = ["Tomo", &look.fan, &look.sound].into_iter().filter(|t| !t.is_empty()).collect();
-    let _ = tray.set_icon(Some(tray_icon::render(look.tier, look.muted)));
-    let _ = tray.set_tooltip(Some(tip.join("\n")));
+    let _ = tray.set_icon(Some(tray_icon::render(look.tier, look.muted, look.waiting.is_some())));
+    let _ = tray.set_tooltip(Some(tooltip(look.waiting.as_ref(), &look.fan, &look.sound)));
 }
 
 pub fn set_tier(handle: &AppHandle, tier: Option<Tier>, tip: String) {
@@ -40,6 +42,10 @@ pub fn set_tier(handle: &AppHandle, tier: Option<Tier>, tip: String) {
 
 pub fn set_muted(handle: &AppHandle, muted: Option<bool>, tip: String) {
     update(handle, |l| (l.muted, l.sound) = (muted, tip));
+}
+
+pub fn set_waiting(handle: &AppHandle, waiting: Waiting) {
+    update(handle, |l| l.waiting = Some(waiting));
 }
 
 pub fn fan_tip(s: &Value) -> String {

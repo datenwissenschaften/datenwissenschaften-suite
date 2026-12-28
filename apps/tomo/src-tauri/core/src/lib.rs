@@ -8,4 +8,5 @@ pub mod panel;
 pub mod saga;
 pub mod settings;
 pub mod shizuka;
+pub mod update;
 pub mod utf8;

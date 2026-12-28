@@ -38,6 +38,7 @@ pub fn run() {
             commands::kanade_next,
             commands::kanade_pick,
             commands::kanade_mute,
+            commands::update_now,
             commands::quit,
             kumo::commands::panel_start,
             kumo::commands::panel_write,

@@ -2,7 +2,7 @@
 
 use crate::kanade::{Action, Snapshot};
 use crate::state::{self, lock, Tomo};
-use crate::{ichi, shizuka};
+use crate::{ichi, shizuka, tray};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, State};
@@ -22,10 +22,12 @@ pub struct Overview {
     telemetry: Option<Telemetry>,
     kanade: Snapshot,
     ichi: Value,
+    /// The new version that waits: what to say, and the button's text when Tomo can restart into it.
+    update: Option<(String, Option<String>)>,
 }
 
 #[tauri::command]
-pub fn overview(tomo: State<Tomo>) -> Overview {
+pub fn overview(handle: AppHandle, tomo: State<Tomo>) -> Overview {
     Overview {
         sections: lock(&tomo.settings).sections,
         settings_error: lock(&tomo.settings_error).clone(),
@@ -33,6 +35,7 @@ pub fn overview(tomo: State<Tomo>) -> Overview {
         telemetry: shizuka::telemetry(),
         kanade: tomo.kanade.snapshot(),
         ichi: ichi::info(),
+        update: tray::waiting(&handle).map(|w| (w.text(), w.restarts.then(|| w.menu()))),
     }
 }
 
@@ -65,6 +68,11 @@ pub fn kanade_pick(tomo: State<Tomo>, name: String) -> Res<()> {
 #[tauri::command]
 pub fn kanade_mute(tomo: State<Tomo>) -> Res<()> {
     tomo.kanade.send(Action::ToggleMute)
+}
+
+#[tauri::command]
+pub fn update_now(handle: AppHandle) {
+    tray::update_now(&handle);
 }
 
 #[tauri::command]

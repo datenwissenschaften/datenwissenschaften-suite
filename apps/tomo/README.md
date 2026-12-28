@@ -41,8 +41,9 @@ WebView2 (`src/`).
   uninstaller removes it.
 - **Updates:** installed for all users, Tomo carries the suite's SYSTEM updater (`suite-update.exe`, see the suite
   README, "Updates"), which updates Tomo at boot or after Tomo quits, never while it runs. Installed per user,
-  `suite-updater` downloads a new release at start and installs it only when Tomo exits, so never while the Kumo
-  panel is open.
+  `suite-updater` downloads a new release at start or within 4 hours and installs it only when Tomo exits. While a
+  version waits, Tomo shows it: a white dot on the tray icon, its tooltip and menu, and a bar in the pop-up
+  (*Restart to update*, or a hint to quit when installed for all users).
 - **Log:** `%LOCALAPPDATA%\com.datenwissenschaften.tomo\tomo.log`.
 
 ## Shortcuts (only while their section is on)

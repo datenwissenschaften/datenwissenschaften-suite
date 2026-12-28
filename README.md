@@ -33,8 +33,8 @@ Nobody types a password for an update, and an update never interrupts work or dr
   for all users it fetches the latest stable release, downloads a newer installer into its own folder (admins
   only), verifies it and installs it quietly, but only while that app isn't running. Log:
   `C:\Program Files\Tomo\suite-update.log`.
-- **Installed per user:** at start the app checks the latest release in the background and downloads a newer
-  version; the installer runs quietly when you close the app's last window.
+- **Installed per user:** at start and every 4 hours the app checks the latest release in the background and
+  downloads a newer version; the installer runs quietly when you close the app's last window.
 
 Updates are signed: the public key is built in, and an installer is refused unless its signature matches and names
 that app's installer and the announced version. Prereleases (`vX.Y.Z-dev.N`) are never installed. The behaviour is
