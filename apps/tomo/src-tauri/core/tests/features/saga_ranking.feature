@@ -65,3 +65,18 @@ Feature: Saga puts the newest of similar documents first, and what fits before w
     And Claude finds only "Hosting A.pdf" relevant
     When I ask "hosting"
     Then the results are in the order "Hosting A.pdf, Hosting C.pdf, Hosting B.pdf"
+
+  Scenario: A document one of Claude's synonyms names is not buried by documents only close in meaning
+    Given a Saga folder with the generated PDFs:
+      | file                   | pages                        |
+      | Firm/Registry card.pdf | Company data of the register |
+    And 35 generated policies for a Kfz-Versicherung
+    And the model is ready
+    And the index is updated
+    And Claude plans:
+      """
+      {"keywords": ["vehicle", "coverage"], "synonyms": ["registry card"], "senders": [], "doc_types": [], "date_from": "", "date_to": "", "folders": [], "intent": "find"}
+      """
+    And Claude ranks the hits with the reason "Fits"
+    When I ask "vehicle coverage"
+    Then the first result is "Registry card.pdf" at page 1

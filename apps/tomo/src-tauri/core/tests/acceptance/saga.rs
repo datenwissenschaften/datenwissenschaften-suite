@@ -727,6 +727,13 @@ fn one_pdf(w: &mut W, rel: String, text: String) {
     sample::text_pdf(&file(w, &rel), &[&text]);
 }
 
+#[given(expr = "{int} generated policies for a Kfz-Versicherung")]
+fn policies(w: &mut W, n: usize) {
+    for i in 1..=n {
+        sample::text_pdf(&file(w, &format!("Car/Policy {i}.pdf")), &["Ihre Kfz-Versicherung"]);
+    }
+}
+
 #[given(expr = "{int} generated invoices for hosting")]
 fn invoices(w: &mut W, n: usize) {
     for i in 1..=n {
