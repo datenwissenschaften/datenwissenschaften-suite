@@ -158,7 +158,8 @@ question box, or hides the window when the box is empty.
   embedded or shown, so nothing from them can reach Claude. While the key is missing (every settings
   file from before 3.4.1) it holds `%USERPROFILE%\Dropbox\Documents\Business\Clients` and
   `...\Clients-Vault`. `%VAR%` is expanded and matching is case-insensitive by whole folder names
-  (`Clients2` is not under `Clients`). A folder added later leaves the index, with its passages, at the
+  (`Clients2` is not under `Clients`). When Saga's folder is set elsewhere (Dropbox moved, e.g. to
+  `C:\Dropbox`), a folder under `%USERPROFILE%\Dropbox` also counts under Saga's folder. A folder added later leaves the index, with its passages, at the
   next update, and search hides it until then. Saga never follows links or junctions and stays under its
   folder, so a mounted Cryptomator vault (a drive letter or a linked folder) is not read; there is no
   detection by volume label. `D:\Clients` (a vault's client folder once unlocked as drive D:) is in the

@@ -28,6 +28,21 @@ Feature: Saga's settings and how a hit opens
     And "C:\Users\someone\Dropbox\Documents\Business\Invoices\7.pdf" is indexed
     And "D:\Clients\ACME\offer.pdf" is never indexed
 
+  Scenario: The client folders follow Dropbox when it moves out of the home
+    Dropbox moved to C:\Dropbox and Saga's folder with it; the settings still name %USERPROFILE%\Dropbox.
+    Given the Tomo settings:
+      """
+      {"sections": {"saga": true}, "saga": {"root": "C:\\Dropbox", "excludeFromIndex": [
+        "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients",
+        "%USERPROFILE%\\Dropbox\\Documents\\Business\\Clients-Vault", "D:\\Clients"]}}
+      """
+    Then "C:\Dropbox\Documents\Business\Clients\ACME\offer.pdf" is never indexed
+    And "C:\Dropbox\Documents\Business\Clients-Vault\d\x.pdf" is never indexed
+    And "C:\Users\someone\Dropbox\Documents\Business\Clients\ACME\offer.pdf" is never indexed
+    And "C:\Dropbox\Documents\Business\Clients2\offer.pdf" is indexed
+    And "C:\Dropbox\Documents\Business\Clients\ACME\offer.pdf" is kept from Claude
+    And Saga's settings survive a save and load
+
   Scenario: Local-only folders are expanded and always kept from Claude
     Given the Tomo settings:
       """
