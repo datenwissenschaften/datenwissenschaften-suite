@@ -204,7 +204,8 @@ impl Index {
         );
         let mut args: Vec<String> = vec![matcher.to_string()];
         sql += &filters(q, &mut args);
-        sql += " ORDER BY bm25(pages, 4.0, 1.0) LIMIT 200";
+        // bm25 is negative, the lowest is the best: a document of today gains up to a tenth.
+        sql += &format!(" ORDER BY bm25(pages, 4.0, 1.0) * (1.0 + 0.1 * {FRESH}) LIMIT 200");
         let mut stmt = self.db.prepare(&sql).map_err(|e| format!("Search: {e}"))?;
         let rows = stmt
             .query_map(params_from_iter(args.iter()), |r| {
@@ -309,19 +310,19 @@ impl Index {
     fn nearest(&self, query: &[f32], q: &Query, limit: usize) -> Result<Vec<Hit>, String> {
         let mut args: Vec<String> = Vec::new();
         let sql = format!(
-            "SELECT c.rowid, c.doc, c.vec FROM chunks c JOIN docs d ON d.id = c.doc WHERE 1 = 1{}",
+            "SELECT c.rowid, c.doc, c.vec, {FRESH} FROM chunks c JOIN docs d ON d.id = c.doc WHERE 1 = 1{}",
             filters(q, &mut args)
         );
         let mut stmt = self.db.prepare(&sql).map_err(|e| format!("Semantic search: {e}"))?;
         let rows = stmt
             .query_map(params_from_iter(args.iter()), |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?))
+                Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, f32>(3)?))
             })
             .map_err(|e| format!("Semantic search: {e}"))?;
         // The best chunk per document.
         let mut best: HashMap<i64, (f32, i64)> = HashMap::new();
-        for (rowid, doc, blob) in rows.filter_map(Result::ok) {
-            let score = semantic::dot(query, &semantic::from_blob(&blob));
+        for (rowid, doc, blob, fresh) in rows.filter_map(Result::ok) {
+            let score = semantic::dot(query, &semantic::from_blob(&blob)) + 0.01 * fresh;
             let slot = best.entry(doc).or_insert((f32::MIN, rowid));
             if score > slot.0 {
                 *slot = (score, rowid);
@@ -356,6 +357,10 @@ impl Index {
         Ok(hits)
     }
 }
+
+/// How new `docs d` is, as SQL: 1 today, half after three years. It breaks near-ties, so the newest of similar documents
+/// comes first and a better match stays ahead.
+const FRESH: &str = "(1.0 / (1.0 + max(0, julianday('now') - coalesce(julianday(d.date), julianday(d.mtime, 'unixepoch'), 0)) / 1095.0))";
 
 /// The date and folder filters of `q` as SQL on `docs d`, their values appended to `args`.
 fn filters(q: &Query, args: &mut Vec<String>) -> String {

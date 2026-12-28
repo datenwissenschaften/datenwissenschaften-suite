@@ -314,6 +314,11 @@ fn ranks(w: &mut W, reason: String) {
     mock(w).script.lock().unwrap().reason = Some(reason);
 }
 
+#[given(expr = "Claude finds only {string} relevant")]
+fn finds_relevant(w: &mut W, name: String) {
+    mock(w).script.lock().unwrap().relevant = Some(name);
+}
+
 #[given(expr = "Claude answers {string}")]
 fn answers(w: &mut W, text: String) {
     mock(w).script.lock().unwrap().answer = Some(text);
@@ -756,6 +761,30 @@ fn answer_pages(w: &mut W, n: usize) {
 #[given("the model is ready")]
 fn model_ready(w: &mut W) {
     s(w).model_ready = true;
+}
+
+#[then(expr = "the results are in the order {string}")]
+fn in_order(w: &mut W, names: String) {
+    let files: Vec<String> = hits(w).iter().map(|h| h.file.clone()).collect();
+    assert_eq!(files, list(&names));
+}
+
+#[then(expr = "there are {int} results")]
+fn result_count(w: &mut W, n: usize) {
+    assert_eq!(hits(w).len(), n);
+}
+
+#[then(expr = "Claude ranked {int} hits")]
+fn ranked(w: &mut W, n: usize) {
+    let shown = requests(w)
+        .iter()
+        .find(|r| r.body["output_config"]["format"]["schema"]["properties"].get("results").is_some())
+        .and_then(|r| {
+            r.body["messages"][0]["content"]
+                .as_str()
+                .map(|t| t.lines().filter(|l| l.starts_with("id ")).count())
+        });
+    assert_eq!(shown, Some(n));
 }
 
 #[then("there are no results")]
