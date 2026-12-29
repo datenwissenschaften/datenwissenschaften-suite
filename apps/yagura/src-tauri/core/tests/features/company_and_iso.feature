@@ -23,6 +23,17 @@ Feature: The company's own things, ISO statements and German texts
     And "status/dns" is not listed
     And attention says only "Synthetic rule 100 on host-a"
 
+  Scenario: An address is one line, whatever is monitored there
+    Given these monitors:
+      | Website | www.company.example | up     | 99.9 |
+      | Root    | company.example     | up     | 99.5 |
+      | API     | api.company.example | up     | 98.0 |
+      | Search  | api.company.example | down   | 97.0 |
+      | Backup  |                     | up     | 45.2 |
+      | Old     | old.company.example | paused | 90.0 |
+    Then the shown addresses are "company.example up 99.5, api.company.example down 97, old.company.example paused 90"
+    And the shown checks are "Backup"
+
   Scenario: A domain alone does not include its subdomains, and similar names are not the company's
     When the company is "company.example, pany.example, *.pany.example"
     Then the shown monitors are ""
@@ -84,3 +95,24 @@ Feature: The company's own things, ISO statements and German texts
     When a level 10 alert of rule "100" arrives
     Then nothing sent for translation holds "host-a"
     And nothing sent for translation holds "invented log line"
+
+  Scenario: Every deadline and statement leads to its evidence
+    Given the evidence for "Internal audit" is the folder "evidence"
+    And the evidence for "security.txt" is "https://www.company.example/.well-known/security.txt"
+    When the scope is "registry.example/app, host-a"
+    Then the evidence for "Internal audit" opens "folder evidence"
+    And the evidence for "security.txt" opens "https://www.company.example/.well-known/security.txt"
+    And the evidence for "company.example" opens "file status/calendar.json"
+    And the evidence for "evidence/trivy" opens "file evidence/trivy/2026-12-28.json"
+    And the ISO statement on "9.2, 9.3" rests on "Internal audit"
+
+  Scenario Outline: A link never opens a file, a program or a plain http page
+    Given the evidence for "Internal audit" is "<place>"
+    Then the evidence for "Internal audit" opens "nothing"
+    And the evidence for "evidence/../../secret" opens "nothing"
+
+    Examples:
+      | place                       |
+      | C:/Windows/System32/cmd.exe |
+      | http://www.company.example  |
+      | relative/folder             |

@@ -99,6 +99,10 @@ pub struct Sections {
     pub wireguard: Vec<Row<Peer>>,
     pub dns: Vec<Row<Dns>>,
     pub monitors: Vec<Row<Monitor>>,
+    /// The monitors of an address as one, with and without `www.`: the worst state and figures count.
+    pub addresses: Vec<Row<Monitor>>,
+    /// The monitors without an address, such as a backup that reports in.
+    pub checks: Vec<Row<Monitor>>,
     pub tools: Vec<Row<Tool>>,
     pub agents: Vec<Row<Agent>>,
     /// Soonest first, undated ones last.
@@ -237,6 +241,40 @@ fn evidence(snapshot: &Snapshot) -> BTreeMap<&str, Vec<&Evidence>> {
     found
 }
 
+fn by_address(monitors: &[Row<Monitor>]) -> (Vec<Row<Monitor>>, Vec<Row<Monitor>>) {
+    let rank = |status: &str| match status {
+        "down" => 3,
+        "up" => 1,
+        "paused" | "maintenance" => 0,
+        _ => 2,
+    };
+    let (mut addresses, mut checks): (Vec<Row<Monitor>>, _) = (Vec::new(), Vec::new());
+    for row in monitors {
+        let Some(domain) = &row.data.domain else {
+            checks.push(row.clone());
+            continue;
+        };
+        let address = domain.strip_prefix("www.").unwrap_or(domain);
+        match addresses.iter_mut().find(|r| r.data.name == address) {
+            Some(known) => {
+                let (a, b) = (&mut known.data, &row.data);
+                if rank(&b.status) > rank(&a.status) {
+                    a.status.clone_from(&b.status);
+                }
+                a.day_percent = a.day_percent.min(b.day_percent);
+                a.month_percent = a.month_percent.min(b.month_percent);
+                known.stale |= row.stale;
+            }
+            None => {
+                let mut first = row.clone();
+                first.data.name = address.into();
+                addresses.push(first);
+            }
+        }
+    }
+    (addresses, checks)
+}
+
 /// Whether a category is the company's. Most hold things of many owners and are filtered row by row; these have one.
 fn is_own(category: &str, own: &impl Fn(&str) -> bool) -> bool {
     match category.strip_prefix("mamori-status-") {
@@ -277,6 +315,7 @@ fn sections(snapshot: &Snapshot, settings: &Settings, seen: &Seen, now: DateTime
             Facts::Advisories(_) => {}
         }
     }
+    (s.addresses, s.checks) = by_address(&s.monitors);
     s.alerts = group(alerts.into_iter(), seen);
     s.deadlines.sort_by_key(|r| (r.data.date.is_none(), r.data.date));
     for (category, days) in evidence(snapshot) {

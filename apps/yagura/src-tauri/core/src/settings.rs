@@ -40,6 +40,8 @@ pub struct Settings {
     /// The company's own hosts, domains, images and backups: only these show under servers, findings and deadlines.
     /// Empty means everything.
     pub company: Vec<String>,
+    /// Where the evidence for a deadline (by its name) or a category is: a folder or an https address.
+    pub links: BTreeMap<String, String>,
     /// Hours per category (`status/hosts`); 0 means not expected. Holds what differs from the defaults and every
     /// evidence category met so far, so one that disappears is missed.
     pub expected_hours: BTreeMap<String, u32>,

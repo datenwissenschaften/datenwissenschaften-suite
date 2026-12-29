@@ -82,6 +82,13 @@ fn bytes(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The newest file of a category.
+pub fn newest(root: &Path, key: &str) -> Option<PathBuf> {
+    // Days come newest first.
+    let found = places(root).into_iter().find(|(place, _, unlisted)| unlisted.is_none() && place.key() == key);
+    found.map(|(_, path, _)| path)
+}
+
 /// Every file of the contract below `root`, and folders that can't be listed (with why).
 fn places(root: &Path) -> Vec<(Place, PathBuf, Option<String>)> {
     let mut found = Vec::new();

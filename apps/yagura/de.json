@@ -263,5 +263,19 @@
   "{name}: the evidence is dated in the future": "{name}: Nachweis ist in die Zukunft datiert",
   "{name}: the evidence is missing": "{name}: Nachweis fehlt",
   "{name}: the evidence can't be read": "{name}: Nachweis ist nicht lesbar",
-  "by version number only, not confirmed": "nur nach Versionsnummer, nicht bestätigt"
+  "by version number only, not confirmed": "nur nach Versionsnummer, nicht bestätigt",
+  "Check who has access to what, and whether the suppliers are still safe enough.": "Prüfen, wer worauf Zugriff hat und ob die Lieferanten noch sicher genug sind.",
+  "Check whether the ISMS meets its own rules and ISO/IEC 27001.": "Prüfen, ob das ISMS die eigenen Vorgaben und die ISO/IEC 27001 erfüllt.",
+  "Management assesses how well the ISMS works and decides on improvements.": "Die Geschäftsführung bewertet, wie gut das ISMS wirkt, und beschließt Verbesserungen.",
+  "File on the website with the contact for security reports. Check the contact and renew the date before it expires.": "Datei auf der Website mit dem Kontakt für Sicherheitsmeldungen. Vor Ablauf den Kontakt prüfen und das Datum erneuern.",
+  "The domain must be renewed by then, or its website and e-mail stop working.": "Bis dahin muss die Domain verlängert sein, sonst fallen Website und E-Mail aus.",
+  "Certificates encrypt the connection to a website.": "Zertifikate verschlüsseln die Verbindung zu einer Website.",
+  "Backups and disks": "Sicherungen und Festplatten",
+  "All {count} checks report no problem.": "Alle Prüfungen melden keine Probleme ({count}).",
+  "Check": "Prüfung",
+  "Show evidence": "Nachweis anzeigen",
+  "Evidence links": "Links zu Nachweisen",
+  "Where the evidence is, one per line": "Wo die Nachweise liegen, einer pro Zeile",
+  "Name of the deadline=folder or https address, such as Internal audit=C:\\ISMS\\Audits. Without a line, the evidence file is shown.": "Name der Frist=Ordner oder https-Adresse, zum Beispiel Internal audit=C:\\ISMS\\Audits (Name wie in der Nachweisdatei). Ohne Zeile wird die Nachweisdatei gezeigt.",
+  "there is no evidence file for this": "hierzu gibt es keine Nachweisdatei"
 }
