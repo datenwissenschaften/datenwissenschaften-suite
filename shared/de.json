@@ -1,5 +1,20 @@
 {
   "Close": "Schließen",
   "Maximize": "Maximieren",
-  "Minimize": "Minimieren"
+  "Minimize": "Minimieren",
+  "Claude did not answer in time": "Claude hat nicht rechtzeitig geantwortet",
+  "No connection to Claude": "Keine Verbindung zu Claude",
+  "Claude refused the API key (Tomo → Saga → API key)": "Claude hat den API-Schlüssel abgelehnt (Tomo → Saga → Einstellungen)",
+  "Claude is busy (rate limit), try again in a minute": "Claude ist ausgelastet (Anfragelimit), versuch es in einer Minute noch einmal",
+  "Claude is unavailable right now": "Claude ist gerade nicht erreichbar",
+  "Claude rejected the request ({status}): {error}": "Claude hat die Anfrage abgelehnt ({status}): {error}",
+  "Claude sent an unreadable reply": "Claude hat eine unlesbare Antwort gesendet",
+  "Claude declined this request": "Claude hat diese Anfrage abgelehnt",
+  "Claude's reply was cut off": "Claudes Antwort wurde abgeschnitten",
+  "Claude sent no text": "Claude hat keinen Text gesendet",
+  "Claude's reply was not the expected JSON": "Claudes Antwort war nicht das erwartete JSON",
+  "The connection to Claude broke off": "Die Verbindung zu Claude ist abgebrochen",
+  "Claude stopped: {error}": "Claude hat abgebrochen: {error}",
+  "Claude declined to answer this question": "Claude wollte diese Frage nicht beantworten",
+  "Claude's answer was cut off": "Claudes Antwort wurde abgeschnitten"
 }

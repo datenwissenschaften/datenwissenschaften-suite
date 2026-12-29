@@ -2,6 +2,7 @@
 
 use crate::contract::is_name;
 use crate::folder::Snapshot;
+use crate::view::same;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -36,6 +37,9 @@ pub struct Settings {
     pub folder: Option<PathBuf>,
     /// Names (hosts, agents, monitors, tools, domains, images, evidence categories) in the certification scope.
     pub in_scope: Vec<String>,
+    /// The company's own hosts, domains, images and backups: only these show under servers, findings and deadlines.
+    /// Empty means everything.
+    pub company: Vec<String>,
     /// Hours per category (`status/hosts`); 0 means not expected. Holds what differs from the defaults and every
     /// evidence category met so far, so one that disappears is missed.
     pub expected_hours: BTreeMap<String, u32>,
@@ -47,6 +51,29 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// Whether a host, an image or a domain is one of the company's. `*.company.example` means every subdomain.
+    pub fn is_company(&self, name: &str) -> bool {
+        let below = |own: &str| {
+            let domain = own.strip_prefix('*').map(str::to_ascii_lowercase);
+            domain.is_some_and(|d| d.starts_with('.') && name.to_ascii_lowercase().ends_with(&d))
+        };
+        self.company.is_empty() || self.company_names().any(|(own, _)| same(own, name) || below(own))
+    }
+
+    /// `10.0.0.1=host-a` in the company's list: a scan knows only the address, people know the name.
+    pub fn called(&self, name: &str) -> String {
+        let known = self.company_names().find(|(own, _)| same(own, name));
+        known.and_then(|(_, called)| called).unwrap_or(name).into()
+    }
+
+    fn company_names(&self) -> impl Iterator<Item = (&str, Option<&str>)> {
+        self.company.iter().map(|entry| {
+            entry
+                .split_once('=')
+                .map_or((entry.as_str(), None), |(own, name)| (own.trim(), Some(name.trim())))
+        })
+    }
+
     pub fn hours(&self, key: &str) -> u32 {
         let default = || DEFAULT_HOURS.iter().find(|(k, _)| *k == key).map(|(_, h)| *h);
         self.expected_hours.get(key).copied().or_else(default).unwrap_or_else(|| {
@@ -107,7 +134,9 @@ impl Settings {
                 return Err(tr!("{category}: give 0 to {max} hours", category = key, max = MAX_HOURS));
             }
         }
-        new.in_scope = new.in_scope.iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+        for names in [&mut new.in_scope, &mut new.company] {
+            *names = names.iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+        }
         if new.folder != self.folder {
             // Another folder has other evidence; what is in it is learned again.
             new.expected_hours.retain(|key, _| DEFAULT_HOURS.iter().any(|(k, _)| k == key));

@@ -18,6 +18,8 @@ function render({ data, reload, show }) {
   const error = h('input', { type: 'text', value: s.handbookError ?? '', spellcheck: 'false' });
   const scope = h('textarea', { rows: '8', spellcheck: 'false' });
   scope.value = s.inScope.join('\n');
+  const company = h('textarea', { rows: '6', spellcheck: 'false' });
+  company.value = s.company.join('\n');
   const hours = Object.entries(data.expected).map(([key, value]) => [key, value, h('input', { type: 'number', min: '0', max: '8784', step: '1', value: String(value), 'aria-label': t('{category}, hours', { category: key }) })]);
   const save = async () => {
     // Only what differs from before is stored on top of what the file already holds.
@@ -29,6 +31,7 @@ function render({ data, reload, show }) {
       handbookSources: sources.input.value.trim() || null,
       handbookError: error.value.trim() || null,
       inScope: scope.value.split('\n'),
+      company: company.value.split('\n'),
       expectedHours: { ...s.expectedHours, ...Object.fromEntries(changed) },
     };
     const done = await attempt(async () => { await api.setSettings(settings); return true; });
@@ -44,10 +47,11 @@ function render({ data, reload, show }) {
       field(t('ISMS handbook (PDF)'), pdf.el),
       field(t('Handbook sources'), sources.el, t('The folder with the Markdown files. Yagura says when one is newer than the PDF. The folder that holds the PDF and _build folders don\'t count.')),
       field(t('Build error note'), error, t('A text file the build leaves when it fails. Yagura shows it while it exists.')))),
+    card(t('Company'), h('div', { class: 'form' }, field(t('The company\'s own names, one per line'), company, t('Hosts, domains (*.example.com for all subdomains), container images and backups. Yagura shows only these. Empty shows everything. address=name gives an address a name.')))),
     card(t('Certification scope'), h('div', { class: 'form' }, field(t('Names in scope, one per line'), scope, t('Hosts, agents, monitors, tools, domains, container images (without tag) and evidence categories.')))),
     card(t('Expected interval'), h('div', { class: 'form' },
       h('p', { class: 'hint' }, t('Hours between two runs. Evidence is late after twice that. 0 means not expected.')),
-      h('div', { class: 'hours' }, hours.map(([key, , input]) => h('label', {}, h('span', {}, key), input))))),
+      h('div', { class: 'hours' }, hours.map(([key, , input]) => h('label', {}, h('span', { title: key }, data.labels[key] ?? key), input))))),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: save }, t('Save settings'))));
 }
 

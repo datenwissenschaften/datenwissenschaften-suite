@@ -4,17 +4,17 @@
 //! Snippets from folders excluded from Claude and from local-only roots never leave the machine.
 
 pub mod answerer;
-pub mod claude;
 pub mod extract;
 pub mod index;
 pub mod planner;
 pub mod ranker;
 pub mod semantic;
 
-pub use claude::Claude;
 pub use index::{Hit, Index, Query, Scan};
 pub use planner::{Plan, PlanCache};
 pub use semantic::Embedder;
+pub use suite_claude as claude;
+pub use suite_claude::Claude;
 use suite_i18n::tr;
 
 use serde::{Deserialize, Serialize};

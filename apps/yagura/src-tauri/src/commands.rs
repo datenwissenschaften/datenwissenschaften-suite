@@ -9,6 +9,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use yagura_core::alerts::Shown;
+use yagura_core::names;
 use yagura_core::settings::Settings;
 use yagura_core::view::View;
 
@@ -21,6 +22,8 @@ pub struct Overview {
     settings: Settings,
     /// Every category with its hours, defaults included.
     expected: BTreeMap<String, u32>,
+    /// What each of them is called.
+    labels: BTreeMap<String, String>,
     problem: Option<String>,
     /// The new version that waits: what to say, and whether Yagura can restart into it.
     update: Option<(String, bool)>,
@@ -29,10 +32,12 @@ pub struct Overview {
 #[tauri::command]
 pub fn overview(handle: AppHandle, yagura: State<Yagura>) -> Overview {
     let inner = yagura.lock();
+    let expected = inner.settings.expected();
     Overview {
         view: inner.view(),
         settings: inner.settings.clone(),
-        expected: inner.settings.expected(),
+        labels: expected.keys().map(|key| (key.clone(), names::category(key))).collect(),
+        expected,
         problem: inner.problem.clone(),
         update: suite_updater::waiting(&handle),
     }

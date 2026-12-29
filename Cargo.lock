@@ -5350,6 +5350,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "suite-claude"
+version = "3.7.0"
+dependencies = [
+ "reqwest",
+ "rustls",
+ "serde_json",
+ "suite-i18n",
+]
+
+[[package]]
 name = "suite-i18n"
 version = "3.7.0"
 dependencies = [
@@ -6424,6 +6434,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "suite-claude",
  "suite-i18n",
  "tempfile",
  "tiny_http",
@@ -7666,8 +7677,10 @@ name = "yagura"
 version = "3.7.0"
 dependencies = [
  "chrono",
+ "keyring",
  "serde",
  "serde_json",
+ "suite-claude",
  "suite-i18n",
  "suite-updater",
  "tauri",

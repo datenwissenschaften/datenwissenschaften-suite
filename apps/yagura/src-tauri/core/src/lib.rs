@@ -6,7 +6,10 @@ pub mod alerts;
 pub mod contract;
 pub mod folder;
 pub mod handbook;
+pub mod iso;
+pub mod names;
 pub mod settings;
+pub mod translate;
 pub mod view;
 
 /// The address to open for a link found in evidence: https only, without a user name that could disguise the host.

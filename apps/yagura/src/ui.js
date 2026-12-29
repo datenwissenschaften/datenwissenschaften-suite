@@ -65,7 +65,17 @@ export function table(columns, rows, none = t('No readable evidence, or it lists
     h('tbody', {}, rows.map((row) => h('tr', {}, columns.map(([, cell, cls]) => h('td', { class: cls }, cell(row)))))));
 }
 
-export const collected = [t('Collected'), (r) => age(r.at, r.stale)];
+/** A line of plain text in a card. */
+export const sentence = (text, warn = false) => h('p', { class: `sentence ${warn ? 'warn-text' : ''}` }, text);
+
+/** A calendar day without a time, such as 2027-03-19. */
+export const day = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString(locale('en-IE'), { dateStyle: 'medium', timeZone: 'UTC' });
+
+/** The ISMS's own deadlines have English names in the evidence. */
+const terms = { 'Internal audit': t('Internal audit'), 'Management review': t('Management review'), 'Access and supplier reviews': t('Access and supplier reviews') };
+export const term = (name) => (Object.hasOwn(terms, name) ? terms[name] : name);
+const kinds = { registration: t('Domain registration'), isms: t('ISMS') };
+export const kind = (name) => (Object.hasOwn(kinds, name) ? kinds[name] : name);
 
 export const card = (title, ...content) => h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', {}, title)), content);
 
@@ -86,6 +96,7 @@ const states = {
   current: t('current'), late: t('late'), old: t('old'), 'dated ahead': t('dated ahead'), missing: t('missing'), unreadable: t('unreadable'),
   up: t('up'), down: t('down'), paused: t('paused'), pending: t('pending'), maintenance: t('maintenance'), needed: t('needed'),
   active: t('active'), inactive: t('inactive'), failed: t('failed'), disconnected: t('disconnected'), 'never connected': t('never connected'),
+  'in order': t('in order'), 'to do': t('to do'), 'not proven': t('not proven'),
 };
 
 /** A state word: good ones green, the rest red, unknown ones amber. */

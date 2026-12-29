@@ -1,10 +1,12 @@
 //! Yagura (櫓, watchtower): one tray icon and one window over a folder of security evidence. The decisions live in
 //! `yagura-core`; this crate reads the folder every minute, keeps Yagura's own settings and shows the result.
-//! It never writes to the evidence folder and opens no connection (only `suite-updater` does).
+//! It never writes to the evidence folder. Only two things open a connection: `suite-updater`, and `translator` for the
+//! German of public English texts.
 
 mod commands;
 mod handbook;
 mod state;
+mod translator;
 mod tray;
 mod window;
 

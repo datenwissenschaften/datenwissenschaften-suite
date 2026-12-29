@@ -15,9 +15,12 @@ plain JavaScript in WebView2 (`src/`).
 | ISMS handbook | One PDF, when it was built, and whether a source file is newer or the last build failed |
 | Advisories | New until marked seen |
 
-- **Read only:** Yagura never writes to the evidence folder and holds no credential. It opens no connection; only the
-  suite's updater does. The folder's contract is in
+- **Read only:** Yagura never writes to the evidence folder. The folder's contract is in
   [docs/yagura-implementation-plan.md](../../docs/yagura-implementation-plan.md).
+- **Two connections:** the suite's updater, and on a German Windows Claude Haiku, which translates public advisories and
+  the names of alert rules with the API key Tomo's Saga uses. No host, address or log line is sent.
+- **Only the company:** the settings list the company's hosts, domains, images and backups; nothing else is shown.
+- **ISO statements:** written by fixed rules from the evidence, not by AI. Missing or old evidence is "not proven".
 - **Untrusted files:** at most 2 MB each, strict types, text shown as text, and only https links open (in the
   browser). A broken or half-synced file shows as unreadable and never hides the others.
 - **Never "all fine" by accident:** missing, late, unreadable or misdated evidence needs attention too. A status is
@@ -26,8 +29,8 @@ plain JavaScript in WebView2 (`src/`).
 - **Tray:** left click opens the window, right click has *Quit*. Closing the window hides it. The installer adds a Run
   entry (`--hidden`), the uninstaller removes it. Updates work as Tomo's: a waiting version shows in the tray menu, the
   tooltip and the title bar.
-- **Own files:** `%APPDATA%\com.datenwissenschaften.yagura\`: `settings.json` (folders, scope, intervals), `seen.json`, and
-  `attention.jsonl` (how long each alert waited for *Seen*; it never leaves the PC). A broken file is set aside as
+- **Own files:** `%APPDATA%\com.datenwissenschaften.yagura\`: `settings.json` (folders, scope, intervals), `seen.json`,
+  `german.json` (translations) and `attention.jsonl` (how long each alert waited for *Seen*; it never leaves the PC). A broken file is set aside as
   `.broken` and reported.
 
 Shortcuts: Ctrl+1 to Ctrl+8 for the screens.
@@ -39,7 +42,8 @@ See the [suite README](../../README.md#develop). `make yagura-sample` writes a s
 `cargo test -p yagura-core` runs the Gherkin acceptance suite.
 
 - `src-tauri/core/` (`yagura-core`): `contract` (the files), `folder` (reading), `view` (age, attention, scope),
-  `alerts` (groups, seen), `handbook`, `settings`. Specified in `tests/features/*.feature`;
+  `alerts` (groups, seen), `handbook`, `settings`, `iso` (statements), `names`,
+  `translate`. Specified in `tests/features/*.feature`;
   `examples/sample.rs` makes the synthetic data for the suite and the sample.
 - `src-tauri/src/`: the reading thread and own files (`state`), the tray, the window, the commands, and the PDF's
   address (`handbook`).

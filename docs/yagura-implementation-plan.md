@@ -11,7 +11,10 @@ a small company from JSON files in a synced folder.
 | Topic | Decision |
 | --- | --- |
 | Source | One folder, chosen in the settings (Martin's: the app folder of a Dropbox app). Collectors on the servers write it, Dropbox syncs it, Yagura only reads it. |
-| No network, no secrets | Yagura opens no connection except the suite's updater and holds no credential. What needs the network (certificates, tool checks, advisories, agents) is collected on the servers. |
+| Network and secrets | Yagura opens two connections: the suite's updater, and Claude Haiku for German texts (next row). It stores no credential; the API key is the one Tomo's Saga keeps in the Windows Credential Manager. What needs the network (certificates, tool checks, advisories, agents) is collected on the servers. |
+| German texts | On a German Windows, public advisories (title and a short summary) and the names of alert rules are translated once by Claude Haiku and kept in `german.json` in the config folder. No host, address or log line is sent. A translation with a number the source lacks is dropped; without a key or offline the text stays English. |
+| Only the company | A local list of names (hosts, domains, `*.domain`, images, backups; `address=name` names an address). Every screen, count and warning covers only these; an empty list shows everything. Wazuh alerts count from level 10. |
+| ISO statements | Written by fixed rules in `core/src/iso.rs`, never by AI. Missing or old evidence is "not proven", never "in order". A finding without a fix is no action. |
 | Private data | This repository is public: no host names, addresses, domains, client names or real evidence in code, tests, docs or screenshots. Tests use synthetic files. The in-scope list is a local setting. |
 | Untrusted input | A file is data: size limit, strict types, text rendered as text (never as HTML), links opened only when https. A broken or half-synced file shows as unreadable and never hides the others. |
 | Age | Every figure shows when it was collected. Missing, late or unreadable evidence is a warning, never "all fine". |
@@ -49,11 +52,11 @@ a small company from JSON files in a synced folder.
 
 1. **Overview**: needs attention (late or missing evidence, level 10+ alerts not yet marked seen, critical findings,
    deadlines within 30 days, monitors or tools down, pending security updates or reboots, new advisories).
-2. **Alerts**: grouped by rule and agent with a count and the times, so 20 equal alerts are one line; "Seen" hides a
-   group until a newer alert arrives, "All seen" does so for every new group on screen.
-3. **Servers**: hosts, Mamori, WireGuard, DNS, uptime.
-4. **Findings**: counts by severity, the most affected targets, history per category.
-5. **ISO**: only what is in the certification scope (local setting), with deadlines.
+2. **Alerts**: level 10 and above, grouped by rule and agent with a count and the times, so 20 equal alerts are one line; "Seen" hides a
+   group until a newer alert arrives, "All seen" does so for every new group on screen. Seen groups are folded away.
+3. **Servers**: one sentence each on hosts, protection, availability, services, devices and VPN; the figures on request.
+4. **Findings**: one sentence per scan of the company's targets; systems and history on request.
+5. **ISO**: a short statement per topic with its clause or control, for the certification scope (local setting).
 6. **Advisories**.
 7. **ISMS handbook**: one PDF of all ISMS documents, built on the PC with the Sumi project's house style and shown in
    the window. Its path is a local setting. Yagura shows when it was built and reloads it when the file changes. If a

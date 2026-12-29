@@ -19,7 +19,7 @@ Feature: Age of the evidence
     # Backups are dated by their last success and delivered every hour.
     When "evidence/patching" holds only a report dated 3 days ago, received now
     Then "evidence/patching" is late
-    And attention says "evidence/patching is old"
+    And attention says "Updates: the evidence is old"
 
   Scenario Outline: A Mamori report is written every 6 hours and dated by when it was made
     Given "mamori-status" also has the host "host-b", received <age>
@@ -37,7 +37,7 @@ Feature: Age of the evidence
 
   Scenario: A missing category warns until it is no longer expected
     When "status/calendar.json" is deleted
-    Then attention says "status/calendar is missing"
+    Then attention says "Deadlines: the evidence is missing"
     When "status/calendar" is set to 0 hours in the settings
     Then nothing needs attention
 
@@ -50,4 +50,4 @@ Feature: Age of the evidence
   Scenario: An evidence category that disappears is missed, also after a restart
     Given evidence of the category "backup-files" was read once
     When the category "backup-files" disappears and Yagura restarts
-    Then attention says "evidence/backup-files is missing"
+    Then attention says "Backup: files: the evidence is missing"

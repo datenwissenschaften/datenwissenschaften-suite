@@ -13,6 +13,7 @@ use tempfile::TempDir;
 use yagura_core::alerts::{Reaction, Seen, Shown};
 use yagura_core::folder::Reader;
 use yagura_core::settings::{self, Settings};
+use yagura_core::translate::{self, Translations};
 use yagura_core::view::{self, State, View};
 use yagura_core::{contract, handbook, link};
 
@@ -28,6 +29,7 @@ struct W {
     reader: Reader,
     settings: Settings,
     seen: Seen,
+    german: Translations,
     alerts: Vec<Value>,
     advisories: Vec<Value>,
     before: BTreeMap<PathBuf, Vec<u8>>,
@@ -53,6 +55,7 @@ impl W {
             reader: Reader::default(),
             settings,
             seen: Seen::default(),
+            german: Translations::default(),
             alerts: Vec::new(),
             advisories: Vec::new(),
             before: BTreeMap::new(),
@@ -74,7 +77,7 @@ impl W {
         let snapshot = self.reader.read(self.settings.folder.as_deref());
         self.settings.learn(&snapshot);
         let book = handbook::check(&self.settings);
-        view::view(&snapshot, book, &self.settings, &self.seen, self.now)
+        view::view(&snapshot, book, &self.settings, &self.seen, &self.german, self.now)
     }
 
     fn attention(&mut self) -> Vec<String> {
@@ -613,6 +616,73 @@ fn iso(w: &mut W, what: String, expected: String) {
 fn not_found(w: &mut W, expected: String) {
     let missing: Vec<String> = w.view().scope.into_iter().filter(|s| !s.found).map(|s| s.name).collect();
     assert_eq!(missing, list(&expected));
+}
+
+// Company, statements, translations
+
+#[given(expr = "the company is {string}")]
+#[when(expr = "the company is {string}")]
+fn company(w: &mut W, names: String) {
+    w.settings.company = list(&names);
+}
+
+#[then(expr = "the shown {word} are {string}")]
+fn shown(w: &mut W, what: String, expected: String) {
+    let all = w.view().all;
+    let names: Vec<String> = match what.as_str() {
+        "servers" => all.hosts.into_iter().map(|r| r.data.name).collect(),
+        "monitors" => all.monitors.into_iter().map(|r| r.data.name).collect(),
+        "deadlines" => all.deadlines.into_iter().map(|r| r.data.name).collect(),
+        "targets" => all.affected.into_iter().map(|r| r.data.name).collect(),
+        other => panic!("{other}?"),
+    };
+    assert_eq!(names, list(&expected));
+}
+
+#[given(regex = r#"^the backup "([^"]+)" (succeeded|failed) and its restore test (succeeded|failed|is not recorded)$"#)]
+#[when(regex = r#"^the backup "([^"]+)" (succeeded|failed) and its restore test (succeeded|failed|is not recorded)$"#)]
+fn backup(w: &mut W, name: String, run: String, test: String) {
+    let mut counts = json!({ "last_run_failed": u64::from(run == "failed") });
+    if test != "is not recorded" {
+        counts["restore_test_ok"] = json!(u64::from(test == "succeeded"));
+    }
+    sample::evidence(&w.root(), &format!("backup-{name}"), w.now, counts, json!([]));
+}
+
+#[then(regex = r#"^the ISO statement on "([^"]+)" is (ok|warn|unknown): "(.*)"$"#)]
+fn statement(w: &mut W, reference: String, verdict: String, text: String) {
+    let all = w.view().statements;
+    let s = all.iter().find(|s| s.reference == reference).expect("the statement");
+    assert_eq!((format!("{:?}", s.verdict).to_lowercase(), &s.text), (verdict, &text));
+}
+
+#[when(expr = "the answer for {string} is {string}")]
+fn answer(w: &mut W, english: String, german: String) {
+    let snapshot = w.reader.read(w.settings.folder.as_deref());
+    let asked = w.german.missing(&translate::wanted(&snapshot));
+    let id = asked.iter().position(|t| t.english == english).expect("the text is asked for");
+    w.german.learn(
+        &asked,
+        &json!({ "items": [{ "id": id, "german": german }, { "id": 99, "german": "nobody asked" }] }),
+    );
+}
+
+#[then(expr = "the advisory reads {string}")]
+fn advisory_reads(w: &mut W, title: String) {
+    assert_eq!(w.view().advisories[0].data.advisory.title, title);
+}
+
+#[then(expr = "{int} texts are still to be translated")]
+fn still(w: &mut W, count: usize) {
+    let snapshot = w.reader.read(w.settings.folder.as_deref());
+    assert_eq!(w.german.missing(&translate::wanted(&snapshot)).len(), count);
+}
+
+#[then(expr = "nothing sent for translation holds {string}")]
+fn not_sent(w: &mut W, private: String) {
+    let snapshot = w.reader.read(w.settings.folder.as_deref());
+    let sent = translate::question(&w.german.missing(&translate::wanted(&snapshot)));
+    assert!(sent.contains("Synthetic rule") && !sent.contains(&private), "{sent}");
 }
 
 // Handbook and settings
