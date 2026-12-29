@@ -168,6 +168,7 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 #nav .count { margin-left: auto; font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .grid td, .list, .group, .advisory, pre { user-select: text; overflow-wrap: anywhere; }
 .list-row .detail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list-row span.detail { min-width: 160px; } /* beside a long title it must not shrink to one letter a line */
 .list-row time { margin-left: auto; white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; background: var(--accent); }
 .is-bad .dot { background: var(--error); }
@@ -203,3 +204,6 @@ pre { margin: 2px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--
 .statement-head { display: flex; align-items: baseline; gap: 10px; }
 .statement-head .badge { margin-left: auto; }
 .statement p { margin: 6px 0 0; line-height: 1.55; max-width: 90ch; }
+.why { margin-top: 3px; font-size: 12px; white-space: normal; }
+.is-plain strong + .muted { margin-left: 8px; }
+.proofs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; }

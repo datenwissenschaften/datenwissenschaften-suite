@@ -620,6 +620,16 @@ fn not_found(w: &mut W, expected: String) {
 
 // Company, statements, translations
 
+#[given("these monitors:")]
+fn monitors(w: &mut W, step: &Step) {
+    let rows = step.table.as_ref().expect("a table").rows.clone();
+    let monitor = |r: &Vec<String>| {
+        let domain = Some(&r[1]).filter(|d| !d.is_empty());
+        json!({ "name": r[0], "domain": domain, "status": r[2], "day_percent": 100.0, "month_percent": r[3].parse::<f64>().unwrap() })
+    };
+    w.edit("uptime-monitors", |f| f["monitors"] = rows.iter().map(monitor).collect());
+}
+
 #[given(expr = "the company is {string}")]
 #[when(expr = "the company is {string}")]
 fn company(w: &mut W, names: String) {
@@ -632,6 +642,11 @@ fn shown(w: &mut W, what: String, expected: String) {
     let names: Vec<String> = match what.as_str() {
         "servers" => all.hosts.into_iter().map(|r| r.data.name).collect(),
         "monitors" => all.monitors.into_iter().map(|r| r.data.name).collect(),
+        "checks" => all.checks.into_iter().map(|r| r.data.name).collect(),
+        "addresses" => {
+            let line = |r: view::Row<yagura_core::contract::Monitor>| format!("{} {} {}", r.data.name, r.data.status, r.data.month_percent);
+            all.addresses.into_iter().map(line).collect()
+        }
         "deadlines" => all.deadlines.into_iter().map(|r| r.data.name).collect(),
         "targets" => all.affected.into_iter().map(|r| r.data.name).collect(),
         other => panic!("{other}?"),
@@ -683,6 +698,37 @@ fn not_sent(w: &mut W, private: String) {
     let snapshot = w.reader.read(w.settings.folder.as_deref());
     let sent = translate::question(&w.german.missing(&translate::wanted(&snapshot)));
     assert!(sent.contains("Synthetic rule") && !sent.contains(&private), "{sent}");
+}
+
+#[given(expr = "the evidence for {string} is the folder {string}")]
+fn linked_folder(w: &mut W, name: String, folder: String) {
+    let folder = w.root().join(folder);
+    w.settings.links.insert(name, folder.display().to_string());
+}
+
+#[given(expr = "the evidence for {string} is {string}")]
+fn linked(w: &mut W, name: String, place: String) {
+    w.settings.links.insert(name, place);
+}
+
+#[then(expr = "the evidence for {string} opens {string}")]
+fn opens(w: &mut W, key: String, expected: String) {
+    use yagura_core::proof::{proof, Proof};
+    let below = |p: std::path::PathBuf| p.strip_prefix(w.root()).unwrap().display().to_string().replace('\\', "/");
+    let found = match proof(&w.settings, &key) {
+        Ok(Proof::Url(url)) => url,
+        Ok(Proof::Folder(p)) => format!("folder {}", below(p)),
+        Ok(Proof::File(p)) => format!("file {}", below(p)),
+        Err(_) => "nothing".into(),
+    };
+    assert_eq!(found, expected);
+}
+
+#[then(expr = "the ISO statement on {string} rests on {string}")]
+fn rests_on(w: &mut W, reference: String, expected: String) {
+    let all = w.view().statements;
+    let s = all.iter().find(|s| s.reference == reference).expect("the statement");
+    assert_eq!(s.evidence.iter().map(|e| e.key.clone()).collect::<Vec<_>>(), list(&expected));
 }
 
 // Handbook and settings

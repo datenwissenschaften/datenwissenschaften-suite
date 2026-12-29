@@ -91,6 +91,9 @@ export function details(key, summary, ...content) {
 export const link = (url, text = url) =>
   /^https:\/\//i.test(url) ? h('button', { class: 'link', title: url, onclick: () => attempt(() => api.openLink(url)) }, text) : h('span', {}, text);
 
+/** Shows the evidence in its folder, or the place the settings name. */
+export const proof = (key, text) => h('button', { class: 'link', onclick: () => attempt(() => api.openProof(key)) }, text);
+
 /** The state words Yagura or the collectors' tools use; any other word is shown as the evidence has it. */
 const states = {
   current: t('current'), late: t('late'), old: t('old'), 'dated ahead': t('dated ahead'), missing: t('missing'), unreadable: t('unreadable'),

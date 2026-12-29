@@ -30,6 +30,7 @@ pub fn run() {
             commands::alerts_seen,
             commands::advisories_seen,
             commands::open_link,
+            commands::open_proof,
             commands::update_now,
         ])
         .build(tauri::generate_context!())

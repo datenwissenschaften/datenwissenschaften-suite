@@ -8,6 +8,7 @@ pub mod folder;
 pub mod handbook;
 pub mod iso;
 pub mod names;
+pub mod proof;
 pub mod settings;
 pub mod translate;
 pub mod view;

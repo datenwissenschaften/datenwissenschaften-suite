@@ -10,6 +10,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use yagura_core::alerts::Shown;
 use yagura_core::names;
+use yagura_core::proof::{proof, Proof};
 use yagura_core::settings::Settings;
 use yagura_core::view::View;
 
@@ -106,6 +107,19 @@ pub async fn advisories_seen(handle: AppHandle, yagura: State<'_, Yagura>, keys:
 #[tauri::command]
 pub fn open_link(handle: AppHandle, url: String) -> Res<()> {
     handle.opener().open_url(yagura_core::link(&url)?, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Shows the evidence behind a deadline or an ISO statement.
+#[tauri::command]
+pub fn open_proof(handle: AppHandle, yagura: State<Yagura>, key: String) -> Res<()> {
+    let settings = yagura.lock().settings.clone();
+    let opener = handle.opener();
+    match proof(&settings, &key)? {
+        Proof::Url(url) => opener.open_url(url, None::<&str>),
+        Proof::Folder(folder) => opener.open_path(folder.display().to_string(), None::<&str>),
+        Proof::File(file) => opener.reveal_item_in_dir(file),
+    }
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

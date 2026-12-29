@@ -24,12 +24,29 @@ pub struct Statement {
     pub reference: String,
     pub verdict: Verdict,
     pub text: String,
+    /// What it rests on.
+    pub evidence: Vec<Proven>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Proven {
+    /// For `proof::proof`.
+    pub key: String,
+    pub label: String,
+}
+
+fn category(key: &str) -> Proven {
+    Proven {
+        key: key.into(),
+        label: names::category(key),
+    }
 }
 
 /// Collects the sentences of one statement; the worst verdict counts.
 struct Draft {
     verdict: Verdict,
     text: Vec<String>,
+    evidence: Vec<Proven>,
 }
 
 impl Draft {
@@ -37,6 +54,7 @@ impl Draft {
         Self {
             verdict: Verdict::Ok,
             text: Vec::new(),
+            evidence: Vec::new(),
         }
     }
 
@@ -45,6 +63,13 @@ impl Draft {
             self.verdict = Verdict::Warn;
         }
         self.text.push(text);
+    }
+
+    /// Names each piece of evidence once.
+    fn rests_on(&mut self, proven: Proven) {
+        if !self.evidence.iter().any(|e| e.key == proven.key) {
+            self.evidence.push(proven);
+        }
     }
 
     fn finish(mut self, title: String, reference: String, stale: bool) -> Statement {
@@ -60,6 +85,7 @@ impl Draft {
             reference,
             verdict: self.verdict,
             text: self.text.join(" "),
+            evidence: self.evidence,
         }
     }
 }
@@ -96,6 +122,7 @@ fn covered(scope: &[Scoped]) -> Statement {
 fn monitoring(s: &Sections, alerts_current: bool) -> Statement {
     let mut d = Draft::new();
     if !s.agents.is_empty() {
+        d.rests_on(category("status/wazuh-agents"));
         let names = |active: bool| {
             let found = s.agents.iter().filter(|r| (r.data.status == "active") == active);
             found.map(|r| r.data.name.as_str()).collect::<Vec<_>>().join(", ")
@@ -108,6 +135,7 @@ fn monitoring(s: &Sections, alerts_current: bool) -> Statement {
             d.say(false, tr!("Not connected at the last check: {names}.", names = off));
         }
         if alerts_current {
+            d.rests_on(category("status/wazuh-alerts"));
             let open = s.alerts.iter().filter(|g| g.new > 0).count();
             let text = tr!(
                 "Kinds of alerts from level 10 in the last 7 days: {count}, not reviewed yet: {open}.",
@@ -124,6 +152,7 @@ fn monitoring(s: &Sections, alerts_current: bool) -> Statement {
 fn weaknesses(s: &Sections) -> Statement {
     let mut d = Draft::new();
     for r in &s.affected {
+        d.rests_on(category(&format!("evidence/{}", r.data.category)));
         let count = |name: &str| r.data.counts.get(name).copied();
         let (critical, high) = (count("critical").unwrap_or(0), count("high").unwrap_or(0));
         let text = tr!(
@@ -149,6 +178,7 @@ fn backups(s: &Sections) -> Statement {
     let mut stale = false;
     for r in s.findings.iter().filter(|r| r.data.category.starts_with("backup-")) {
         stale |= r.stale;
+        d.rests_on(category(&format!("evidence/{}", r.data.category)));
         let flag = |counts: &Counts, name: &str| counts.get(name).copied();
         let name = names::category(&format!("evidence/{}", r.data.category));
         let date = names::date(r.data.date);
@@ -169,6 +199,7 @@ fn backups(s: &Sections) -> Statement {
 fn availability(s: &Sections) -> Statement {
     let mut d = Draft::new();
     for r in &s.monitors {
+        d.rests_on(category("status/uptime-monitors"));
         let name = r.data.domain.as_deref().unwrap_or(&r.data.name);
         let month = names::percent(r.data.month_percent);
         if r.data.status == "up" {
@@ -187,6 +218,7 @@ fn encryption(s: &Sections) -> Statement {
     let mut d = Draft::new();
     let certificates = || s.deadlines.iter().filter(|r| r.data.kind == "certificate");
     for r in certificates() {
+        d.rests_on(category("status/calendar"));
         match (r.data.date, &r.data.error) {
             (Some(date), None) if date < r.at.date_naive() => d.say(
                 false,
@@ -208,6 +240,10 @@ fn reviews(s: &Sections) -> Statement {
     let own = || s.deadlines.iter().filter(|r| r.data.kind == "isms");
     for r in own() {
         let name = names::deadline(&r.data.name);
+        d.rests_on(Proven {
+            key: r.data.name.clone(),
+            label: name.clone(),
+        });
         match r.data.date {
             Some(date) if date < r.at.date_naive() => d.say(false, tr!("{name}: overdue since {date}.", name = name, date = names::date(date))),
             Some(date) => d.say(true, tr!("{name}: due by {date}.", name = name, date = names::date(date))),
@@ -221,6 +257,10 @@ fn reviews(s: &Sections) -> Statement {
 fn documents(handbook: Option<&Handbook>) -> Statement {
     let mut d = Draft::new();
     if let Some(book) = handbook {
+        d.rests_on(Proven {
+            key: "handbook".into(),
+            label: tr!("ISMS handbook"),
+        });
         if book.error.is_some() || book.build_error.is_some() || book.sources_error.is_some() {
             d.say(false, tr!("The ISMS handbook needs a look."));
         } else if let Some(at) = book.built_at {
