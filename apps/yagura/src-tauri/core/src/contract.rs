@@ -119,23 +119,7 @@ pub struct Mamori {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Wazuh {
-    pub since: String,
-    pub total: u64,
-    #[serde(default)]
-    pub events: u64,
-    pub by_agent: Counts,
-    pub rules: Vec<Rule>,
     pub alerts: Vec<Alert>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Rule {
-    pub id: String,
-    pub description: String,
-    pub level: u64,
-    pub count: u64,
-    #[serde(default)]
-    pub agents: Counts,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

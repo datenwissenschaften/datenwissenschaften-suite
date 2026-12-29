@@ -20,6 +20,11 @@ pub fn follow_windows(app: &str) {
     }
 }
 
+/// Whether the texts are German.
+pub fn is_german() -> bool {
+    TEXTS.get().is_some()
+}
+
 fn texts(app: &str) -> Texts {
     let mut all: Texts = serde_json::from_str(SHARED).expect("shared/de.json");
     all.extend(serde_json::from_str::<Texts>(app).expect("de.json"));

@@ -8,7 +8,7 @@ Feature: Reading the evidence folder
   Scenario Outline: A bad file is unreadable, the others still show
     When "status/dns.json" <problem>
     Then "status/dns" is unreadable: "<message>"
-    And attention says "status/dns can't be read"
+    And attention says "Name resolution (DNS): the evidence can't be read"
     And 2 hosts are shown
 
     Examples:
@@ -22,7 +22,7 @@ Feature: Reading the evidence folder
 
   Scenario: A bad old day doesn't hide the newest evidence of its category
     When "evidence/trivy/2026-01-05.json" is only half written
-    Then attention says "evidence/trivy can't be read"
+    Then attention says "Container images (Trivy): the evidence can't be read"
     And the findings list "trivy" with 0 critical
 
   Scenario: Unknown fields, categories and files are ignored, and nothing in the folder changes

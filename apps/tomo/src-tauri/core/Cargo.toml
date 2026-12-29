@@ -9,6 +9,7 @@ description = "Tomo's decisions (Shizuka, Kanade, Ichi, Saga, Fumi), free of any
 
 [dependencies]
 suite-i18n = { path = "../../../../crates/i18n" }
+suite-claude = { path = "../../../../crates/claude" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 lopdf = { version = "0.48", default-features = false }

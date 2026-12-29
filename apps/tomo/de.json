@@ -8,7 +8,6 @@
   "Switch on": "Einschalten",
   "Switch off": "Ausschalten",
   "Ctrl+Alt+{key}": "Strg+Alt+{key}",
-
   "Quiet": "Leise",
   "Balanced": "Ausgeglichen",
   "Performance": "Leistung",
@@ -29,7 +28,6 @@
   "music on speakers": "Musik über Lautsprecher",
   "silent": "Stille",
   "{tier} with {app} ({audio}). How is it?": "{tier} bei {app} ({audio}). Wie ist es?",
-
   "Current": "Aktiv",
   "Switch": "Wechseln",
   "Not connected": "Nicht verbunden",
@@ -39,11 +37,9 @@
   "on": "an",
   "Mute": "Stummschalten",
   "Unmute": "Stummschaltung aufheben",
-
   ", maximized": ", maximiert",
   "No rules": "Keine Regeln",
   " (primary)": " (Hauptbildschirm)",
-
   "{files} PDFs": "{files} PDFs",
   "Not indexed yet": "Noch nicht indexiert",
   "updated {time}": "aktualisiert {time}",
@@ -68,7 +64,6 @@
   "Only snippets of the best hits go to Claude, never whole files.": "An Claude gehen nur Ausschnitte der besten Treffer, nie ganze Dateien.",
   "Save key": "Schlüssel speichern",
   "Forget key": "Schlüssel löschen",
-
   "running now": "läuft gerade",
   "Last run {time}": "Zuletzt {time}",
   "Not run yet": "Noch nicht gelaufen",
@@ -98,7 +93,6 @@
   "Load from Vaultwarden": "Aus Vaultwarden laden",
   "Forget logins": "Zugangsdaten löschen",
   "No mail text goes to an AI.": "Kein Mailtext geht an eine KI.",
-
   "{count} kept, {pinned} pinned": "{count} gespeichert, {pinned} angeheftet",
   "Open Hako": "Hako öffnen",
   "Clear history": "Verlauf löschen",
@@ -110,7 +104,6 @@
   "Never keep clips from these apps (exe names, one per line)": "Clips aus diesen Apps nie speichern (exe-Namen, einer pro Zeile)",
   "Passwords an app marks as private are never kept. Nothing leaves this PC.": "Passwörter, die eine App als privat markiert, werden nie gespeichert. Nichts verlässt diesen PC.",
   "Save": "Speichern",
-
   "Search clips": "Clips durchsuchen",
   "Type to search…": "Tippen zum Suchen…",
   "← → choose · Enter paste · Ctrl+P pin · Del delete · Esc close": "← → wählen · Enter einfügen · Strg+P anheften · Entf löschen · Esc schließen",
@@ -131,7 +124,6 @@
   "{count} clips": "{count} Clips",
   "Nothing matches.": "Keine Treffer.",
   "Nothing copied yet. Copy something and press Ctrl+Alt+V.": "Noch nichts kopiert. Kopiere etwas und drücke Strg+Alt+V.",
-
   "New search": "Neue Suche",
   "New search (Ctrl+N)": "Neue Suche (Strg+N)",
   "Hide (Esc)": "Ausblenden (Esc)",
@@ -165,7 +157,6 @@
   "meaning: off (model failed, words only)": "Bedeutung: aus (Modellfehler, nur Wortsuche)",
   "meaning: {done} of {total} PDFs": "Bedeutung: {done} von {total} PDFs",
   "Index not built yet": "Index noch nicht erstellt",
-
   "Open Tomo": "Tomo öffnen",
   "Saga (PDF search)\tCtrl+Alt+F": "Saga (PDF-Suche)\tStrg+Alt+F",
   "Sort mail now": "Mails jetzt sortieren",
@@ -185,7 +176,6 @@
   " · fan {n} rpm": " · Lüfter {n} U/min",
   "other output": "andere Ausgabe",
   "Kanade: {output} · microphone {state}": "Kanade: {output} · Mikrofon {state}",
-
   "Ctrl": "Strg",
   "{key} is already used by another program": "{key} wird schon von einem anderen Programm verwendet",
   "None of the outputs is connected: {outputs}": "Keine der Ausgaben ist verbunden: {outputs}",
@@ -199,7 +189,6 @@
   "Fumi stopped": "Fumi angehalten",
   "Sent 1 invoice to Xolo.": "1 Rechnung an Xolo gesendet.",
   "Sent {count} invoices to Xolo.": "{count} Rechnungen an Xolo gesendet.",
-
   "Shizuka is off in Tomo": "Shizuka ist in Tomo ausgeschaltet",
   "Kanade is off in Tomo": "Kanade ist in Tomo ausgeschaltet",
   "Tomo settings: {error}": "Tomo-Einstellungen: {error}",
@@ -210,7 +199,6 @@
   "That clip is gone.": "Diesen Clip gibt es nicht mehr.",
   "the clipboard stayed busy": "die Zwischenablage blieb belegt",
   "no memory for the clipboard": "kein Speicher für die Zwischenablage",
-
   "Fumi runs at most every minute.": "Fumi läuft höchstens einmal pro Minute.",
   "No rules yet: Fumi needs {file} (see the Tomo README, section Fumi).": "Noch keine Regeln: Fumi braucht {file} (siehe Tomo-README, Abschnitt Fumi).",
   "Fumi rules: {error}": "Fumi-Regeln: {error}",
@@ -254,7 +242,6 @@
   "Sent “{subject}” from {sender} ({date}) to Xolo but could not mark it in {mailbox}: {error}. Fumi stopped; the sent-log keeps it from going twice.": "„{subject}“ von {sender} ({date}) ging an Xolo, konnte aber in {mailbox} nicht markiert werden: {error}. Fumi wurde angehalten; das Sendeprotokoll verhindert, dass sie doppelt gesendet wird.",
   "Fumi sent-log {file}: {error}": "Fumi-Sendeprotokoll {file}: {error}",
   "Fumi sent-log: {error}": "Fumi-Sendeprotokoll: {error}",
-
   "That does not look like an Anthropic API key (sk-ant-…).": "Das sieht nicht nach einem Anthropic-API-Schlüssel aus (sk-ant-…).",
   "Saga's folder {folder} does not exist.": "Sagas Ordner {folder} gibt es nicht.",
   "Claude is not set up: add the API key in Tomo → Saga.": "Claude ist nicht eingerichtet: Trag den API-Schlüssel in Tomo → Saga → Einstellungen ein.",
@@ -274,21 +261,6 @@
   "{file} failed its checksum, so it was not used": "Die Prüfsumme von {file} stimmt nicht, die Datei wurde nicht verwendet",
   "Embedding: {error}": "Embedding: {error}",
   "Embedding: no vector": "Embedding: kein Vektor",
-  "Claude did not answer in time": "Claude hat nicht rechtzeitig geantwortet",
-  "No connection to Claude": "Keine Verbindung zu Claude",
-  "Claude refused the API key (Tomo → Saga → API key)": "Claude hat den API-Schlüssel abgelehnt (Tomo → Saga → Einstellungen)",
-  "Claude is busy (rate limit), try again in a minute": "Claude ist ausgelastet (Anfragelimit), versuch es in einer Minute noch einmal",
-  "Claude is unavailable right now": "Claude ist gerade nicht erreichbar",
-  "Claude rejected the request ({status}): {error}": "Claude hat die Anfrage abgelehnt ({status}): {error}",
-  "Claude sent an unreadable reply": "Claude hat eine unlesbare Antwort gesendet",
-  "Claude declined this request": "Claude hat diese Anfrage abgelehnt",
-  "Claude's reply was cut off": "Claudes Antwort wurde abgeschnitten",
-  "Claude sent no text": "Claude hat keinen Text gesendet",
-  "Claude's reply was not the expected JSON": "Claudes Antwort war nicht das erwartete JSON",
-  "The connection to Claude broke off": "Die Verbindung zu Claude ist abgebrochen",
-  "Claude stopped: {error}": "Claude hat abgebrochen: {error}",
-  "Claude declined to answer this question": "Claude wollte diese Frage nicht beantworten",
-  "Claude's answer was cut off": "Claudes Antwort wurde abgeschnitten",
   "Claude's search plan was incomplete": "Claudes Suchplan war unvollständig",
   "Claude's ranking was incomplete": "Claudes Rangfolge war unvollständig"
 }
