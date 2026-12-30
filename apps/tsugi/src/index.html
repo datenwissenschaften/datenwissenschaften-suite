@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tsugi</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="titlebar" data-tauri-drag-region>
+        <img class="tb-logo" src="icon.png" alt="" data-tauri-drag-region />
+        <div class="tb-title" data-tauri-drag-region>Tsugi</div>
+        <div class="tb-actions">
+          <button id="btn-update" class="btn" hidden></button>
+          <button id="btn-folder" class="btn quiet" hidden></button>
+        </div>
+        <div class="caption">
+          <button id="win-min" class="cap-btn" title="Minimize" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+          <button id="win-max" class="cap-btn" title="Maximize" tabindex="-1"><svg class="when-normal" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg><svg class="when-max" viewBox="0 0 10 10"><path d="M2.5 2.5V0.5h7v7h-2"/><rect x="0.5" y="2.5" width="7" height="7"/></svg></button>
+          <button id="win-close" class="cap-btn cap-close" title="Close" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+        </div>
+      </header>
+      <form id="quick" hidden>
+        <input id="quick-title" placeholder="New todo (N)" aria-label="New todo" autocomplete="off" />
+        <select id="quick-who" aria-label="Who"></select>
+        <select id="quick-area" aria-label="Area"></select>
+        <button class="btn primary">Add</button>
+      </form>
+      <p id="problem" role="alert" hidden></p>
+      <div id="workspace">
+        <main id="board"></main>
+        <aside id="editor" aria-label="Todo" hidden></aside>
+      </div>
+    </div>
+    <dialog id="full"></dialog>
+    <div id="toasts" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

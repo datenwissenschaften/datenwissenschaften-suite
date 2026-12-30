@@ -23,7 +23,7 @@ const common = files('crates', /\.rs$/).filter((path) => !/i18n/.test(path)).fla
 const usedAnywhere = new Set(common);
 const problems = common.filter((text) => !(text in shared)).map((text) => `shared/de.json misses: ${text}`);
 
-for (const app of ['kami', 'sumi', 'toki', 'tomo', 'yagura']) {
+for (const app of ['kami', 'sumi', 'toki', 'tomo', 'tsugi', 'yagura']) {
   const de = JSON.parse(read(`apps/${app}/de.json`));
   const code = [...files(`apps/${app}/src`, /\.js$/).flatMap(inScript), ...files(`apps/${app}/src-tauri`, /\.rs$/).flatMap(inRust)];
   const pages = files(`apps/${app}/src`, /\.html$/).map(read).join('\n');
