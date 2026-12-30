@@ -1,10 +1,11 @@
 //! The Gherkin suite of `tests/features`, on real files in a temporary folder.
 
-use chrono::NaiveDate;
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cucumber::{given, then, when, World};
 use std::path::PathBuf;
 use tempfile::TempDir;
 use tsugi_core::board::{self, Board, Card, Refused};
+use tsugi_core::servers::{self, Seen};
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Area, Column, Todo, Who};
 use tsugi_core::{draft, flow};
@@ -30,6 +31,10 @@ struct W {
     settings: Settings,
     /// What Flow Launcher got.
     answer: serde_json::Value,
+    now: DateTime<Utc>,
+    /// The log server's answers: failures, successes, when each server was heard.
+    logs: [Vec<serde_json::Value>; 3],
+    checked: Result<(), String>,
 }
 
 fn column(name: &str) -> Column {
@@ -59,6 +64,9 @@ impl W {
             before: Vec::new(),
             title: String::new(),
             result: Ok(()),
+            now: DateTime::UNIX_EPOCH,
+            logs: Default::default(),
+            checked: Ok(()),
         }
     }
 
@@ -432,4 +440,143 @@ fn nothing_outside(w: &mut W) {
 #[then("nothing is shown as broken")]
 fn none_broken(w: &mut W) {
     assert_eq!(w.board.as_ref().unwrap().broken, []);
+}
+
+// ---------- Servers ----------
+
+impl W {
+    /// `HH:MM` on the day of `now`.
+    fn at(&self, time: &str) -> DateTime<Utc> {
+        self.now
+            .date_naive()
+            .and_time(chrono::NaiveTime::parse_from_str(time, "%H:%M").unwrap())
+            .and_utc()
+    }
+
+    fn problem(&self, key: &str) -> Vec<Card> {
+        let cards = Board::read(&self.folder()).unwrap().cards;
+        cards.into_iter().filter(|c| c.todo.other.get("problem").is_some_and(|p| p == key)).collect()
+    }
+}
+
+#[given(regex = r"^it is (\S+) and srv1 and srv2 send logs$")]
+fn clock(w: &mut W, time: String) {
+    w.now = w.today.and_hms_opt(0, 0, 0).unwrap().and_utc();
+    w.now = w.at(&time);
+    heard(w, "srv1".into(), time.clone());
+    heard(w, "srv2".into(), time);
+}
+
+#[given(regex = r"^(\S+) was last heard at (\S+)$")]
+fn heard(w: &mut W, server: String, time: String) {
+    let row = serde_json::json!({ "_HOSTNAME": server, "last": w.at(&time) });
+    w.logs[2].retain(|r| r["_HOSTNAME"] != row["_HOSTNAME"]);
+    w.logs[2].push(row);
+}
+
+#[given(regex = r"^(\S+) on (\S+) failed (\d+) times at (\S+)$")]
+#[when(regex = r"^(\S+) on (\S+) failed (\d+) times at (\S+)$")]
+fn failed(w: &mut W, unit: String, server: String, times: u32, at: String) {
+    let hour = w.at(&format!("{}:00", &at[..2]));
+    // Counts are text in VictoriaLogs' answers.
+    w.logs[0].push(serde_json::json!({ "_time": hour, "_HOSTNAME": server, "unit": unit, "n": times.to_string(), "last": w.at(&at) }));
+}
+
+#[given(regex = r#"^"(.+)" on srv1 failed (\d+) times$"#)]
+fn odd(w: &mut W, unit: String, times: u32) {
+    failed(w, unit, "srv1".into(), times, "13:10".into());
+}
+
+#[given(regex = r"^(\S+) on (\S+) last worked at (\S+)$")]
+#[when(regex = r"^(\S+) on (\S+) last worked at (\S+)$")]
+fn worked(w: &mut W, unit: String, server: String, at: String) {
+    w.logs[1].push(serde_json::json!({ "_HOSTNAME": server, "unit": unit, "last": w.at(&at) }));
+}
+
+#[given(regex = r#"^the server "(.+)" is called "(.+)"$"#)]
+fn called(w: &mut W, host: String, name: String) {
+    w.settings.servers.names.insert(host, name);
+}
+
+#[given(regex = r"^the servers are checked( in between)?$")]
+#[when(regex = r"^the servers are checked( in between)?$")]
+fn check_servers(w: &mut W, between: String) {
+    let lines = |rows: &Vec<serde_json::Value>| rows.iter().map(|r| format!("{r}\n")).collect::<String>();
+    let answers: Vec<String> = w.logs.iter().map(lines).collect();
+    let seen = Seen::read(&answers, &w.settings.servers.names).unwrap();
+    w.checked = servers::apply(&w.folder(), &seen, w.today, w.now, between.is_empty());
+}
+
+#[when(regex = r"^a day and (\d+) hours pass$")]
+fn pass(w: &mut W, hours: i64) {
+    w.now += Duration::hours(24 + hours);
+    w.today = w.now.date_naive();
+    for server in ["srv1", "srv2"] {
+        heard(w, server.into(), w.now.format("%H:%M").to_string());
+    }
+}
+
+#[given(regex = r#"^the todo's file gets the line "(.+)"$"#)]
+fn gets_line(w: &mut W, line: String) {
+    let id = Board::read(&w.folder()).unwrap().cards[0].id.clone();
+    let file = w.folder().join(format!("{id}.md"));
+    let text = std::fs::read_to_string(&file).unwrap().replacen("title:", &format!("{line}\ntitle:"), 1);
+    std::fs::write(file, text).unwrap();
+}
+
+/// Finished at 14:00 of that day, after the failure at 13:10.
+#[given(regex = r"^the todo is done (\d+) days ago$")]
+fn done_ago(w: &mut W, days: u64) {
+    let card = Board::read(&w.folder()).unwrap().cards[0].clone();
+    let day = w.today - chrono::Days::new(days);
+    let todo = Todo {
+        column: Column::Done,
+        done: Some(day),
+        ..card.todo
+    };
+    board::save(&w.folder(), &card.id, &card.rev, todo, w.today).unwrap();
+    let file = std::fs::File::options().write(true).open(w.folder().join(format!("{}.md", card.id))).unwrap();
+    file.set_modified(day.and_hms_opt(14, 0, 0).unwrap().and_utc().into()).unwrap();
+}
+
+#[given(regex = r#"^I reject the todo for "(.+)"$"#)]
+fn reject_problem(w: &mut W, key: String) {
+    let card = w.problem(&key).remove(0);
+    let todo = Todo {
+        column: Column::Done,
+        rejected: Some("yes".into()),
+        ..card.todo
+    };
+    board::save(&w.folder(), &card.id, &card.rev, todo, w.today).unwrap();
+}
+
+#[then(regex = r#"^there is one todo for "(.+)"$"#)]
+fn one_problem(w: &mut W, key: String) {
+    assert_eq!(w.checked, Ok(()));
+    assert_eq!(Board::read(&w.folder()).unwrap().cards.len(), 1);
+    w.file = format!("{}.md", w.problem(&key)[0].id);
+}
+
+#[then(regex = r"^(the check fails and )?there are (\d+) todos$")]
+fn todos(w: &mut W, fails: String, count: usize) {
+    assert_eq!(w.checked.is_err(), !fails.is_empty(), "{:?}", w.checked);
+    assert_eq!(Board::read(&w.folder()).unwrap().cards.len(), count);
+}
+
+#[then(regex = r#"^the todo for "(.+)" is in (\w+)$"#)]
+fn problem_in(w: &mut W, key: String, name: String) {
+    let cards = w.problem(&key);
+    assert_eq!((cards.len(), cards[0].todo.column), (1, column(&name)));
+}
+
+#[then(regex = r"^the newest is in (\w+)$")]
+fn newest(w: &mut W, name: String) {
+    let cards = Board::read(&w.folder()).unwrap().cards;
+    assert_eq!(cards.iter().filter(|c| c.todo.column == column(&name)).count(), 1);
+}
+
+#[then(regex = r"^a check at (\S+) after one at (\S+) is (due|not due)$")]
+fn is_due(_: &mut W, now: String, last: String, due: String) {
+    let time = |t: String| format!("{t}:00").parse().unwrap();
+    assert_eq!(servers::due(Some(time(last)), time(now)), due == "due");
 }

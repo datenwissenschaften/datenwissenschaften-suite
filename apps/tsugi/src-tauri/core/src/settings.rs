@@ -1,5 +1,6 @@
 //! Tsugi's settings, in the app's config folder.
 
+use crate::servers::Servers;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use suite_i18n::tr;
@@ -11,6 +12,7 @@ pub struct Settings {
     pub folder: Option<PathBuf>,
     /// Names of clients. What mentions one never goes to Claude.
     pub clients: Vec<String>,
+    pub servers: Servers,
 }
 
 impl Settings {

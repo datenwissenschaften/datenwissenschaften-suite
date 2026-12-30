@@ -5,7 +5,7 @@ import './styles.css';
 import { api } from './bridge.js';
 import * as editor from './editor.js';
 import { t, translatePage } from './i18n.js';
-import { areas, columns, day, h, options, source, toast, whos } from './ui.js';
+import { areas, columns, day, h, moment, options, source, toast, whos } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const order = Object.keys(columns);
@@ -34,7 +34,9 @@ function draw() {
   $('btn-update').hidden = !update;
   if (update) $('btn-update').textContent = update[1] ? t('Restart to update to {version}', { version: update[0] }) : t('Quit to update to {version}', { version: update[0] });
   $('btn-settings').hidden = !folder;
-  $('btn-settings').textContent = t('Settings');
+  const failing = data.servers[2].error;
+  $('btn-settings').textContent = failing ? `⚠ ${t('Settings')}` : t('Settings');
+  $('btn-settings').title = failing ? t('Servers: {problem}', { problem: failing }) : '';
   $('quick').hidden = !board;
   $('problem').hidden = !problem;
   $('problem').textContent = problem ?? '';
@@ -88,6 +90,7 @@ function card(c) {
       h('span', {}, areas[todo.area]),
       source(todo.source) && h('span', {}, source(todo.source)),
       todo.due && todo.column !== 'done' && h('span', { class: late ? 'is-late' : '' }, t('due {day}', { day: day(todo.due) })),
+      todo.count && todo.column !== 'done' && h('span', {}, t('failed {count}×, last {time}', { count: todo.count, time: moment(todo.last) })),
       waits && todo.waiting_for && h('span', {}, t('for {whom}', { whom: todo.waiting_for })),
       waits && todo.from && h('span', {}, t('until {day}', { day: day(todo.from) })),
       todo.rejected && h('span', {}, t('rejected'))),
@@ -164,9 +167,16 @@ function settings() {
   const dialog = $('settings');
   const clients = h('textarea', { rows: 6 });
   clients.value = data.clients.join('\n');
+  const [address, login, checks] = data.servers;
+  const url = h('input', { type: 'url', placeholder: 'https://', value: address });
+  const user = h('input', { value: login ?? '', autocomplete: 'off' });
+  const password = h('input', { type: 'password', placeholder: login ? t('stored') : '', autocomplete: 'off' });
+  const checked = checks.error ? t('The last check failed: {problem}', { problem: checks.error }) : checks.at && t('Last checked {time}', { time: moment(checks.at) });
   const done = async (e) => {
     e.preventDefault();
     try {
+      const wanted = [url.value.trim(), user.value.trim()];
+      if (wanted[0] !== address || wanted[1] !== (login ?? '') || password.value) await api.setServers(...wanted, password.value);
       await api.setClients(clients.value.split('\n'));
       dialog.close();
       await reload();
@@ -181,6 +191,11 @@ function settings() {
       h('button', { class: 'btn', type: 'button', onclick: () => (dialog.close(), pick()) }, t('Choose another folder')),
       h('label', {}, h('span', {}, t('Clients, one per line')), clients),
       h('p', { class: 'hint' }, t('Claude words the quick notes from Flow Launcher. A note that names one of these clients is never sent.')),
+      h('h4', {}, t('Servers')),
+      h('p', { class: 'hint' }, t('Twice a day, services that keep failing become todos for Claude; a silent server does at once. Only names, counts and times are read.')),
+      h('label', {}, h('span', {}, t('Log server')), url),
+      h('div', { class: 'row' }, h('label', {}, h('span', {}, t('User')), user), h('label', {}, h('span', {}, t('Password')), password)),
+      checked && h('p', { class: `hint ${checks.error ? 'is-late' : ''}` }, checked),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary' }, t('Save')),
         h('button', { class: 'btn', type: 'button', onclick: () => dialog.close() }, t('Cancel')))));

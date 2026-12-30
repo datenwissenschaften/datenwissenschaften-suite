@@ -30,6 +30,9 @@ export const source = (name) => (Object.hasOwn(sources, name) ? sources[name] : 
 
 export const options = (names, chosen) => Object.entries(names).map(([value, text]) => h('option', { value, selected: value === chosen }, text));
 
+/** A moment such as 30 Dec, 13:20. */
+export const moment = (at) => new Date(at).toLocaleString(locale('en-IE'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
 /** A calendar day such as 2027-03-19, short, with the year only when it is another one. */
 export const day = (date) => {
   const at = new Date(`${date}T00:00:00Z`);
