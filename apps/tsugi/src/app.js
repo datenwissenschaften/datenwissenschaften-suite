@@ -111,7 +111,7 @@ function card(c) {
 const focus = (id) => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus();
 
 async function open(c) {
-  if (await editor.close()) editor.edit(find(c.id) ?? c);
+  if (editor.openId() !== c.id && (await editor.close(true))) editor.edit(find(c.id) ?? c);
 }
 
 /** True when it was saved. */
@@ -257,6 +257,8 @@ function start() {
   dark.addEventListener('change', theme);
   theme();
   document.addEventListener('keydown', keys);
+  // The panel covers the last columns; a click beside the cards puts it away.
+  $('board').addEventListener('click', (e) => e.target.closest('.card') || editor.close());
   editor.onSaved(async (id) => {
     await reload();
     focus(id);

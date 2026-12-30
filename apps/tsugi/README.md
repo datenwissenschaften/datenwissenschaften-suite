@@ -42,7 +42,7 @@ Notes in Markdown.
 - `approval: needed` marks work that deletes, publishes, pays, sends or changes a server. Claude waits for *Allow*.
 - `log.jsonl` gets one line per change: when, who (`me`, `file` or `tsugi`), which todo and what.
 
-Keys: N new todo, arrows to move between cards, Ctrl+←/→ to move a card, Enter to open, Esc to save and close.
+Keys: N new todo, arrows to move between cards, Ctrl+←/→ to move a card, Enter to open, Esc or a click beside the cards to save and close.
 
 ## Quick notes
 
