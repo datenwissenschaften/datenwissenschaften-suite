@@ -8,7 +8,8 @@ A todo board that one person and a Claude Code session keep together. Todos come
 | -------- | --------------------------------- | ------------------------------------------------------------ |
 | Eingang  | captured or proposed, not decided | proposals show ✓ and ✗                                       |
 | Bereit   | decided, can start                | has a next action as a verb phrase                           |
-| Heute    | being done today                  | at most 3 of the person's; Claude's own work does not count  |
+| Heute    | planned for today                 | at most 3 of the person's; Claude's own work does not count  |
+| In Bearbeitung | someone works on it now     | keeps its place in Heute                                     |
 | Wartet   | on someone, or on a date          | needs `waiting_for` or `from`; returns to Bereit on its date |
 | Erledigt | done or rejected                  | shows the last 7 days                                        |
 
