@@ -40,12 +40,13 @@ export async function save(card, mine) {
   }
 }
 
-/** Saves when something was changed. False when that was refused; the panel then stays. */
-export async function close() {
+/** Saves when something was changed. False when that was refused; the panel then stays, as it does for `next`. */
+export async function close(next = false) {
   if (!open) return true;
   const { card } = open;
   const todo = values();
-  if (!same(todo, card.todo)) {
+  const changed = !same(todo, card.todo);
+  if (changed) {
     try {
       await save(card, todo);
     } catch (refused) {
@@ -53,7 +54,8 @@ export async function close() {
       return false;
     }
   }
-  if (open?.card === card) discard();
+  if (next && !changed) return true;
+  if (!next && open?.card === card) discard();
   await saved(card.id);
   return true;
 }

@@ -111,7 +111,7 @@ function card(c) {
 const focus = (id) => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus();
 
 async function open(c) {
-  if (await editor.close()) editor.edit(find(c.id) ?? c);
+  if (editor.openId() !== c.id && (await editor.close(true))) editor.edit(find(c.id) ?? c);
 }
 
 /** True when it was saved. */

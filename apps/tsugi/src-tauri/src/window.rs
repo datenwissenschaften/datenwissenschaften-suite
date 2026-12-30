@@ -14,7 +14,8 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
         .center()
         .decorations(false)
         .visible(false)
-        // Cards are dragged inside the page; the native handler would swallow that.
+        // Cards are dragged inside the page; the native handler would swallow that. Tauri's drag regions
+        // did not move this window (3.12.0), so the title bar uses the CSS property app-region.
         .disable_drag_drop_handler()
         // `tauri dev` serves the page from 127.0.0.1; an installed app never does.
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost") || (tauri::is_dev() && url.host_str() == Some("127.0.0.1")))
