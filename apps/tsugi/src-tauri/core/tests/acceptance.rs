@@ -5,7 +5,9 @@ use cucumber::{given, then, when, World};
 use std::path::PathBuf;
 use tempfile::TempDir;
 use tsugi_core::board::{self, Board, Card, Refused};
+use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Area, Column, Todo, Who};
+use tsugi_core::{draft, flow};
 
 fn main() {
     futures::executor::block_on(W::cucumber().fail_on_skipped().run_and_exit("tests/features"));
@@ -25,6 +27,9 @@ struct W {
     /// The last title added.
     title: String,
     result: Result<(), Refused>,
+    settings: Settings,
+    /// What Flow Launcher got.
+    answer: serde_json::Value,
 }
 
 fn column(name: &str) -> Column {
@@ -39,7 +44,13 @@ impl W {
     fn new() -> Self {
         let tmp = TempDir::new().unwrap();
         std::fs::create_dir(tmp.path().join("todos")).unwrap();
+        let settings = Settings {
+            folder: Some(tmp.path().join("todos")),
+            ..Settings::default()
+        };
         Self {
+            settings,
+            answer: serde_json::Value::Null,
             tmp,
             today: date("2027-01-04"),
             board: None,
@@ -229,6 +240,89 @@ fn save_opened(w: &mut W, note: String) {
 fn save_as(w: &mut W, name: String) {
     let todo = w.todo("Outside", Column::Ready);
     w.result = board::save(&w.folder(), &name, "", todo, w.today);
+}
+
+#[given("no folder is chosen")]
+fn no_folder(w: &mut W) {
+    w.settings.folder = None;
+}
+
+#[given(regex = r#"^"(.+)" is a client$"#)]
+fn client(w: &mut W, name: String) {
+    w.settings.clients.push(name);
+}
+
+#[when(regex = r"^Flow Launcher sends (.+)$")]
+fn send(w: &mut W, request: String) {
+    w.answer = flow::answer(&request, &Ok(w.settings.clone()), w.today);
+}
+
+#[when(regex = r#"^Flow Launcher asks for "(.+)"$"#)]
+fn ask(w: &mut W, words: String) {
+    send(w, serde_json::json!({ "method": "query", "parameters": [words] }).to_string());
+}
+
+/// Enter sends back exactly the action that was offered.
+#[when(regex = r#"^I press Enter on "(.+)"$"#)]
+fn enter(w: &mut W, words: String) {
+    ask(w, words.clone());
+    send(w, w.answer["result"][0]["JsonRPCAction"].to_string());
+    assert_eq!(w.answer, serde_json::json!({}));
+    w.find(&words);
+}
+
+#[when(regex = r"^Claude answers (.+)$")]
+fn claude(w: &mut W, answer: String) {
+    let board = Board::read(&w.folder()).unwrap();
+    let card = draft::open(&board, &w.settings).next().unwrap();
+    if let Ok(todo) = draft::worded(&card.todo, serde_json::from_str(&answer).unwrap()) {
+        board::save(&w.folder(), &card.id, &card.rev, todo, w.today).unwrap();
+    }
+}
+
+#[when(regex = r#"^its file is changed to say "title: (.+)" while Claude thinks$"#)]
+fn while_thinking(w: &mut W, title: String) {
+    let board = Board::read(&w.folder()).unwrap();
+    let card = board.cards[0].clone();
+    edit_file(w, "title".into(), title);
+    let answer = serde_json::json!({ "title": "Late", "who": "me", "area": "private", "due": null, "waiting_for": null, "risky": false });
+    let result = board::save(&w.folder(), &card.id, &card.rev, draft::worded(&card.todo, answer).unwrap(), w.today);
+    assert!(matches!(result, Err(Refused::Changed { .. })), "{result:?}");
+}
+
+#[then(regex = r#"^it offers "(.+)"$"#)]
+fn offers(w: &mut W, words: String) {
+    assert_eq!(w.answer["result"][0]["Title"], words);
+    assert_eq!(w.answer["result"][0]["JsonRPCAction"]["parameters"][0], words);
+}
+
+#[then("it says to choose a folder")]
+fn says_folder(w: &mut W) {
+    assert_eq!(w.answer["result"][0]["Title"], "Choose a folder in Tsugi first");
+    assert!(w.answer["result"][0]["JsonRPCAction"].is_null());
+}
+
+#[then("it gets an answer in JSON")]
+fn in_json(w: &mut W) {
+    assert!(w.answer.is_object());
+}
+
+#[then("the folder is empty")]
+fn empty(w: &mut W) {
+    assert_eq!(
+        std::fs::read_dir(w.folder())
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().file_name() != "log.jsonl")
+            .count(),
+        0
+    );
+}
+
+#[then(regex = r#"^only "(.+)" goes to Claude$"#)]
+fn only(w: &mut W, title: String) {
+    let board = Board::read(&w.folder()).unwrap();
+    let sent: Vec<&str> = draft::open(&board, &w.settings).map(|c| c.todo.title.as_str()).collect();
+    assert_eq!(sent, [title]);
 }
 
 #[then(regex = r#"^the file "(.+)" says "(.+)"$"#)]

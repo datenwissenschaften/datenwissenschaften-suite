@@ -23,7 +23,7 @@ A todo board that one person and a Claude Code session keep together. Todos come
   - The fields are described in [Tsugi's README](../apps/tsugi/README.md#the-files).
   - Writes are atomic (temporary file, then rename) and refused when the file changed since it was read; changes to different fields are merged. `log.jsonl` gets one line per change: when, who, what.
 - **Two Claudes, kept apart.** A _reader_ turns one mail or note into JSON of a fixed schema through the Messages API: no tools, no memory, output only to Eingang. The _worker_ is the owner's dedicated Claude Code session: it sees todos, never raw mail. This limits what an instruction hidden in a mail can do.
-- **Client mail never reaches an AI.** A local list of client domains, addresses and folders is checked first, over every address in the headers and the quoted text. A match makes a plain hint without AI. If the list is missing or empty, the mail reader does not start.
+- **Client mail never reaches an AI.** A local list of client names (already in the settings, for notes), domains, addresses and folders is checked first, over every address in the headers and the quoted text. A match makes a plain hint without AI. If the list is missing or empty, the mail reader does not start.
 - **Minimal mail data:** no attachments, signatures or quoted history; only new mail. A todo keeps a title, a date and the Message-ID, never the body.
 - **Server problems:** one todo per server and service, with a count and the last time. Created after 3 failures or 1 hour, closed after 24 quiet hours if nobody touched it, reopened if it returns within 7 days. Log text is untrusted and goes through the reader's rules too.
 - **Flow Launcher:** an executable plugin, keyword `td`. It writes only on Enter, straight to a file, so it works offline and without the app running. No shell is involved.
@@ -34,20 +34,11 @@ A todo board that one person and a Claude Code session keep together. Todos come
 
 - Unverified: Tsugi can read the logins Fumi keeps in Credential Manager (same user, another program).
 - Unverified: the log server's certificate is accepted through the Windows root store.
-- Unverified: Flow Launcher starts the plugin fast enough to feel instant (target: under 300 ms).
 
 ## Steps
 
 1. **Store and board.** Built; its behaviour is in `apps/tsugi/src-tauri/core/tests/features`. Open: use it for a week. Experiment: none, one user; metric: days per week with a finished Heute (from `log.jsonl`).
-2. **Quick notes.** The Flow Launcher plugin, and the reader that words a note and keeps the original. Metric: seconds from hotkey to saved.
-
-```gherkin
-Scenario: Offline
-  Given there is no connection
-  When I enter "td call the tax office" and press Enter
-  Then the todo is in Eingang with my words, and is worded later
-```
-
+2. **Quick notes.** Built; see `notes.feature`. Open: use it for a week. Metric: notes whose wording was changed afterwards (from `log.jsonl`).
 3. **The worker session.** A short `CLAUDE.md` in the todo folder: read the board, claim, work, write the result, ask when `approval` is needed. Metric: todos Claude finished without a question.
 
 ```gherkin

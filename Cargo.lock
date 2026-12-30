@@ -6569,9 +6569,11 @@ name = "tsugi"
 version = "3.7.0"
 dependencies = [
  "chrono",
+ "keyring",
  "notify",
  "serde",
  "serde_json",
+ "suite-claude",
  "suite-i18n",
  "suite-updater",
  "tauri",

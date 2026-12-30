@@ -44,5 +44,18 @@ Notes in Markdown.
 
 Keys: N new todo, arrows to move between cards, Ctrl+←/→ to move a card, Enter to open, Esc to save and close.
 
-The one setting is the folder (`%APPDATA%\com.datenwissenschaften.tsugi\settings.json`). Tsugi starts at logon in the
-tray; only the suite's updater opens a connection. See the [plan](../../docs/tsugi-implementation-plan.md) for what comes next.
+## Quick notes
+
+With [Flow Launcher](https://www.flowlauncher.com), `td call the tax office` and Enter saves a note in the Inbox at once, with
+your words, offline and without the running app. Flow Launcher starts `DatenwissenschaftenTsugi.exe` itself; Tsugi writes the
+plugin to `%APPDATA%\FlowLauncher\Plugins\Tsugi` when it starts, and Flow Launcher loads it at its next start.
+
+Claude Haiku then words the note, reads a deadline and who should do it, and moves it to Ready; your words stay in `original`.
+It has no tools and only fills those fields. It uses the API key of Tomo's Saga; without one, or offline, the note stays a draft
+in the Inbox. A note that names one of the clients in the settings is never sent.
+
+## Settings
+
+The folder and the clients, in `%APPDATA%\com.datenwissenschaften.tsugi\settings.json`. Tsugi starts at logon in the tray. Only
+the wording of notes and the suite's updater open a connection. See the [plan](../../docs/tsugi-implementation-plan.md) for what
+comes next.

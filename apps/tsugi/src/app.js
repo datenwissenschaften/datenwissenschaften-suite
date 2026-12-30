@@ -33,9 +33,8 @@ function draw() {
   const focused = document.activeElement?.dataset?.id;
   $('btn-update').hidden = !update;
   if (update) $('btn-update').textContent = update[1] ? t('Restart to update to {version}', { version: update[0] }) : t('Quit to update to {version}', { version: update[0] });
-  $('btn-folder').hidden = !folder;
-  $('btn-folder').textContent = folder?.split(/[\\/]/).findLast(Boolean) ?? '';
-  $('btn-folder').title = `${folder}\n${t('Choose another folder')}`;
+  $('btn-settings').hidden = !folder;
+  $('btn-settings').textContent = t('Settings');
   $('quick').hidden = !board;
   $('problem').hidden = !problem;
   $('problem').textContent = problem ?? '';
@@ -160,6 +159,33 @@ async function pick() {
   }
 }
 
+function settings() {
+  const dialog = $('settings');
+  const clients = h('textarea', { rows: 6 });
+  clients.value = data.clients.join('\n');
+  const done = async (e) => {
+    e.preventDefault();
+    try {
+      await api.setClients(clients.value.split('\n'));
+      dialog.close();
+      await reload();
+    } catch (error) {
+      toast(error, 'error');
+    }
+  };
+  dialog.replaceChildren(
+    h('form', { onsubmit: done },
+      h('h3', {}, t('Settings')),
+      h('p', { class: 'path' }, data.folder),
+      h('button', { class: 'btn', type: 'button', onclick: () => (dialog.close(), pick()) }, t('Choose another folder')),
+      h('label', {}, h('span', {}, t('Clients, one per line')), clients),
+      h('p', { class: 'hint' }, t('Claude words the quick notes from Flow Launcher. A note that names one of these clients is never sent.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary' }, t('Save')),
+        h('button', { class: 'btn', type: 'button', onclick: () => dialog.close() }, t('Cancel')))));
+  dialog.showModal();
+}
+
 async function add(e) {
   e.preventDefault();
   const title = $('quick-title').value.trim();
@@ -176,7 +202,7 @@ async function add(e) {
 }
 
 function keys(e) {
-  if (e.key === 'Escape' && editor.openId() && !$('full').open) {
+  if (e.key === 'Escape' && editor.openId() && !document.querySelector('dialog[open]')) {
     e.preventDefault();
     return editor.close();
   }
@@ -221,7 +247,7 @@ function start() {
   kept('area', areas, 'company');
   $('quick').addEventListener('submit', add);
   $('btn-update').addEventListener('click', api.updateNow);
-  $('btn-folder').addEventListener('click', pick);
+  $('btn-settings').addEventListener('click', settings);
   $('win-min').addEventListener('click', api.minimize);
   $('win-max').addEventListener('click', api.toggleMaximize);
   $('win-close').addEventListener('click', async () => (await editor.close()) && api.close());

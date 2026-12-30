@@ -94,7 +94,6 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 
 #quick { flex: none; display: flex; gap: 8px; padding: 14px 20px 0; }
 #quick input { flex: 1; }
-#btn-folder { max-width: 360px; overflow: hidden; text-overflow: ellipsis; display: block; }
 #problem { margin: 12px 20px 0; padding: 9px 12px; border: 1px solid var(--error); border-radius: 8px; color: var(--error); user-select: text; }
 .hint { margin: 4px 2px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 .path { font-family: var(--font-mono); font-size: 11.5px; user-select: text; word-break: break-all; }
@@ -138,6 +137,9 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 dialog { max-width: 460px; padding: 20px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 dialog h3 { margin: 0 0 14px; font-size: 14px; }
+dialog form { display: grid; gap: 12px; justify-items: start; }
+dialog form h3, dialog form p { margin: 0; }
+dialog label { display: grid; gap: 5px; width: 100%; font-weight: 550; color: var(--text-soft); }
 .choices { display: grid; gap: 8px; margin-bottom: 10px; }
 .choices .btn { height: auto; min-height: 34px; padding: 7px 12px; white-space: normal; text-align: left; }
 
