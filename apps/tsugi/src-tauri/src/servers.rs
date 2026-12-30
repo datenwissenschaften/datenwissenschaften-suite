@@ -14,16 +14,35 @@ const TARGET: &str = "com.datenwissenschaften.tsugi.logs";
 const EVERY: Duration = Duration::from_secs(15 * 60);
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 
-/// How the checks go, for the settings.
+/// How the checks go, for the settings. The mail reader keeps the same record.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Checks {
     #[serde(skip)]
-    after: Option<Instant>,
+    pub after: Option<Instant>,
     /// The last check for all problems.
     #[serde(skip)]
-    full: Option<DateTime<Local>>,
+    pub full: Option<DateTime<Local>>,
     pub at: Option<DateTime<Local>>,
     pub error: Option<String>,
+}
+
+impl Checks {
+    /// Whether one of the two daily checks is open.
+    pub fn due(&self) -> bool {
+        due(self.full.map(|t| t.naive_local()), Local::now().naive_local())
+    }
+
+    pub fn finish(&mut self, result: Result<(), String>, full: bool) {
+        match result {
+            Ok(()) => {
+                (self.at, self.error) = (Some(Local::now()), None);
+                if full {
+                    self.full = self.at;
+                }
+            }
+            Err(e) => self.error = Some(e),
+        }
+    }
 }
 
 /// One check on a thread of its own, when its time has come.
@@ -36,7 +55,7 @@ pub fn start(handle: &AppHandle) {
             return;
         }
         inner.servers.after = Some(Instant::now() + EVERY);
-        due(inner.servers.full.map(|t| t.naive_local()), Local::now().naive_local())
+        inner.servers.due()
     };
     let handle = handle.clone();
     std::thread::spawn(move || {
@@ -44,17 +63,7 @@ pub fn start(handle: &AppHandle) {
         let tsugi = handle.state::<Tsugi>();
         {
             let mut inner = tsugi.lock();
-            let now = Local::now();
-            match result {
-                Ok(()) => {
-                    inner.servers.at = Some(now);
-                    inner.servers.error = None;
-                    if all {
-                        inner.servers.full = Some(now);
-                    }
-                }
-                Err(e) => inner.servers.error = Some(e),
-            }
+            inner.servers.finish(result, all);
             inner.read("servers");
         }
         state::show(&handle);

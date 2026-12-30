@@ -15,6 +15,7 @@ export const api = {
   setClients: (clients) => invoke('set_clients', { clients }),
   /** Asks the log server once and saves only when that worked. An empty password keeps the stored one. */
   setServers: (url, user, password) => invoke('set_servers', { url, user, password }),
+  setMail: (on) => invoke('set_mail', { on }),
   updateNow: () => invoke('update_now'),
   /** Called when a file changed, whoever changed it. */
   onRead: (fn) => listen('tsugi-read', fn),

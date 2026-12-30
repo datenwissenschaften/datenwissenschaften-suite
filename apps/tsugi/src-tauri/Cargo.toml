@@ -21,6 +21,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 suite-i18n = { path = "../../../crates/i18n" }
+suite-mail = { path = "../../../crates/mail" }
 suite-claude = { path = "../../../crates/claude" }
 suite-updater = { path = "../../../crates/updater" }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }

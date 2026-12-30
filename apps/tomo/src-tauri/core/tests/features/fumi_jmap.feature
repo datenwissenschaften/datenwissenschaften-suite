@@ -44,3 +44,8 @@ Feature: Fumi sorts Fastmail and sends to Xolo over JMAP
     Given a JMAP server that refuses the token
     When Fumi connects over JMAP
     Then the JMAP error says "login failed – reload from Vaultwarden"
+
+  Scenario: The whole mail is read, for Tsugi
+    Given a JMAP server with the identity "me@company.example"
+    And the JMAP mail "Invoice 6" is in "Invoices"
+    Then the JMAP candidate "Invoice 6" lies in "Invoices" and its whole mail says "Subject: Raw"

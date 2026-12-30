@@ -18,6 +18,8 @@ pub struct Shown {
     clients: Vec<String>,
     /// The log server's address and user, and how the last check went.
     servers: (String, Option<String>, servers::Checks),
+    /// Whether mail is read, and how the last round went.
+    mail: (bool, servers::Checks),
     today: NaiveDate,
     places: usize,
     board: Option<Board>,
@@ -33,6 +35,7 @@ pub fn board(handle: AppHandle, tsugi: State<Tsugi>) -> Shown {
         folder: inner.settings.folder.clone(),
         clients: inner.settings.clients.clone(),
         servers: (inner.settings.servers.url.clone(), servers::user(), inner.servers.clone()),
+        mail: (inner.settings.mail.on, inner.mail.clone()),
         today: today(),
         places: PLACES,
         board: inner.board.clone().map(|b| b.shown(today())),
@@ -102,6 +105,19 @@ pub fn set_servers(handle: AppHandle, tsugi: State<Tsugi>, url: String, user: St
     let mut settings = tsugi.lock().settings.clone();
     settings.servers.url = url.trim().trim_end_matches('/').into();
     servers::store(&settings.servers.url, user.trim(), &password)?;
+    tsugi.change_settings(settings)?;
+    state::show(&handle);
+    Ok(())
+}
+
+/// Whether new mail becomes proposals. Without a client no mail is read: nothing could be kept from Claude then.
+#[tauri::command(async)]
+pub fn set_mail(handle: AppHandle, tsugi: State<Tsugi>, on: bool) -> Result<(), String> {
+    let mut settings = tsugi.lock().settings.clone();
+    if on && settings.clients.is_empty() {
+        return Err(tr!("list your clients first, so that their mail is never read"));
+    }
+    settings.mail.on = on;
     tsugi.change_settings(settings)?;
     state::show(&handle);
     Ok(())

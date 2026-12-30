@@ -5,6 +5,7 @@ use cucumber::{given, then, when, World};
 use std::path::PathBuf;
 use tempfile::TempDir;
 use tsugi_core::board::{self, Board, Card, Refused};
+use tsugi_core::mail::{Memory, Reader};
 use tsugi_core::servers::{self, Seen};
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Area, Column, Todo, Who};
@@ -35,6 +36,13 @@ struct W {
     /// The log server's answers: failures, successes, when each server was heard.
     logs: [Vec<serde_json::Value>; 3],
     checked: Result<(), String>,
+    /// The mail as it was sent, and its folder.
+    letter: String,
+    place: String,
+    own: Vec<String>,
+    memory: Memory,
+    /// What Claude was asked in the last round.
+    asked: Vec<String>,
 }
 
 fn column(name: &str) -> Column {
@@ -67,6 +75,11 @@ impl W {
             now: DateTime::UNIX_EPOCH,
             logs: Default::default(),
             checked: Ok(()),
+            letter: String::new(),
+            place: "INBOX".into(),
+            own: Vec::new(),
+            memory: Memory::default(),
+            asked: Vec::new(),
         }
     }
 
@@ -579,4 +592,101 @@ fn newest(w: &mut W, name: String) {
 fn is_due(_: &mut W, now: String, last: String, due: String) {
     let time = |t: String| format!("{t}:00").parse().unwrap();
     assert_eq!(servers::due(Some(time(last)), time(now)), due == "due");
+}
+
+// ---------- Mail ----------
+
+#[given(regex = r"^my address is (\S+)$")]
+fn own(w: &mut W, address: String) {
+    w.own.push(address);
+}
+
+fn letter(w: &mut W, from: &str, subject: &str, kind: &str, body: &str) {
+    let id = format!("{subject}{body}").bytes().fold(7u64, |n, b| n.wrapping_mul(31).wrapping_add(b.into()));
+    w.letter = format!("Message-ID: <{id}@mail.example>\r\nFrom: {from}\r\nTo: me@home.example\r\nSubject: {subject}\r\nMIME-Version: 1.0\r\nContent-Type: {kind}\r\n\r\n{body}\r\n");
+}
+
+#[given(regex = r#"^a mail from "(.+)" with the subject "(.+)" that says "(.+)"$"#)]
+#[when(regex = r#"^a mail from "(.+)" with the subject "(.+)" that says "(.+)"$"#)]
+fn mail_says(w: &mut W, from: String, subject: String, text: String) {
+    letter(w, &from, &subject, "text/plain; charset=utf-8", &text);
+}
+
+#[given(regex = r#"^a mail from "(.+)" whose page says "(.+)"$"#)]
+fn mail_page(w: &mut W, from: String, page: String) {
+    let parts = format!("--b\r\nContent-Type: text/plain\r\n\r\nHello\r\n--b\r\nContent-Type: text/html\r\n\r\n{page}\r\n--b--");
+    letter(w, &from, "Hi", "multipart/alternative; boundary=b", &parts);
+}
+
+#[given(regex = r#"^a mail from "(.+)" with an attached mail from "(.+)"$"#)]
+fn mail_inside(w: &mut W, from: String, inner: String) {
+    let parts = format!(
+        "--b\r\nContent-Type: text/plain\r\n\r\nHello\r\n--b\r\nContent-Type: message/rfc822\r\n\r\nFrom: {inner}\r\nSubject: Inner\r\n\r\nHello\r\n--b--"
+    );
+    letter(w, &from, "Hi", "multipart/mixed; boundary=b", &parts);
+}
+
+#[given(regex = r#"^a mail from "(.+)" with the lines:$"#)]
+fn mail_lines(w: &mut W, from: String, step: &cucumber::gherkin::Step) {
+    letter(w, &from, "Hi", "text/plain; charset=utf-8", step.docstring.as_deref().unwrap().trim());
+}
+
+#[given(regex = r#"^it lies in the folder "(.+)"$"#)]
+fn mail_lies(w: &mut W, folder: String) {
+    w.place = folder;
+}
+
+#[given(regex = r#"^it has the header "(.+)"$"#)]
+fn mail_header(w: &mut W, header: String) {
+    w.letter = format!("{header}\r\n{}", w.letter);
+}
+
+fn read_mail(w: &mut W, answer: Result<serde_json::Value, String>) -> Result<(), String> {
+    let parsed = suite_mail::Letter::parse(w.letter.as_bytes()).unwrap();
+    let folder = w.folder();
+    let reader = Reader {
+        folder: &folder,
+        settings: &w.settings,
+        own: &w.own,
+        today: w.today,
+    };
+    w.asked.clear();
+    let asked = &mut w.asked;
+    reader.read(&parsed, &w.place, &mut w.memory, &mut |question| {
+        asked.push(question.into());
+        answer.clone()
+    })
+}
+
+#[when("the mail is read")]
+fn mail_read(w: &mut W) {
+    read_mail(w, Err("not expected".into())).unwrap();
+    if let [card, ..] = &Board::read(&w.folder()).unwrap().cards[..] {
+        w.file = format!("{}.md", card.id);
+    }
+}
+
+#[when(regex = r"^the mail is read and Claude answers (.+)$")]
+fn mail_answered(w: &mut W, answer: String) {
+    read_mail(w, Ok(serde_json::from_str(&answer).unwrap())).unwrap();
+}
+
+#[when("the mail is read while Claude can't be reached")]
+fn mail_unreached(w: &mut W) {
+    let _ = read_mail(w, Err("no connection".into()));
+}
+
+#[when("the memory is lost")]
+fn memory_lost(w: &mut W) {
+    w.memory = Memory::default();
+}
+
+#[then("Claude was asked nothing")]
+fn asked_nothing(w: &mut W) {
+    assert_eq!(w.asked, Vec::<String>::new());
+}
+
+#[then(regex = r#"^Claude (saw|did not see) "(.+)"$"#)]
+fn claude_saw(w: &mut W, saw: String, text: String) {
+    assert_eq!((w.asked.len(), w.asked[0].contains(&text)), (1, saw == "saw"), "{:?}", w.asked);
 }

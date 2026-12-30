@@ -26,6 +26,8 @@ pub struct Header {
     pub from: String,
     pub name: String,
     pub subject: String,
+    /// Where it lies; only `Mailbox::recent` fills it.
+    pub folder: String,
     /// Unix time (UTC).
     pub received: i64,
     /// Carries the Xolo keyword.
@@ -63,6 +65,8 @@ pub trait Mailbox {
     /// Mail received from `since` on in every folder but Drafts, Sent, Trash and Junk, without the keyword.
     fn recent(&mut self, since: i64) -> Result<Vec<Header>, String>;
     fn content(&mut self, id: &str) -> Result<Content, String>;
+    /// The whole mail as it was sent, without marking it as read.
+    fn raw(&mut self, id: &str) -> Result<Vec<u8>, String>;
     /// Sets the Xolo keyword on the original.
     fn mark(&mut self, id: &str) -> Result<(), String>;
 }

@@ -1,9 +1,10 @@
 //! Tsugi (次, next): a todo board over a folder with one Markdown file per todo. The rules live in `tsugi-core`; this
 //! crate watches the folder, shows the board, answers Flow Launcher, has Claude word quick notes (`wording`) and
-//! asks the log server for problems (`servers`). Only these two and the updater open a connection.
+//! asks the log server for problems (`servers`) and reads new mail (`mail`). Only these and the updater open a connection.
 
 mod commands;
 mod flow;
+mod mail;
 mod servers;
 mod state;
 mod tray;
@@ -28,6 +29,7 @@ pub fn run() {
             commands::pick_folder,
             commands::set_clients,
             commands::set_servers,
+            commands::set_mail,
             commands::update_now,
         ])
         .build(tauri::generate_context!())

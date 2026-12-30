@@ -1,5 +1,6 @@
 //! Tsugi's settings, in the app's config folder.
 
+use crate::mail::Mail;
 use crate::servers::Servers;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -13,6 +14,7 @@ pub struct Settings {
     /// Names of clients. What mentions one never goes to Claude.
     pub clients: Vec<String>,
     pub servers: Servers,
+    pub mail: Mail,
 }
 
 impl Settings {

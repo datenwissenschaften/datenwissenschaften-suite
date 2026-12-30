@@ -60,7 +60,7 @@ fn status(res: reqwest::blocking::Response) -> Result<reqwest::blocking::Respons
 impl Jmap {
     /// Opens the session; a refused token is [`LOGIN_FAILED`].
     pub fn connect(session_url: &str, token: &str, keyword: &str) -> Result<Jmap, String> {
-        let http = crate::saga::claude::http(Some(Duration::from_secs(120)));
+        let http = suite_claude::http(Some(Duration::from_secs(120)));
         let session: Value = status(http.get(session_url).bearer_auth(token).send().map_err(|e| format!("Fastmail: {e}"))?)?
             .json()
             .map_err(|e| tr!("Fastmail session: {error}", error = e))?;
@@ -127,6 +127,12 @@ impl Jmap {
             Some(parent) => format!("{}/{}", self.path(parent), f.name),
             None => f.name.clone(),
         }
+    }
+
+    /// The folders a mail lies in.
+    fn paths(&self, mail: &Value) -> String {
+        let within = |f: &&Folder| mail["mailboxIds"].get(&f.id).is_some();
+        self.folders.iter().filter(within).map(|f| self.path(f)).collect::<Vec<_>>().join(", ")
     }
 
     fn role(&self, role: &str) -> Result<String, String> {
@@ -204,6 +210,7 @@ impl Jmap {
             name: from["name"].as_str().unwrap_or_default().into(),
             subject: e["subject"].as_str().unwrap_or_default().into(),
             received: e["receivedAt"].as_str().and_then(day).unwrap_or(0),
+            folder: String::new(),
             marked: e["keywords"][&self.keyword].as_bool().unwrap_or(false),
         }
     }
@@ -283,7 +290,10 @@ impl Mailbox for Jmap {
             .get(&ids, &["from", "subject", "receivedAt", "keywords", "mailboxIds"])?
             .iter()
             .filter(|e| !e["mailboxIds"].as_object().is_some_and(|m| m.keys().any(|k| skip.contains(&k.as_str()))))
-            .map(|e| self.header(e))
+            .map(|e| Header {
+                folder: self.paths(e),
+                ..self.header(e)
+            })
             .filter(|h| h.received >= since && !h.marked)
             .collect())
     }
@@ -321,6 +331,11 @@ impl Mailbox for Jmap {
             None => None,
         };
         Ok(Content { pdfs, body })
+    }
+
+    fn raw(&mut self, id: &str) -> Result<Vec<u8>, String> {
+        let mail = self.get(&[id.to_string()], &["blobId"])?;
+        self.fetch_blob(mail.first().ok_or(format!("{id}: gone"))?)
     }
 
     fn mark(&mut self, id: &str) -> Result<(), String> {

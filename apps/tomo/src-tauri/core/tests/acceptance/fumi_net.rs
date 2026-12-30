@@ -370,6 +370,20 @@ fn imap_content(w: &mut W, subject: String) {
     imap.logout();
 }
 
+#[then(expr = "the IMAP candidate {string} lies in {string} and its whole mail says {string}")]
+fn imap_raw(w: &mut W, subject: String, folder: String, text: String) {
+    let mut imap = connect(w).expect("login");
+    let found = imap
+        .recent(day("2026-12-28").unwrap())
+        .expect("recent")
+        .into_iter()
+        .find(|h| h.subject == subject)
+        .expect("a candidate");
+    let raw = imap.raw(&found.id).expect("raw");
+    imap.logout();
+    assert_eq!((found.folder, String::from_utf8_lossy(&raw).contains(&text)), (folder, true));
+}
+
 #[when("Fumi connects over IMAP")]
 fn imap_connect(w: &mut W) {
     w.fumi.net.error = connect(w).err();
@@ -504,6 +518,9 @@ fn answer(s: &mut JmapState, base: &str, method: &str, url: &str, body: &[u8]) -
         s.calls.push("upload".into());
         return (200, json!({"blobId": format!("B{}", s.calls.len())}).to_string().into_bytes());
     }
+    if url.starts_with("/download/A1/R") {
+        return (200, raw_mail("Hoster <billing@hoster.example>", "Raw", None));
+    }
     if url.starts_with("/download/") || method != "POST" {
         return (200, b"%PDF blob".to_vec());
     }
@@ -548,7 +565,7 @@ fn answer(s: &mut JmapState, base: &str, method: &str, url: &str, body: &[u8]) -
                 .iter()
                 .filter(|e| wanted.contains(&e.0))
                 .map(|(id, subject, boxes)| {
-                    json!({"id": id, "subject": subject, "from": [{"email": "billing@hoster.example", "name": "Hoster"}], "receivedAt": "2026-12-29T09:00:00Z",
+                    json!({"id": id, "blobId": format!("R{id}"), "subject": subject, "from": [{"email": "billing@hoster.example", "name": "Hoster"}], "receivedAt": "2026-12-29T09:00:00Z",
                            "keywords": {}, "mailboxIds": boxes.iter().map(|b| (b.clone(), json!(true))).collect::<serde_json::Map<_, _>>(),
                            "attachments": [], "htmlBody": [], "textBody": []})
                 })
@@ -678,6 +695,19 @@ fn jmap_send(w: &mut W, pdf: String, vendor: String, inbox: String) {
     };
     let mut fm = jconnect(w).expect("session");
     w.fumi.net.error = fm.send(&xolo, &vendor, &original, &[part], None).and_then(|_| fm.mark("E-orig")).err();
+}
+
+#[then(expr = "the JMAP candidate {string} lies in {string} and its whole mail says {string}")]
+fn jmap_raw(w: &mut W, subject: String, folder: String, text: String) {
+    let mut fm = jconnect(w).expect("session");
+    let found = fm
+        .recent(day("2026-12-28").unwrap())
+        .expect("recent")
+        .into_iter()
+        .find(|h| h.subject == subject)
+        .expect("a candidate");
+    let raw = fm.raw(&found.id).expect("raw");
+    assert_eq!((found.folder, String::from_utf8_lossy(&raw).contains(&text)), (folder, true));
 }
 
 #[then(expr = "the JMAP server got {string} in that order")]
