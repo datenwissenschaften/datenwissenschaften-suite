@@ -8,6 +8,7 @@ Quiet Windows apps that share one repository, one version and one release:
 | [**Sumi**](apps/sumi/README.md) (墨, ink) | Markdown editor for pandoc projects, with live preview and builds | `.dwriter` projects, `.md`, `.markdown`, folders |
 | [**Toki**](apps/toki/README.md) (時, time) | Time tracking for client work: day and week entry, a month dashboard with budgets and unbilled hours, performance reports as PDF | its own data file (SQLite) |
 | [**Yagura**](apps/yagura/README.md) (櫓, watchtower) | Security overview in the tray: what needs attention, alerts, servers, findings, the ISO scope, advisories and the ISMS handbook, read from a folder of evidence files | a synced folder (JSON, read only) and one PDF |
+| [**Tsugi**](apps/tsugi/README.md) (次, next) | Todo board kept together with Claude: five columns, at most three todos for today, one Markdown file per todo | a synced folder of `.md` files |
 | [**Tomo**](apps/tomo/README.md) (友, companion) | Tray companion: Shizuka (fan and power), Kanade (audio output and microphone), Ichi (window placement), Saga (探, PDF search with Claude, Ctrl+Alt+F, with optional local-only folders Claude never sees) Fumi (文, sorts the Fastmail and iCloud inboxes and forwards new company invoices to the accountant) and Hako (箱, a private clipboard history on Ctrl+Alt+V, sealed on this PC). Starts in test mode with every section but Saga off | — |
 
 Both are [Tauri 2](https://tauri.app) apps: Rust for the window and files, the UI in the system's WebView2.
@@ -55,6 +56,8 @@ make toki           # run Toki from source
 make tomo           # run Tomo from source (test mode)
 make yagura         # run Yagura from source
 make yagura-sample  # run Yagura on a synthetic evidence folder, with its own settings
+make tsugi          # run Tsugi from source
+make tsugi-sample   # run Tsugi with its own setting and folder
 make check          # rustfmt, Clippy, the Gherkin acceptance suite and unit tests
 make secrets        # gitleaks over the whole history (runs before every push; needs gitleaks 8.30.1)
 make dist           # all installers in target\release\bundle\nsis (needs the signing key, below)
@@ -73,7 +76,7 @@ request.
 - Every push to `main` publishes a signed prerelease, `vX.Y.Z-dev.<run>`, with the next version derived from
   the commits since the last stable tag (`feat` → minor, `!` or `BREAKING CHANGE` → major, else patch).
 - Pushing a tag `vX.Y.Z` publishes the stable release that installed apps update to: every installer, its
-  `.sig` files and one update manifest per app (`kami.json`, `sumi.json`, `toki.json`, `yagura.json`, `tomo.json`).
+  `.sig` files and one update manifest per app (`kami.json`, `sumi.json`, `toki.json`, `tsugi.json`, `yagura.json`, `tomo.json`).
 
 Signing needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`, the private key made with
 `npx tauri signer generate`. Keep a copy outside the repository: if it is lost, installed apps can't verify

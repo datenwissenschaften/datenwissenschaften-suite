@@ -9,7 +9,7 @@ use semver::Version;
 use std::path::Path;
 
 /// The apps the task updates, Tomo last: its installer replaces `suite-update.exe` itself.
-pub const APPS: [&str; 5] = ["Kami", "Sumi", "Toki", "Yagura", "Tomo"];
+pub const APPS: [&str; 6] = ["Kami", "Sumi", "Toki", "Tsugi", "Yagura", "Tomo"];
 /// The suite's update key, the same as `plugins.updater.pubkey` in every app's `tauri.conf.json`.
 pub const PUBKEY: &str =
     "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk0QUVEQjY0OUQyRkY1MjAKUldRZzlTK2RaTnV1bElSZVkvTURxbzBSaVV6VkY4YkxVZVJGUWxHbmh6WkNEMjQ3clZNT2tSMjEK";

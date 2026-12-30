@@ -6565,6 +6565,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
+name = "tsugi"
+version = "3.7.0"
+dependencies = [
+ "chrono",
+ "notify",
+ "serde",
+ "serde_json",
+ "suite-i18n",
+ "suite-updater",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "tsugi-core",
+]
+
+[[package]]
+name = "tsugi-core"
+version = "3.7.0"
+dependencies = [
+ "chrono",
+ "cucumber",
+ "futures",
+ "serde",
+ "serde_json",
+ "suite-i18n",
+ "tempfile",
+]
+
+[[package]]
 name = "typed-builder"
 version = "0.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,23 @@
+{
+  "name": "tsugi",
+  "productName": "Tsugi",
+  "description": "Tsugi: a todo board that one person and Claude keep together, one Markdown file per todo (Tauri 2, Rust)",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "start": "tauri dev",
+    "dist": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

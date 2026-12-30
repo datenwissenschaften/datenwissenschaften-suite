@@ -1,0 +1,28 @@
+[package]
+name = "tsugi"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+description = "Tsugi: a todo board that one person and Claude keep together"
+publish = false
+
+[lib]
+name = "tsugi_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tsugi-core = { path = "core" }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+suite-i18n = { path = "../../../crates/i18n" }
+suite-updater = { path = "../../../crates/updater" }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+notify = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
