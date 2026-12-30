@@ -5384,6 +5384,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "suite-mail"
+version = "3.7.0"
+dependencies = [
+ "mail-parser",
+ "regex",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2",
+ "suite-claude",
+ "suite-i18n",
+ "toml",
+]
+
+[[package]]
 name = "suite-updater"
 version = "3.7.0"
 dependencies = [
@@ -6423,22 +6440,20 @@ dependencies = [
  "cucumber",
  "futures",
  "lopdf",
- "mail-parser",
  "png",
  "proptest",
  "regex",
  "reqwest",
  "rusqlite",
  "rustls",
- "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2",
  "suite-claude",
  "suite-i18n",
+ "suite-mail",
  "tempfile",
  "tiny_http",
- "toml",
  "walkdir",
 ]
 
@@ -6575,6 +6590,7 @@ dependencies = [
  "serde_json",
  "suite-claude",
  "suite-i18n",
+ "suite-mail",
  "suite-updater",
  "tauri",
  "tauri-build",
@@ -6594,6 +6610,7 @@ dependencies = [
  "serde",
  "serde_json",
  "suite-i18n",
+ "suite-mail",
  "tempfile",
 ]
 

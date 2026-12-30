@@ -87,6 +87,10 @@ impl Mailbox for Fake {
             .collect())
     }
 
+    fn raw(&mut self, _: &str) -> Result<Vec<u8>, String> {
+        Err("Fumi reads no whole mail".into())
+    }
+
     fn content(&mut self, id: &str) -> Result<Content, String> {
         let m = self.mails.iter().find(|m| m.header.id == id).ok_or("gone")?;
         let part = |name: &str, mime: &str, bytes: String| Part {
@@ -226,6 +230,7 @@ fn add(w: &mut W, mailbox: &str, folder: &str, from: &str, subject: &str, receiv
             subject: subject.into(),
             received,
             marked: false,
+            ..Header::default()
         },
         folder: folder.into(),
         pdfs,

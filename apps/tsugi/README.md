@@ -70,8 +70,24 @@ Claude, with a count. Services are checked twice a day (7:45 and 14:45), a silen
 
 The log server's address and login are set in the window; the password lies in the Windows Credential Manager.
 
+## Mail
+
+Off until you turn it on in the settings, and only with at least one client listed. Twice a day Tsugi reads the mail that
+arrived since in Fastmail and iCloud, with the logins Tomo's Fumi keeps. It moves, marks and sends nothing.
+
+- **Client mail never leaves the computer.** A mail is a client's when a listed name, domain or address appears anywhere in it:
+  headers, text, page, quoted history, attached mails, names of attachments. A sender's domain with the first word of a listed
+  name counts too, and so does a folder for clients. All of them together are one hint with a count and no name.
+- **Never shown to Claude:** newsletters, lists and automatic answers, your own mail, mails with codes or password links.
+- **The rest** goes to Claude Haiku one by one: sender's name, subject and the new part of the text, without links,
+  signature, quoted history and attachments. It has no tools and only fills title, area and deadline of a proposal in the
+  Inbox, always for you. A mail can't give Claude work.
+- A mail is read once. `mail.json` next to the settings keeps hashes for that, no sender and no text.
+
+What it can't know: a client who writes from an unlisted address and names nobody. List such addresses.
+
 ## Settings
 
-The folder, the clients and the log server, in `%APPDATA%\com.datenwissenschaften.tsugi\settings.json`. Tsugi starts at logon in the tray. Only
+The folder, the clients, mail and the log server, in `%APPDATA%\com.datenwissenschaften.tsugi\settings.json`. Tsugi starts at logon in the tray. Only
 the wording of notes and the suite's updater open a connection. See the [plan](../../docs/tsugi-implementation-plan.md) for what
 comes next.

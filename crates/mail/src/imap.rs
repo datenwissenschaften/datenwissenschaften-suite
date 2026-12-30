@@ -311,6 +311,7 @@ impl<S: Read + Write> Imap<S> {
                 let (from, name, subject) = from_subject(&raw);
                 Header {
                     id: format!("{folder}\n{uid}"),
+                    folder: folder.into(),
                     from,
                     name,
                     subject,
@@ -413,14 +414,7 @@ impl<S: Read + Write> Mailbox for Imap<S> {
     }
 
     fn content(&mut self, id: &str) -> Result<Content, String> {
-        let (folder, uid) = split_id(id)?;
-        self.open(folder, false)?;
-        let raw = self
-            .fetch(&[uid], "UID BODY.PEEK[]")?
-            .into_iter()
-            .next()
-            .map(|f| f.3)
-            .ok_or(format!("{id}: gone"))?;
+        let raw = self.raw(id)?;
         let msg = MessageParser::default().parse(&raw).ok_or_else(|| tr!("unreadable mail"))?;
         let pdfs = msg
             .attachments()
@@ -445,6 +439,13 @@ impl<S: Read + Write> Mailbox for Imap<S> {
                 bytes: text.as_bytes().to_vec(),
             });
         Ok(Content { pdfs, body })
+    }
+
+    fn raw(&mut self, id: &str) -> Result<Vec<u8>, String> {
+        let (folder, uid) = split_id(id)?;
+        self.open(folder, false)?;
+        let mail = self.fetch(&[uid], "UID BODY.PEEK[]")?.into_iter().next();
+        mail.map(|f| f.3).ok_or(format!("{id}: gone"))
     }
 
     fn mark(&mut self, id: &str) -> Result<(), String> {

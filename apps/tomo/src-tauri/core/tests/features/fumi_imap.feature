@@ -69,3 +69,10 @@ Feature: Fumi reads and sorts the iCloud mailbox over IMAP
     Given an IMAP server that refuses the password
     When Fumi connects over IMAP
     Then the IMAP error says "login failed – reload from Vaultwarden"
+
+  Scenario: The whole mail is read, for Tsugi, without marking it as read
+    Given an IMAP server without MOVE whose INBOX holds:
+      | from | subject | date |
+    And the IMAP folder "Invoices" holds a mail "Invoice 4" from 29-Dec-2026
+    Then the IMAP candidate "Invoice 4" lies in "Invoices" and its whole mail says "Hello"
+    And no IMAP mail is marked as read

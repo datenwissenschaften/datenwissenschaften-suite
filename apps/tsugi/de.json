@@ -73,7 +73,6 @@
   "quick note": "Notiz",
   "Settings": "Einstellungen",
   "Clients, one per line": "Kunden, einer pro Zeile",
-  "Claude words the quick notes from Flow Launcher. A note that names one of these clients is never sent.": "Claude formuliert die Notizen aus Flow Launcher aus. Eine Notiz, die einen dieser Kunden nennt, wird nie gesendet.",
   "Save": "Speichern",
   "Cancel": "Abbrechen",
   "Your words: {words}": "Deine Worte: {words}",
@@ -107,5 +106,17 @@
   "{server} sends no logs": "{server} sendet keine Protokolle",
   "{server} sends logs again": "{server} sendet wieder Protokolle",
   "It is back ({day}).": "Wieder aufgetreten ({day}).",
-  "It works again without help.": "Läuft von selbst wieder."
+  "It works again without help.": "Läuft von selbst wieder.",
+  "Names, domains or addresses. Notes and mails that have to do with one of them never go to Claude.": "Namen, Domains oder Adressen. Notizen und E-Mails, die mit einem davon zu tun haben, gehen nie an Claude.",
+  "Mail": "E-Mails",
+  "Mail: {problem}": "E-Mails: {problem}",
+  "{count} mails": "{count} E-Mails",
+  "Read new mail and propose todos": "Neue E-Mails lesen und Aufgaben vorschlagen",
+  "Twice a day Claude sees the text of each new mail, without attachments, and proposes a todo in the inbox. You accept or reject it.": "Zweimal am Tag sieht Claude den Text jeder neuen E-Mail, ohne Anhänge, und schlägt eine Aufgabe im Eingang vor. Du nimmst sie an oder verwirfst sie.",
+  "list your clients first, so that their mail is never read": "trage zuerst deine Kunden ein, damit ihre E-Mails nie gelesen werden",
+  "the API key is missing (Tomo → Saga)": "der API-Schlüssel fehlt (Tomo → Saga)",
+  "the mail logins are missing (Tomo → Mail)": "die Anmeldungen für die E-Mails fehlen (Tomo → E-Mail)",
+  "Mail from {sender}": "E-Mail von {sender}",
+  "Look at mail from clients": "E-Mails von Kunden ansehen",
+  "the todo was changed at the same moment": "die Aufgabe wurde im selben Moment geändert"
 }

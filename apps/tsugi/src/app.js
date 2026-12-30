@@ -34,9 +34,9 @@ function draw() {
   $('btn-update').hidden = !update;
   if (update) $('btn-update').textContent = update[1] ? t('Restart to update to {version}', { version: update[0] }) : t('Quit to update to {version}', { version: update[0] });
   $('btn-settings').hidden = !folder;
-  const failing = data.servers[2].error;
+  const failing = data.servers[2].error ? t('Servers: {problem}', { problem: data.servers[2].error }) : data.mail[1].error && t('Mail: {problem}', { problem: data.mail[1].error });
   $('btn-settings').textContent = failing ? `⚠ ${t('Settings')}` : t('Settings');
-  $('btn-settings').title = failing ? t('Servers: {problem}', { problem: failing }) : '';
+  $('btn-settings').title = failing || '';
   $('quick').hidden = !board;
   $('problem').hidden = !problem;
   $('problem').textContent = problem ?? '';
@@ -91,6 +91,7 @@ function card(c) {
       source(todo.source) && h('span', {}, source(todo.source)),
       todo.due && todo.column !== 'done' && h('span', { class: late ? 'is-late' : '' }, t('due {day}', { day: day(todo.due) })),
       todo.count && todo.column !== 'done' && h('span', {}, t('failed {count}×, last {time}', { count: todo.count, time: moment(todo.last) })),
+      todo.client_mails && h('span', {}, t('{count} mails', { count: todo.client_mails })),
       waits && todo.waiting_for && h('span', {}, t('for {whom}', { whom: todo.waiting_for })),
       waits && todo.from && h('span', {}, t('until {day}', { day: day(todo.from) })),
       todo.rejected && h('span', {}, t('rejected'))),
@@ -165,19 +166,24 @@ async function pick() {
 
 function settings() {
   const dialog = $('settings');
-  const clients = h('textarea', { rows: 6 });
+  const clients = h('textarea', { rows: 4 });
   clients.value = data.clients.join('\n');
   const [address, login, checks] = data.servers;
   const url = h('input', { type: 'url', placeholder: 'https://', value: address });
   const user = h('input', { value: login ?? '', autocomplete: 'off' });
   const password = h('input', { type: 'password', placeholder: login ? t('stored') : '', autocomplete: 'off' });
-  const checked = checks.error ? t('The last check failed: {problem}', { problem: checks.error }) : checks.at && t('Last checked {time}', { time: moment(checks.at) });
+  const state = ({ error, at }) => {
+    const text = error ? t('The last check failed: {problem}', { problem: error }) : at && t('Last checked {time}', { time: moment(at) });
+    return text && h('p', { class: `hint ${error ? 'is-late' : ''}` }, text);
+  };
+  const mail = h('input', { type: 'checkbox', checked: data.mail[0] });
   const done = async (e) => {
     e.preventDefault();
     try {
       const wanted = [url.value.trim(), user.value.trim()];
       if (wanted[0] !== address || wanted[1] !== (login ?? '') || password.value) await api.setServers(...wanted, password.value);
       await api.setClients(clients.value.split('\n'));
+      if (mail.checked !== data.mail[0]) await api.setMail(mail.checked);
       dialog.close();
       await reload();
     } catch (error) {
@@ -190,12 +196,16 @@ function settings() {
       h('p', { class: 'path' }, data.folder),
       h('button', { class: 'btn', type: 'button', onclick: () => (dialog.close(), pick()) }, t('Choose another folder')),
       h('label', {}, h('span', {}, t('Clients, one per line')), clients),
-      h('p', { class: 'hint' }, t('Claude words the quick notes from Flow Launcher. A note that names one of these clients is never sent.')),
+      h('p', { class: 'hint' }, t('Names, domains or addresses. Notes and mails that have to do with one of them never go to Claude.')),
+      h('h4', {}, t('Mail')),
+      h('label', { class: 'check' }, mail, h('span', {}, t('Read new mail and propose todos'))),
+      h('p', { class: 'hint' }, t('Twice a day Claude sees the text of each new mail, without attachments, and proposes a todo in the inbox. You accept or reject it.')),
+      state(data.mail[1]),
       h('h4', {}, t('Servers')),
       h('p', { class: 'hint' }, t('Twice a day, services that keep failing become todos for Claude; a silent server does at once. Only names, counts and times are read.')),
       h('label', {}, h('span', {}, t('Log server')), url),
       h('div', { class: 'row' }, h('label', {}, h('span', {}, t('User')), user), h('label', {}, h('span', {}, t('Password')), password)),
-      checked && h('p', { class: `hint ${checks.error ? 'is-late' : ''}` }, checked),
+      state(checks),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary' }, t('Save')),
         h('button', { class: 'btn', type: 'button', onclick: () => dialog.close() }, t('Cancel')))));

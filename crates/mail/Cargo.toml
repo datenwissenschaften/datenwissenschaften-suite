@@ -1,0 +1,22 @@
+[package]
+name = "suite-mail"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish = false
+description = "Fastmail over JMAP and iCloud over IMAP, with Fumi's rules (Tomo) and what Tsugi's reader needs"
+
+[dependencies]
+suite-i18n = { path = "../i18n" }
+suite-claude = { path = "../claude" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+sha2 = "0.11"
+toml = "1"
+# IMAP over TLS with the Windows certificate store (as reqwest), MIME and header decoding.
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+mail-parser = { version = "0.11", features = ["full_encoding"] }

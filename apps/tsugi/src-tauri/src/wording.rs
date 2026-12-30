@@ -61,7 +61,7 @@ fn round(handle: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn client() -> Option<Claude> {
+pub fn client() -> Option<Claude> {
     let stored = || keyring::Entry::new_with_target(KEY_TARGET, "Tomo Saga", "anthropic").ok()?.get_password().ok();
     let key = std::env::var("ANTHROPIC_API_KEY").ok().or_else(stored)?.trim().to_string();
     let base = std::env::var("ANTHROPIC_BASE_URL").unwrap_or_else(|_| API.into());

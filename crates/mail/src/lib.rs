@@ -1,14 +1,17 @@
-//! Fumi (文, letter), the mail section: sorts the Fastmail (JMAP, `jmap`) and iCloud (IMAP, `imap`) inboxes
+//! The suite's mailboxes. Fumi (文, letter), Tomo's mail section: sorts the Fastmail (JMAP, `jmap`) and iCloud (IMAP, `imap`) inboxes
 //! into topic folders by the local rules (`config`), and forwards new company invoices to Xolo through
-//! Fastmail (`run`), never twice (`sentlog`). Rule-based: no mail text goes to an AI.
+//! Fastmail (`run`), never twice (`sentlog`). Fumi is rule-based: no mail text goes
+//! to an AI. Tsugi only reads: `Mailbox::recent` and `Mailbox::raw`.
 
 pub mod config;
 pub mod imap;
 pub mod jmap;
+pub mod letter;
 pub mod run;
 pub mod sentlog;
 
 pub use config::{invoice_pdfs, Decision, How, Rules};
+pub use letter::Letter;
 pub use run::{run, BoxReport, Content, Forward, Header, Mailbox, Memory, Options, Outbox, Part, Report, SORTING_STOPPED};
 pub use sentlog::SentLog;
 
