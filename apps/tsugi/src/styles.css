@@ -102,7 +102,7 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 
 /* The board */
 #workspace { flex: 1; display: flex; min-height: 0; }
-#board { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; padding: 14px 20px 20px; overflow-x: auto; }
+#board { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(132px, 1fr)); gap: 10px; padding: 14px 20px 20px; overflow-x: auto; }
 .column { display: flex; flex-direction: column; min-height: 0; border: 1px solid transparent; border-radius: 10px; background: var(--panel); }
 .column.is-today { background: var(--accent-soft); }
 .column.is-target { border-color: var(--accent); }

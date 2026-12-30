@@ -7,7 +7,8 @@
 | --- | --- |
 | Inbox | Proposals, to accept or reject |
 | Ready | Decided, can start |
-| Today | At most three todos of the person's; Claude's own work doesn't count |
+| Today | Planned for today: at most three todos of the person's, with those in progress; Claude's own work doesn't count |
+| In progress | Someone is working on it right now |
 | Waiting | Needs someone or a day; on that day it goes back to Ready by itself |
 | Done | The last 7 days; older ones stay in the folder |
 
@@ -18,7 +19,7 @@ One Markdown file per todo, in a folder you choose. People, Claude and Tsugi all
 ```markdown
 ---
 title: Sign the contract
-column: waiting          # inbox, ready, today, waiting, done
+column: waiting          # inbox, ready, today, doing, waiting, done
 who: me                  # me, claude, together
 area: company            # company, private, server
 due: 2027-02-01          # optional, real deadlines only

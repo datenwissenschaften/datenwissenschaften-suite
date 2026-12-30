@@ -13,6 +13,7 @@ pub enum Column {
     Inbox,
     Ready,
     Today,
+    Doing,
     Waiting,
     Done,
 }
@@ -151,9 +152,9 @@ impl Todo {
         }
     }
 
-    /// Whether it takes one of the person's places in Today. Claude's own work doesn't.
+    /// Whether it takes one of the person's places in Today, also once it is in progress. Claude's own work doesn't.
     pub fn takes_a_place(&self) -> bool {
-        self.column == Column::Today && self.who != Who::Claude
+        matches!(self.column, Column::Today | Column::Doing) && self.who != Who::Claude
     }
 }
 

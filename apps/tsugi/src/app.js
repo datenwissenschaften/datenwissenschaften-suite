@@ -1,4 +1,4 @@
-// The board: five columns, moved by mouse or keyboard.
+// The board: six columns, moved by mouse or keyboard.
 
 import '@fontsource-variable/inter';
 import './styles.css';
@@ -14,7 +14,7 @@ let drawn = '';
 let dragged = null;
 
 const find = (id) => data?.board?.cards.find((c) => c.id === id);
-const place = (card) => card.todo.column === 'today' && card.todo.who !== 'claude';
+const place = (card) => ['today', 'doing'].includes(card.todo.column) && card.todo.who !== 'claude';
 
 /** Fetches and draws again, unless nothing changed or a card is being dragged. */
 async function reload() {
@@ -51,7 +51,8 @@ function draw() {
 
 function column(name, board) {
   const cards = board.cards.filter((c) => c.todo.column === name);
-  const taken = cards.filter(place).length;
+  // What is in progress still takes its place in today.
+  const taken = name === 'today' ? board.cards.filter(place).length : 0;
   const count = name === 'today' ? t('{count} of {places}', { count: taken, places: data.places }) : cards.length;
   const el = h('section', { class: `column is-${name}`, 'aria-label': columns[name] },
     h('h2', {}, columns[name], h('span', { class: `count ${taken > data.places ? 'is-over' : ''}` }, String(count))),
@@ -93,7 +94,7 @@ function card(c) {
     todo.column === 'inbox' && h('div', { class: 'actions' },
       h('button', { class: 'btn', onclick: act(() => move(c, 'ready')) }, '✓ ', t('Accept')),
       h('button', { class: 'btn', onclick: act(() => save(c, { column: 'done', rejected: 'yes' })) }, '✗ ', t('Reject'))),
-    todo.approval === 'needed' && ['ready', 'today'].includes(todo.column) && h('div', { class: 'actions' },
+    todo.approval === 'needed' && ['ready', 'today', 'doing'].includes(todo.column) && h('div', { class: 'actions' },
       h('span', { class: 'ask' }, t('Claude needs your OK')),
       h('button', { class: 'btn', onclick: act(() => save(c, { approval: 'given' })) }, t('Allow'))));
   el.addEventListener('dragstart', (e) => {

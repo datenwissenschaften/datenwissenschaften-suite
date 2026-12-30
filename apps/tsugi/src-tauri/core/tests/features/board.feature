@@ -26,6 +26,18 @@ Feature: The board and its rules
     When I move "Check the logs" to today
     Then "Check the logs" is in today
 
+  Scenario: Starting a todo of a full day
+    Given today holds 3 todos of mine
+    When I move "Mine 1" to doing
+    Then "Mine 1" is in doing
+
+  Scenario: What is in progress still takes its place in today
+    Given today holds 3 todos of mine
+    And "Fourth" is in ready
+    When I move "Mine 1" to doing
+    And I move "Fourth" to today
+    Then it is refused because today is full
+
   Scenario: A full day can still be edited
     Given today holds 3 todos of mine
     When I rename "Mine 1" to "Mine, better"

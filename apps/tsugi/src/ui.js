@@ -22,7 +22,7 @@ export function toast(message, kind = 'info') {
   setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3000);
 }
 
-export const columns = { inbox: t('Inbox'), ready: t('Ready'), today: t('Today'), waiting: t('Waiting'), done: t('Done') };
+export const columns = { inbox: t('Inbox'), ready: t('Ready'), today: t('Today'), doing: t('In progress'), waiting: t('Waiting'), done: t('Done') };
 export const whos = { me: t('You'), claude: 'Claude', together: t('Together') };
 export const areas = { company: t('Company'), private: t('Private'), server: t('Server') };
 const sources = { draft: t('quick note'), mail: t('from mail'), server: t('from a server') };
