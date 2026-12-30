@@ -55,8 +55,23 @@ Claude Haiku then words the note, reads a deadline and who should do it, and mov
 It has no tools and only fills those fields. It uses the API key of Tomo's Saga; without one, or offline, the note stays a draft
 in the Inbox. A note that names one of the clients in the settings is never sent.
 
+## Server problems
+
+Tsugi asks a VictoriaLogs server for services that keep failing and servers that went silent. Each problem has one todo for
+Claude, with a count. Services are checked twice a day (7:45 and 14:45), a silent server is noticed within minutes.
+
+- **Worth a todo:** three failures or an hour without a success since, or failures in three different hours of a day; a server
+  not heard for an hour.
+- **It heals:** an untouched todo is done once the service works and a day passed without a failure, or the server is back.
+- **It returns** within 7 days: the same todo is ready again. Failures from before it was done don't count. One with
+  `rejected: yes` stays quiet for good.
+- Only names, counts and times are read, never a log line: strangers can write those.
+- `problem`, `count` and `last` in the file are Tsugi's. `servers.names` in the settings gives a host another name.
+
+The log server's address and login are set in the window; the password lies in the Windows Credential Manager.
+
 ## Settings
 
-The folder and the clients, in `%APPDATA%\com.datenwissenschaften.tsugi\settings.json`. Tsugi starts at logon in the tray. Only
+The folder, the clients and the log server, in `%APPDATA%\com.datenwissenschaften.tsugi\settings.json`. Tsugi starts at logon in the tray. Only
 the wording of notes and the suite's updater open a connection. See the [plan](../../docs/tsugi-implementation-plan.md) for what
 comes next.

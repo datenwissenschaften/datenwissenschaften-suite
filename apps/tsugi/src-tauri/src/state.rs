@@ -1,7 +1,7 @@
 //! Tsugi's state: the settings, and the board as it was last read. One thread reads it again when a file changes, and
 //! every minute for the days that pass and for folders that can't be watched.
 
-use crate::{flow, tray, window, wording};
+use crate::{flow, servers, tray, window, wording};
 use chrono::{Local, NaiveDate, Utc};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
@@ -26,6 +26,7 @@ pub struct Inner {
     pub problem: Option<String>,
     /// When Claude may be asked again.
     pub words_after: Option<Instant>,
+    pub servers: servers::Checks,
 }
 
 impl Inner {
@@ -125,6 +126,7 @@ fn keep_reading(handle: &AppHandle, wake: &Sender<()>, woken: &Receiver<()>) {
             show(handle);
         }
         wording::start(handle);
+        servers::start(handle);
         if woken.recv_timeout(EVERY).is_ok() {
             while woken.recv_timeout(QUIET).is_ok() {}
         }

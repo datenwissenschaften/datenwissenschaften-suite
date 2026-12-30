@@ -1,7 +1,7 @@
 //! What the window may ask for.
 
 use crate::state::{self, today, Tsugi};
-use crate::tray;
+use crate::{servers, tray};
 use chrono::NaiveDate;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -16,6 +16,8 @@ use tsugi_core::todo::Todo;
 pub struct Shown {
     folder: Option<PathBuf>,
     clients: Vec<String>,
+    /// The log server's address and user, and how the last check went.
+    servers: (String, Option<String>, servers::Checks),
     today: NaiveDate,
     places: usize,
     board: Option<Board>,
@@ -30,6 +32,7 @@ pub fn board(handle: AppHandle, tsugi: State<Tsugi>) -> Shown {
     Shown {
         folder: inner.settings.folder.clone(),
         clients: inner.settings.clients.clone(),
+        servers: (inner.settings.servers.url.clone(), servers::user(), inner.servers.clone()),
         today: today(),
         places: PLACES,
         board: inner.board.clone().map(|b| b.shown(today())),
@@ -88,6 +91,17 @@ pub fn set_clients(handle: AppHandle, tsugi: State<Tsugi>, clients: Vec<String>)
         clients,
         ..tsugi.lock().settings.clone()
     };
+    tsugi.change_settings(settings)?;
+    state::show(&handle);
+    Ok(())
+}
+
+/// The log server. It is asked once before anything is saved.
+#[tauri::command(async)]
+pub fn set_servers(handle: AppHandle, tsugi: State<Tsugi>, url: String, user: String, password: String) -> Result<(), String> {
+    let mut settings = tsugi.lock().settings.clone();
+    settings.servers.url = url.trim().trim_end_matches('/').into();
+    servers::store(&settings.servers.url, user.trim(), &password)?;
     tsugi.change_settings(settings)?;
     state::show(&handle);
     Ok(())

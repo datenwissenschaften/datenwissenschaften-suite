@@ -26,7 +26,7 @@ A todo board that one person and a Claude Code session keep together. Todos come
 - **Two Claudes, kept apart.** A _reader_ turns one mail or note into JSON of a fixed schema through the Messages API: no tools, no memory, output only to Eingang. The _worker_ is the owner's dedicated Claude Code session: it sees todos, never raw mail. This limits what an instruction hidden in a mail can do.
 - **Client mail never reaches an AI.** A local list of client names (already in the settings, for notes), domains, addresses and folders is checked first, over every address in the headers and the quoted text. A match makes a plain hint without AI. If the list is missing or empty, the mail reader does not start.
 - **Minimal mail data:** no attachments, signatures or quoted history; only new mail. A todo keeps a title, a date and the Message-ID, never the body.
-- **Server problems:** one todo per server and service, with a count and the last time. Created after 3 failures or 1 hour, closed after 24 quiet hours if nobody touched it, reopened if it returns within 7 days. Log text is untrusted and goes through the reader's rules too.
+- **Server problems:** one todo per server and service, from names, counts and times only. No AI and no log text is involved, so nothing in a log can give an order. The rules are in [Tsugi's README](../apps/tsugi/README.md#server-problems).
 - **Flow Launcher:** an executable plugin, keyword `td`. It writes only on Enter, straight to a file, so it works offline and without the app running. No shell is involved.
 - **Reuse:** Fumi's mail clients move from Tomo to `crates/mail` and are shared, read-only here; `crates/claude`, `crates/i18n` and `crates/updater` as they are; Yagura's window and tray code as the pattern.
 - **Not in the first version:** phone, sharing, subtasks, recurring todos, calendar.
@@ -34,29 +34,13 @@ A todo board that one person and a Claude Code session keep together. Todos come
 ## Assumptions
 
 - Unverified: Tsugi can read the logins Fumi keeps in Credential Manager (same user, another program).
-- Unverified: the log server's certificate is accepted through the Windows root store.
 
 ## Steps
 
 1. **Store and board.** Built; its behaviour is in `apps/tsugi/src-tauri/core/tests/features`. Open: use it for a week. Experiment: none, one user; metric: days per week with a finished Heute (from `log.jsonl`).
 2. **Quick notes.** Built; see `notes.feature`. Open: use it for a week. Metric: notes whose wording was changed afterwards (from `log.jsonl`).
-3. **The worker session.** A short `CLAUDE.md` in the todo folder: read the board, claim, work, write the result, ask when `approval` is needed. Metric: todos Claude finished without a question.
-
-```gherkin
-Scenario: Risky work waits
-  Given a todo for claude whose approval is needed and not given
-  When the session works through the board
-  Then it prepares the work, says what it would do and changes nothing outside
-```
-
-4. **Server problems.** Metric: share of server todos that needed action (target over 80 %).
-
-```gherkin
-Scenario: The same failure 318 times
-  Given one service failed 318 times today
-  Then there is one todo with the count 318
-```
-
+3. **The worker session.** Set up in the todo folder's `CLAUDE.md`. Metric: todos Claude finished without a question.
+4. **Server problems.** Built; see `servers.feature`. Metric: share of server todos that needed action (target over 80 %).
 5. **Mail.** Last, because it carries the most risk. Metric: accepted share of proposals (target over 70 %); below 50 % after two weeks the rules change or it goes.
 
 ```gherkin
@@ -75,4 +59,4 @@ Scenario: The same mail twice
   Then it is not proposed again
 ```
 
-Each step is one pull request, released and used before the next one starts.
+Each step is one pull request.

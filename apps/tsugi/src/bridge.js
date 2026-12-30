@@ -13,6 +13,8 @@ export const api = {
   save: (card, todo) => invoke('save', { id: card.id, rev: card.rev, todo }),
   pickFolder: () => invoke('pick_folder'),
   setClients: (clients) => invoke('set_clients', { clients }),
+  /** Asks the log server once and saves only when that worked. An empty password keeps the stored one. */
+  setServers: (url, user, password) => invoke('set_servers', { url, user, password }),
   updateNow: () => invoke('update_now'),
   /** Called when a file changed, whoever changed it. */
   onRead: (fn) => listen('tsugi-read', fn),
