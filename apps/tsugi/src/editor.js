@@ -128,6 +128,7 @@ export function edit(card, column = card.todo.column) {
       field('waiting_for'),
       field('done_when'),
       approve && h('label', { class: 'check' }, approve, h('span', {}, t('Claude may do this'))),
+      todo.original && h('p', { class: 'hint' }, t('Your words: {words}', { words: todo.original })),
       field('notes'),
       h('p', { class: 'hint' }, t('Created {day}', { day: day(todo.created) }), ' · ', h('span', { class: 'path' }, `${card.id}.md`)),
       h('div', { class: 'actions' },

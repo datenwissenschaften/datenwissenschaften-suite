@@ -68,5 +68,19 @@
   "choose a folder first": "wähle zuerst einen Ordner",
   "Open Tsugi": "Tsugi öffnen",
   "Quit Tsugi": "Tsugi beenden",
-  "{count} of {places} for today": "{count} von {places} für heute"
+  "{count} of {places} for today": "{count} von {places} für heute",
+  "quick note": "Notiz",
+  "Settings": "Einstellungen",
+  "Clients, one per line": "Kunden, einer pro Zeile",
+  "Claude words the quick notes from Flow Launcher. A note that names one of these clients is never sent.": "Claude formuliert die Notizen aus Flow Launcher aus. Eine Notiz, die einen dieser Kunden nennt, wird nie gesendet.",
+  "Save": "Speichern",
+  "Cancel": "Abbrechen",
+  "Your words: {words}": "Deine Worte: {words}",
+  "{file} can't be read: {error}": "{file} ist nicht lesbar: {error}",
+  "Tsugi doesn't understand this request": "Tsugi versteht diese Anfrage nicht",
+  "Choose a folder in Tsugi first": "Wähle zuerst in Tsugi einen Ordner",
+  "Type what is to be done": "Schreib, was zu tun ist",
+  "Enter saves it, Claude words it": "Enter speichert, Claude formuliert es aus",
+  "The todo was not saved": "Die Aufgabe wurde nicht gespeichert",
+  "Adds a todo to Tsugi": "Legt eine Aufgabe in Tsugi an"
 }

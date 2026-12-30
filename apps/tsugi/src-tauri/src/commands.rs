@@ -9,11 +9,13 @@ use suite_i18n::tr;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 use tsugi_core::board::{self, Board, Refused, PLACES};
+use tsugi_core::settings::Settings;
 use tsugi_core::todo::Todo;
 
 #[derive(Serialize)]
 pub struct Shown {
     folder: Option<PathBuf>,
+    clients: Vec<String>,
     today: NaiveDate,
     places: usize,
     board: Option<Board>,
@@ -26,7 +28,8 @@ pub struct Shown {
 pub fn board(handle: AppHandle, tsugi: State<Tsugi>) -> Shown {
     let inner = tsugi.lock();
     Shown {
-        folder: inner.folder.clone(),
+        folder: inner.settings.folder.clone(),
+        clients: inner.settings.clients.clone(),
         today: today(),
         places: PLACES,
         board: inner.board.clone().map(|b| b.shown(today())),
@@ -39,7 +42,7 @@ pub fn board(handle: AppHandle, tsugi: State<Tsugi>) -> Shown {
 fn change<T>(handle: &AppHandle, tsugi: &Tsugi, write: impl FnOnce(&Path) -> Result<T, Refused>) -> Result<T, Refused> {
     let result = {
         let mut inner = tsugi.lock();
-        let folder = inner.folder.clone().ok_or_else(|| tr!("choose a folder first"))?;
+        let folder = inner.settings.folder.clone().ok_or_else(|| tr!("choose a folder first"))?;
         // What others changed until now is theirs.
         inner.read("file");
         let result = write(&folder);
@@ -67,9 +70,27 @@ pub fn pick_folder(handle: AppHandle, tsugi: State<Tsugi>) -> Result<bool, Strin
     let Some(folder) = handle.dialog().file().blocking_pick_folder() else {
         return Ok(false);
     };
-    tsugi.use_folder(folder.into_path().map_err(|e| e.to_string())?)?;
+    let folder = Some(folder.into_path().map_err(|e| e.to_string())?);
+    let settings = Settings {
+        folder,
+        ..tsugi.lock().settings.clone()
+    };
+    tsugi.change_settings(settings)?;
     state::show(&handle);
     Ok(true)
+}
+
+/// The names whose notes never go to Claude.
+#[tauri::command(async)]
+pub fn set_clients(handle: AppHandle, tsugi: State<Tsugi>, clients: Vec<String>) -> Result<(), String> {
+    let clients = clients.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect();
+    let settings = Settings {
+        clients,
+        ..tsugi.lock().settings.clone()
+    };
+    tsugi.change_settings(settings)?;
+    state::show(&handle);
+    Ok(())
 }
 
 #[tauri::command]

@@ -25,7 +25,7 @@ export function toast(message, kind = 'info') {
 export const columns = { inbox: t('Inbox'), ready: t('Ready'), today: t('Today'), waiting: t('Waiting'), done: t('Done') };
 export const whos = { me: t('You'), claude: 'Claude', together: t('Together') };
 export const areas = { company: t('Company'), private: t('Private'), server: t('Server') };
-const sources = { mail: t('from mail'), server: t('from a server') };
+const sources = { draft: t('quick note'), mail: t('from mail'), server: t('from a server') };
 export const source = (name) => (Object.hasOwn(sources, name) ? sources[name] : null);
 
 export const options = (names, chosen) => Object.entries(names).map(([value, text]) => h('option', { value, selected: value === chosen }, text));

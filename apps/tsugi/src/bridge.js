@@ -12,6 +12,7 @@ export const api = {
   /** Refused with { kind: 'changed' | 'full' | 'reason' | 'error' }; nothing is written then. */
   save: (card, todo) => invoke('save', { id: card.id, rev: card.rev, todo }),
   pickFolder: () => invoke('pick_folder'),
+  setClients: (clients) => invoke('set_clients', { clients }),
   updateNow: () => invoke('update_now'),
   /** Called when a file changed, whoever changed it. */
   onRead: (fn) => listen('tsugi-read', fn),

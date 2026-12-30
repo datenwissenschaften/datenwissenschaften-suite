@@ -1,11 +1,15 @@
 //! Tsugi (次, next): a todo board over a folder with one Markdown file per todo. The rules live in `tsugi-core`; this
-//! crate watches the folder, shows the board and keeps one setting, the folder. Only the updater opens a connection.
+//! crate watches the folder, shows the board, answers Flow Launcher and has Claude word quick notes (`wording`). Only
+//! that and the updater open a connection.
 
 mod commands;
+mod flow;
 mod state;
 mod tray;
 mod window;
+mod wording;
 
+pub use flow::answer as flow;
 use tauri::RunEvent;
 
 pub fn run() {
@@ -21,6 +25,7 @@ pub fn run() {
             commands::add,
             commands::save,
             commands::pick_folder,
+            commands::set_clients,
             commands::update_now,
         ])
         .build(tauri::generate_context!())

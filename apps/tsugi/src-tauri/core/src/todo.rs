@@ -47,7 +47,7 @@ pub struct Todo {
     pub column: Column,
     pub who: Who,
     pub area: Area,
-    /// Where it came from, such as `note`, `mail` or `server`.
+    /// Where it came from, such as `note`, `draft`, `mail` or `server`.
     pub source: String,
     pub created: NaiveDate,
     /// Real deadlines only.
