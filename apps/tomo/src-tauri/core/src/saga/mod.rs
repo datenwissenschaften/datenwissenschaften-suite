@@ -18,7 +18,7 @@ pub use suite_claude::Claude;
 use suite_i18n::tr;
 
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The reason a hit from an excluded folder shows instead of Claude's; the window translates both by the hit's flags.
 pub const PRIVATE_REASON: &str = "Not sent to Claude (excluded folder)";
@@ -61,6 +61,16 @@ pub fn excluded(path: &str, exclude: &[String]) -> bool {
         .map(|e| norm(e))
         .filter(|e| !e.is_empty())
         .any(|e| path.strip_prefix(&e).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\')))
+}
+
+/// Kami as installed for all users (`%ProgramFiles%`), else for this one (`%LOCALAPPDATA%`).
+pub fn kami(all_users: &Path, this_user: &Path) -> PathBuf {
+    let [all, own] = [all_users, this_user].map(|dir| dir.join(r"Kami\DatenwissenschaftenKami.exe"));
+    if own.is_file() && !all.is_file() {
+        own
+    } else {
+        all
+    }
 }
 
 /// Kami's command line for a hit: `--page=N` first, so an older Kami (which ignores flags) still opens the file.

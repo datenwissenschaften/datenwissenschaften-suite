@@ -104,8 +104,8 @@ pub fn saga_open(tomo: State<Tomo>, path: String, page: u32) -> Res<()> {
         return Err(tr!("Only PDFs in Saga's folders open from here."));
     }
     let kami = std::env::var_os("TOMO_KAMI_EXE").map(PathBuf::from).unwrap_or_else(|| {
-        let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-        local.join(r"Kami\DatenwissenschaftenKami.exe")
+        let dir = |name| std::env::var_os(name).map(PathBuf::from).unwrap_or_default();
+        saga::kami(&dir("ProgramFiles"), &dir("LOCALAPPDATA"))
     });
     std::process::Command::new(&kami)
         .args(saga::kami_args(Path::new(&path), page.max(1)))

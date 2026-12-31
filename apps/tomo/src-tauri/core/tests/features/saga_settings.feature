@@ -87,3 +87,14 @@ Feature: Saga's settings and how a hit opens
 
   Scenario: A hit opens in Kami at its page
     Then opening "C:\Docs\Invoice 7.pdf" at page 3 runs Kami with "--page=3" and "C:\Docs\Invoice 7.pdf"
+
+  Scenario Outline: Kami is found where it is installed
+    Given Kami is installed for "<installed>"
+    Then hits open in the Kami for "<opens>"
+
+    Examples:
+      | installed            | opens     |
+      | all users            | all users |
+      | this user            | this user |
+      | all users, this user | all users |
+      | nobody               | all users |

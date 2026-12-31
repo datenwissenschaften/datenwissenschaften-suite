@@ -867,3 +867,20 @@ fn no_model_file(w: &mut W, name: String) {
     let dir = model_dir(w);
     assert!(!dir.join(&name).exists() && !dir.join(format!("{name}.part")).exists());
 }
+
+#[given(expr = "Kami is installed for {string}")]
+fn kami_installed(w: &mut W, who: String) {
+    let dir = tempfile::tempdir().expect("a temp folder");
+    for place in who.split(", ").filter(|p| *p != "nobody") {
+        std::fs::create_dir_all(dir.path().join(place).join("Kami")).unwrap();
+        std::fs::write(dir.path().join(place).join(r"Kami\DatenwissenschaftenKami.exe"), "").unwrap();
+    }
+    w.saga.dir = Some(dir);
+}
+
+#[then(expr = "hits open in the Kami for {string}")]
+fn kami_opens(w: &mut W, who: String) {
+    let dir = w.saga.dir.as_ref().unwrap().path();
+    let kami = saga::kami(&dir.join("all users"), &dir.join("this user"));
+    assert_eq!(kami, dir.join(who).join(r"Kami\DatenwissenschaftenKami.exe"));
+}
