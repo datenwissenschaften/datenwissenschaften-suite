@@ -19,6 +19,8 @@ export const api = {
   /** The files that notes name in backticks: [{ text, path }]. */
   links: (notes) => invoke('links', { notes }),
   openFile: (text) => invoke('open_file', { text }),
+  /** Opens a new session about the quest in the Claude app. */
+  openSession: (id) => invoke('open_session', { id }),
   updateNow: () => invoke('update_now'),
   /** Called when a file changed, whoever changed it. */
   onRead: (fn) => listen('tsugi-read', fn),

@@ -33,6 +33,7 @@ pub fn run() {
             commands::set_mail,
             commands::links,
             commands::open_file,
+            commands::open_session,
             commands::update_now,
         ])
         .build(tauri::generate_context!())
