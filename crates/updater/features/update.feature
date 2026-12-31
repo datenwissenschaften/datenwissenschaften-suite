@@ -41,3 +41,19 @@ Feature: Quiet self-update
     When the user next starts the copy for all users, or closes the per-user copy
     Then the per-user copy is uninstalled quietly and its settings stay
     And shortcuts, file types and autostart lead to the copy for all users
+
+  Scenario: A tray app doesn't wait for someone to quit it
+    Given a tray app is installed for all users and older than the latest release
+    And none of its windows is open, it isn't in the middle of work and nobody has used the computer for 10 minutes
+    When it finds the newer release
+    Then it closes, the task installs the newer version and the app is open again without a window
+
+  Scenario: The restart button works for an app installed for all users
+    Given an app is installed for all users and says that a newer version is ready
+    When the user clicks "Restart to update"
+    Then it closes and the newer version opens by itself
+
+  Scenario: An install that fails doesn't close the app again and again
+    Given the task can't install the newer version
+    When a tray app closed for it by itself
+    Then the old version is open again after 10 minutes and doesn't close by itself for that version again

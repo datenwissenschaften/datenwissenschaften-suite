@@ -23,8 +23,8 @@ pub struct Overview {
     telemetry: Option<Telemetry>,
     kanade: Snapshot,
     ichi: Value,
-    /// The new version that waits: what to say, and the button's text when Tomo can restart into it.
-    update: Option<(String, Option<String>)>,
+    /// The new version that waits: what to say, and the button's text.
+    update: Option<(String, String)>,
 }
 
 #[tauri::command]
@@ -36,7 +36,7 @@ pub fn overview(handle: AppHandle, tomo: State<Tomo>) -> Overview {
         telemetry: shizuka::telemetry(),
         kanade: tomo.kanade.snapshot(),
         ichi: ichi::info(),
-        update: tray::waiting(&handle).map(|w| (w.text(), w.restarts.then(|| w.menu()))),
+        update: tray::waiting(&handle).map(|w| (w.text(), w.menu())),
     }
 }
 
@@ -77,7 +77,7 @@ pub fn kanade_mute(tomo: State<Tomo>) -> Res<()> {
 
 #[tauri::command]
 pub fn update_now(handle: AppHandle) {
-    tray::update_now(&handle);
+    suite_updater::restart(&handle);
 }
 
 #[tauri::command]

@@ -37,7 +37,6 @@
   "Discard changes": "Änderungen verwerfen",
   "This todo was just changed": "Diese Aufgabe wurde gerade geändert",
   "Restart to update to {version}": "Neu starten und auf {version} aktualisieren",
-  "Quit to update to {version}": "Beenden und auf {version} aktualisieren",
   "Choose another folder": "Anderen Ordner wählen",
   "Tsugi keeps every todo as a small text file. Choose the folder for them.": "Tsugi speichert jede Aufgabe als kleine Textdatei. Wähle den Ordner dafür.",
   "Choose a folder": "Ordner wählen",

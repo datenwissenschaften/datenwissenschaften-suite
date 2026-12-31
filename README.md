@@ -33,7 +33,9 @@ Nobody types a password for an update, and an update never interrupts work or dr
   `C:\Program Files\Tomo\suite-update.exe` ([`crates/machine-update`](crates/machine-update)) as SYSTEM at boot,
   every 4 hours and whenever one of the apps exits (users may start the task, nothing else). For each app installed
   for all users it fetches the latest stable release, downloads a newer installer into its own folder (admins
-  only), verifies it and installs it quietly, but only while that app isn't running. Log:
+  only), verifies it and installs it quietly, but only while that app isn't running. An app
+  that stays in the tray closes for it by itself when none of its windows is open and nobody has used the computer
+  for 10 minutes, and opens again; its button "Restart to update" does the same at once. Log:
   `C:\Program Files\Tomo\suite-update.log`.
 - **Installed per user:** at start and every 4 hours the app checks the latest release in the background and
   downloads a newer version; the installer runs quietly when you close the app's last window.

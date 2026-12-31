@@ -32,7 +32,7 @@ function draw() {
   const { folder, board, problem, update } = data;
   const focused = document.activeElement?.dataset?.id;
   $('btn-update').hidden = !update;
-  if (update) $('btn-update').textContent = update[1] ? t('Restart to update to {version}', { version: update[0] }) : t('Quit to update to {version}', { version: update[0] });
+  if (update) $('btn-update').textContent = t('Restart to update to {version}', { version: update });
   $('btn-settings').hidden = !folder;
   const failing = data.servers[2].error ? t('Servers: {problem}', { problem: data.servers[2].error }) : data.mail[1].error && t('Mail: {problem}', { problem: data.mail[1].error });
   $('btn-settings').textContent = failing ? `⚠ ${t('Settings')}` : t('Settings');

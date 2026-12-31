@@ -5407,6 +5407,7 @@ dependencies = [
  "suite-machine-update",
  "tauri",
  "tauri-plugin-updater",
+ "windows",
  "winreg 0.55.0",
 ]
 

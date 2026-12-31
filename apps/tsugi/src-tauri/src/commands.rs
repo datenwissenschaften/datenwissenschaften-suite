@@ -1,7 +1,7 @@
 //! What the window may ask for.
 
+use crate::servers;
 use crate::state::{self, today, Tsugi};
-use crate::{servers, tray};
 use chrono::NaiveDate;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -24,8 +24,8 @@ pub struct Shown {
     places: usize,
     board: Option<Board>,
     problem: Option<String>,
-    /// The waiting version, and whether a restart installs it.
-    update: Option<(String, bool)>,
+    /// The waiting version.
+    update: Option<String>,
 }
 
 #[tauri::command]
@@ -125,5 +125,5 @@ pub fn set_mail(handle: AppHandle, tsugi: State<Tsugi>, on: bool) -> Result<(), 
 
 #[tauri::command]
 pub fn update_now(handle: AppHandle) {
-    tray::update_now(&handle);
+    suite_updater::restart(&handle);
 }
