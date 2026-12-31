@@ -1,16 +1,24 @@
 # Tsugi (DatenwissenschaftenTsugi)
 
-**Tsugi** (次, "next") is a todo board that one person and Claude keep together. A Tauri 2 app: the rules are Rust
-(`src-tauri/core`), the board is plain JavaScript in WebView2 (`src/`).
+**Tsugi** (次, "next") is a todo list that one person and Claude keep together, shown as a quest log. A Tauri 2 app: the rules are Rust
+(`src-tauri/core`), the window is plain JavaScript in WebView2 (`src/`).
 
-| Column | Holds |
+| State | Holds |
 | --- | --- |
-| Inbox | Proposals, to accept or reject |
-| Ready | Decided, can start |
-| Today | Planned for today: at most three todos of the person's, with those in progress; Claude's own work doesn't count |
-| In progress | Someone is working on it right now |
-| Waiting | Needs someone or a day; on that day it goes back to Ready by itself |
-| Done | The last 7 days; older ones stay in the folder |
+| Proposals (`inbox`) | Proposals, to accept or reject |
+| Available (`ready`) | Decided, can start |
+| Today (`today`) | Planned for today: at most three todos of the person's, with those in progress; Claude's own work doesn't count |
+| In progress (`doing`) | Someone is working on it right now |
+| Waiting (`waiting`) | Needs someone or a day; on that day it is available again by itself |
+| Completed (`done`) | The last 7 days; older ones stay in the folder |
+
+## Experience
+
+A finished quest gives experience by its size: small 10 XP, medium 30, large 80. Whoever did it earns it, both for `together`.
+Rejected ones give nothing, and opening a quest again takes it back. Level 1 takes 100 XP, each further level 100 more than the
+one before. Each area has a level of its own for the person, and weeks in a row with something finished are counted.
+
+All of it is worked out from the files: Tsugi writes `xp` when a todo becomes `done`. What was done before gives nothing.
 
 ## The files
 
@@ -22,6 +30,7 @@ title: Sign the contract
 column: waiting          # inbox, ready, today, doing, waiting, done
 who: me                  # me, claude, together
 area: company            # company, private, server
+size: small              # optional: small, medium, large; medium without it
 due: 2027-02-01          # optional, real deadlines only
 from: 2027-01-15         # optional, waits until this day
 waiting_for: the lawyer  # optional
@@ -38,13 +47,14 @@ Notes in Markdown, also what should be there at the end.
 - The file's name is the todo's name for good. Unknown keys are kept, `CLAUDE.md` is no todo.
 - A file or folder named in backticks in the notes, such as `` `Contracts\2027.pdf` ``, gets a link below them: by its full path, or
   from the todo folder, the folder around it or one of that one's folders. Documents open; anything else is shown in its folder.
-- A file that can't be read shows in the Inbox with the reason and is never written.
+- `- [ ] call them` in the notes is a goal to tick off in the window.
+- A file that can't be read shows in the proposals with the reason and is never written.
 - Nothing is overwritten unseen: when a file changed meanwhile, both changes are kept, or the panel asks when they
   touch the same field.
 - `approval: needed` marks work that deletes, publishes, pays, sends or changes a server. Claude waits for *Allow*.
 - `log.jsonl` gets one line per change: when, who (`me`, `file` or `tsugi`), which todo and what.
 
-Keys: N new todo, arrows to move between cards, Ctrl+←/→ to move a card, Enter to open, Esc to save. One todo is always open.
+Keys: N new quest, ↑/↓ to move between quests, Ctrl+←/→ to change the state, Enter to open, Esc to save. One todo is always open.
 
 ## Quick notes
 

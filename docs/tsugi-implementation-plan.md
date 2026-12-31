@@ -39,4 +39,6 @@ A todo board that one person and a Claude Code session keep together. Todos come
 4. **Server problems.** Built; see `servers.feature`. Metric: share of server todos that needed action (target over 80 %).
 5. **Mail.** Built; see `mail.feature`. Metric: accepted share of proposals (target over 70 %); below 50 % after two weeks the rules change or it goes.
 
+6. **Quest log.** Built; see `quests.feature`. The board became a log with the open quest beside it; experience by size, separate for the person and Claude, with levels, one level per area and weeks in a row. It starts at zero and is worked out from the files, so there is nothing else to store. Experiment: none, one user; metric: finished todos of the person per week (from `log.jsonl`), against the weeks before.
+
 Open: use all of it for two weeks, then look at the metrics in `log.jsonl`.

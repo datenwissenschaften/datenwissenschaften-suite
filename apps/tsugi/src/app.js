@@ -1,17 +1,19 @@
-// The board: six columns, moved by mouse or keyboard.
+// The quest log: the quests by state on the left, the open one on the right.
 
 import '@fontsource-variable/inter';
 import './styles.css';
 import { api } from './bridge.js';
 import * as editor from './editor.js';
+import { goals } from './goals.js';
 import { t, translatePage } from './i18n.js';
-import { areas, columns, day, h, moment, options, source, toast, whos } from './ui.js';
+import { areas, columns, day, h, moment, options, sizes, source, title, toast, whos } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const order = Object.keys(columns);
 let data = null;
 let drawn = '';
-let dragged = null;
+/** The states as the log shows them. */
+const groups = ['doing', 'today', 'inbox', 'ready', 'waiting', 'done'];
 
 const find = (id) => data?.board?.cards.find((c) => c.id === id);
 const place = (card) => ['today', 'doing'].includes(card.todo.column) && card.todo.who !== 'claude';
@@ -19,15 +21,16 @@ const place = (card) => ['today', 'doing'].includes(card.todo.column) && card.to
 /** The first of these is open when nothing else is. */
 const first = ['today', 'doing', 'ready', 'waiting', 'inbox', 'done'];
 
-/** Fetches and draws again, unless nothing changed or a card is being dragged. One todo is always open. */
+/** Fetches and draws again, unless nothing changed. One todo is always open. */
 async function reload() {
   const fresh = await api.board();
   const text = JSON.stringify(fresh);
-  if (dragged) return;
   if (text !== drawn) {
     drawn = text;
+    const before = data?.quests;
     data = fresh;
     draw();
+    if (before && data.quests) cheer(before, data.quests);
   }
   if (editor.renew(find(editor.openId()))) {
     const cards = data.board?.cards ?? [];
@@ -53,6 +56,8 @@ function draw() {
   $('btn-settings').textContent = failing ? `⚠ ${t('Settings')}` : t('Settings');
   $('btn-settings').title = failing || '';
   $('quick').hidden = !board;
+  $('players').hidden = !data.quests;
+  if (data.quests) players(data.quests);
   $('problem').hidden = !problem;
   $('problem').textContent = problem ?? '';
   if (!board) {
@@ -60,36 +65,53 @@ function draw() {
     $('board').replaceChildren(h('div', { class: 'empty' }, h('p', {}, text), h('button', { class: 'btn primary', onclick: pick }, t('Choose a folder'))));
     return;
   }
-  const scrolled = [...document.querySelectorAll('.cards')].map((el) => el.scrollTop);
-  $('board').replaceChildren(...order.map((name) => column(name, board)));
-  document.querySelectorAll('.cards').forEach((el, i) => (el.scrollTop = scrolled[i] ?? 0));
+  const scrolled = $('board').scrollTop;
+  $('board').replaceChildren(...groups.map((name) => group(name, board)));
+  $('board').scrollTop = scrolled;
   if (focused) focus(focused);
 }
 
-function column(name, board) {
+/** How far someone is in their level. */
+const bar = ({ level, gained, needed }, name) => h('progress', { max: needed, value: gained, 'aria-label': `${name}: ${t('Level {level}', { level })}` });
+
+function players({ me, claude, weeks, ...skills }) {
+  const player = (name, progress, ...more) =>
+    h('section', { class: 'player' },
+      h('p', {}, h('strong', {}, name), ' ', t('Level {level}', { level: progress.level }), ' · ', title(progress.level)),
+      bar(progress, name),
+      h('p', { class: 'meta' }, h('span', {}, t('{gained} of {needed} XP', progress)), ...more));
+  $('players').replaceChildren(
+    player(whos.me, me,
+      weeks > 0 && h('span', {}, weeks === 1 ? t('1 week in a row') : t('{weeks} weeks in a row', { weeks })),
+      ...Object.entries(areas).map(([area, name]) => h('span', { title: t('{gained} of {needed} XP', skills[area]) }, `${name}: ${t('Level {level}', { level: skills[area].level })}`))),
+    player(whos.claude, claude));
+}
+
+/** Says what was earned since the last look. */
+function cheer(before, now) {
+  for (const [who, name] of [['me', whos.me], ['claude', whos.claude]]) {
+    const more = now[who].xp - before[who].xp;
+    if (more <= 0) continue;
+    toast(t('{name}: +{xp} XP', { name, xp: more }));
+    if (now[who].level > before[who].level) toast(t('{name} reached level {level}: {title}', { name, level: now[who].level, title: title(now[who].level) }), 'level');
+  }
+}
+
+function group(name, board) {
   const cards = board.cards.filter((c) => c.todo.column === name);
+  const broken = name === 'inbox' ? board.broken : [];
+  // Only today says that it is empty.
+  if (name !== 'today' && !cards.length && !broken.length) return '';
   // What is in progress still takes its place in today.
   const taken = name === 'today' ? board.cards.filter(place).length : 0;
   const count = name === 'today' ? t('{count} of {places}', { count: taken, places: data.places }) : cards.length;
-  const el = h('section', { class: `column is-${name}`, 'aria-label': columns[name] },
-    h('h2', {}, columns[name], h('span', { class: `count ${taken > data.places ? 'is-over' : ''}` }, String(count))),
-    h('div', { class: 'cards' },
-      name === 'inbox' && board.broken.map((b) => h('div', { class: 'card is-broken' }, h('strong', {}, t('{file} can’t be read', { file: b.file })), h('p', { class: 'meta' }, b.error))),
-      cards.map(card),
-      name === 'done' && cards.length > 0 && h('p', { class: 'hint' }, t('The last 7 days'))));
-  el.addEventListener('dragover', (e) => {
-    if (!dragged) return;
-    e.preventDefault();
-    el.classList.add('is-target');
-  });
-  el.addEventListener('dragleave', (e) => el.contains(e.relatedTarget) || el.classList.remove('is-target'));
-  el.addEventListener('drop', (e) => {
-    e.preventDefault();
-    const card = dragged;
-    dragged = null;
-    el.classList.remove('is-target');
-    if (card) move(card, name);
-  });
+  const key = `open-${name}`;
+  const el = h('details', { class: `group is-${name}`, open: (localStorage.getItem(key) ?? String(name !== 'done')) === 'true' },
+    h('summary', {}, columns[name], h('span', { class: `count ${taken > data.places ? 'is-over' : ''}` }, String(count))),
+    broken.map((b) => h('div', { class: 'card is-broken' }, h('strong', {}, t('{file} can’t be read', { file: b.file })), h('p', { class: 'meta' }, b.error))),
+    cards.map(card),
+    name === 'done' && cards.length > 0 && h('p', { class: 'hint' }, t('The last 7 days')));
+  el.addEventListener('toggle', () => localStorage.setItem(key, el.open));
   return el;
 }
 
@@ -97,16 +119,18 @@ function card(c) {
   const { todo } = c;
   const late = todo.due && todo.due <= data.today && todo.column !== 'done';
   const waits = todo.column === 'waiting';
+  const steps = goals(todo.notes);
   const allowed = todo.approval === 'given' && todo.column !== 'done';
   const act = (fn) => (e) => (e.stopPropagation(), fn());
-  const el = h('article', { class: `card ${todo.rejected ? 'is-rejected' : ''} ${allowed ? 'is-allowed' : ''}`, 'data-id': c.id, tabIndex: 0, draggable: true, onclick: () => open(c) },
-    h('strong', {}, todo.title),
+  const el = h('article', { class: `card ${todo.rejected ? 'is-rejected' : ''} ${allowed ? 'is-allowed' : ''}`, 'data-id': c.id, tabIndex: 0, onclick: () => open(c) },
+    h('div', { class: 'line' }, h('strong', {}, todo.title), !todo.rejected && h('span', { class: 'xp' }, t('{xp} XP', { xp: todo.xp ?? xp(todo) }))),
     h('p', { class: 'meta' },
       h('span', { class: `who is-${todo.who}` }, whos[todo.who]),
       h('span', {}, areas[todo.area]),
       source(todo.source) && h('span', {}, source(todo.source)),
       todo.due && todo.column !== 'done' && h('span', { class: late ? 'is-late' : '' }, t('due {day}', { day: day(todo.due) })),
       todo.count && todo.column !== 'done' && h('span', {}, t('failed {count}×, last {time}', { count: todo.count, time: moment(todo.last) })),
+      steps.length > 0 && h('span', {}, t('{done} of {all} goals', { done: steps.filter((g) => g.done).length, all: steps.length })),
       todo.client_mails && h('span', {}, t('{count} mails', { count: todo.client_mails })),
       waits && todo.waiting_for && h('span', {}, t('for {whom}', { whom: todo.waiting_for })),
       waits && todo.from && h('span', {}, t('until {day}', { day: day(todo.from) })),
@@ -118,17 +142,10 @@ function card(c) {
     todo.approval === 'needed' && ['ready', 'today', 'doing'].includes(todo.column) && h('div', { class: 'actions' },
       h('span', { class: 'ask' }, t('Claude needs your OK')),
       h('button', { class: 'btn', onclick: act(() => save(c, { approval: 'given' })) }, t('Allow'))));
-  el.addEventListener('dragstart', (e) => {
-    dragged = c;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', todo.title);
-  });
-  el.addEventListener('dragend', () => {
-    dragged = null;
-    reload();
-  });
   return el;
 }
+
+const xp = (todo) => data.rewards[Object.keys(sizes).indexOf(todo.size ?? 'medium')];
 
 const focus = (id) => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus();
 
@@ -169,7 +186,7 @@ function makeRoom(c, change) {
     if (await save(other, { column: 'ready' })) await save(find(c.id) ?? c, change);
   };
   dialog.replaceChildren(
-    h('h3', {}, t('Today is full. Which one goes back to Ready?')),
+    h('h3', {}, t('Today is full. Which one goes back to Available?')),
     h('div', { class: 'choices' }, data.board.cards.filter(place).map((other) => h('button', { class: 'btn', onclick: () => back(other) }, other.todo.title))),
     h('button', { class: 'btn quiet', onclick: () => dialog.close() }, t('None, leave it')));
   dialog.showModal();
@@ -263,20 +280,13 @@ function keys(e) {
     return;
   }
   if (e.key === 'Enter') return e.preventDefault(), open(c);
-  const at = order.indexOf(c.todo.column);
   if (e.ctrlKey && step) {
     e.preventDefault();
-    const name = order[at + step];
+    const name = order[order.indexOf(c.todo.column) + step];
     if (name) move(c, name);
-  } else if (step) {
-    e.preventDefault();
-    for (let i = at + step; order[i]; i += step) {
-      const next = document.querySelector(`.column.is-${order[i]} .card[data-id]`);
-      if (next) return next.focus();
-    }
   } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
-    const all = [...e.target.parentElement.querySelectorAll('.card[data-id]')];
+    const all = [...document.querySelectorAll('.group[open] .card[data-id]')];
     all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
   }
 }
@@ -303,6 +313,7 @@ function start() {
   theme();
   document.addEventListener('keydown', keys);
   editor.onSaved(reload);
+  editor.onMove((c, change) => save(c, change));
   document.body.classList.add('is-ready');
   api.onRead(reload);
   reload();

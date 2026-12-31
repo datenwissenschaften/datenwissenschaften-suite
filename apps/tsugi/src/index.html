@@ -21,15 +21,16 @@
         </div>
       </header>
       <form id="quick" hidden>
-        <input id="quick-title" placeholder="New todo (N)" aria-label="New todo" autocomplete="off" />
+        <input id="quick-title" placeholder="New quest (N)" aria-label="New quest" autocomplete="off" />
         <select id="quick-who" aria-label="Who"></select>
         <select id="quick-area" aria-label="Area"></select>
         <button class="btn primary">Add</button>
       </form>
+      <div id="players" hidden></div>
       <p id="problem" role="alert" hidden></p>
       <div id="workspace">
-        <main id="board"></main>
-        <aside id="editor" aria-label="Todo" hidden></aside>
+        <main id="board" aria-label="Quest log"></main>
+        <aside id="editor" aria-label="Quest" hidden></aside>
       </div>
     </div>
     <dialog id="full"></dialog>

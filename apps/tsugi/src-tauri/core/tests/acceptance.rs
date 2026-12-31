@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use tempfile::TempDir;
 use tsugi_core::board::{self, Board, Card, Refused};
 use tsugi_core::mail::{Memory, Reader};
+use tsugi_core::quests::{quests, Progress, Quests};
 use tsugi_core::servers::{self, Seen};
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Area, Column, Todo, Who};
@@ -97,6 +98,7 @@ impl W {
             area: Area::Company,
             source: "note".into(),
             created: self.today,
+            size: None,
             due: None,
             from: None,
             waiting_for: None,
@@ -159,10 +161,10 @@ fn is_there(w: &mut W, title: String, name: String) {
     w.put(&w.todo(&title, column(&name)));
 }
 
-#[given(regex = r#"^"(.+)" for claude is in (\w+)$"#)]
-fn for_claude(w: &mut W, title: String, name: String) {
+#[given(regex = r#"^"(.+)" for (me|claude|together) is in (\w+)$"#)]
+fn for_whom(w: &mut W, title: String, who: String, name: String) {
     w.put(&Todo {
-        who: Who::Claude,
+        who: serde_json::from_value(who.into()).unwrap(),
         ..w.todo(&title, column(&name))
     });
 }
@@ -719,4 +721,69 @@ fn lead_to(w: &mut W, files: String) {
 #[then(regex = r#"^"(.+)" is (opened|shown)$"#)]
 fn is_opened(_: &mut W, file: String, how: String) {
     assert_eq!(links::opens(&PathBuf::from(file)), how == "opened");
+}
+
+fn earned(w: &W) -> Quests {
+    quests(&Board::read(&w.folder()).unwrap(), w.today)
+}
+
+#[given(regex = r#"^"(.+)" of size (\w+) is in (\w+)$"#)]
+fn sized(w: &mut W, title: String, size: String, name: String) {
+    w.put(&Todo {
+        size: Some(serde_json::from_value(size.into()).unwrap()),
+        ..w.todo(&title, column(&name))
+    });
+}
+
+#[given(regex = r"^I finished (\d) medium quests for the server$")]
+fn finished_some(w: &mut W, count: u32) {
+    for n in 0..count {
+        let mut todo = w.todo(&format!("Done {n}"), Column::Done);
+        todo.area = Area::Server;
+        w.put(&todo);
+    }
+}
+
+#[given(regex = r"^I finished quests on (.+)$")]
+fn finished_on(w: &mut W, days: String) {
+    let today = w.today;
+    for day in days.split(' ') {
+        w.today = date(day);
+        w.put(&w.todo(&format!("On {day}"), Column::Done));
+    }
+    w.today = today;
+}
+
+#[when(regex = r"^(\d+) days pass$")]
+fn days_pass(w: &mut W, days: i64) {
+    w.today += Duration::days(days);
+    w.read("file");
+}
+
+#[then(regex = r"^(I|Claude) (?:have|has) (\d+) XP$")]
+fn has_xp(w: &mut W, who: String, xp: u32) {
+    let all = earned(w);
+    assert_eq!(if who == "I" { all.me } else { all.claude }.xp, xp, "{all:?}");
+}
+
+#[then(regex = r#"^the board does not show "(.+)"$"#)]
+fn not_shown(w: &mut W, title: String) {
+    let board = Board::read(&w.folder()).unwrap().shown(w.today);
+    assert!(board.cards.iter().all(|c| c.todo.title != title));
+}
+
+#[then(regex = r"^(\d+) XP are level (\d+), with (\d+) of (\d+) XP towards the next$")]
+fn is_level(_: &mut W, xp: u32, level: u32, gained: u32, needed: u32) {
+    assert_eq!(Progress::of(xp), Progress { xp, level, gained, needed });
+}
+
+#[then(regex = r"^my level for the (server|company) is (\d+)$")]
+fn area_level(w: &mut W, area: String, level: u32) {
+    let all = earned(w);
+    assert_eq!(if area == "server" { all.server } else { all.company }.level, level);
+}
+
+#[then(regex = r"^I have (\d+) weeks in a row$")]
+fn in_a_row(w: &mut W, weeks: u32) {
+    assert_eq!(earned(w).weeks, weeks);
 }
