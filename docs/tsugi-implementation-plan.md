@@ -41,4 +41,6 @@ A todo board that one person and a Claude Code session keep together. Todos come
 
 6. **Quest log.** Built; see `quests.feature`. The board became a log with the open quest beside it; experience by size, separate for the person and Claude, with levels, one level per area and weeks in a row. It starts at zero and is worked out from the files, so there is nothing else to store. Experiment: none, one user; metric: finished todos of the person per week (from `log.jsonl`), against the weeks before.
 
+7. **A session per quest.** Built; see `session.feature`. Taking a quest on opens the Claude app with a request to read it and interview the person. The app's link only fills the request in, so nothing runs before Enter. Experiment: none, one user; metric: quests done within two days of being taken on.
+
 Open: use all of it for two weeks, then look at the metrics in `log.jsonl`.

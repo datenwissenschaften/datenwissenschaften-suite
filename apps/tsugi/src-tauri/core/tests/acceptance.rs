@@ -8,6 +8,7 @@ use tsugi_core::board::{self, Board, Card, Refused};
 use tsugi_core::mail::{Memory, Reader};
 use tsugi_core::quests::{quests, Progress, Quests};
 use tsugi_core::servers::{self, Seen};
+use tsugi_core::session::{session, Session};
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Area, Column, Todo, Who};
 use tsugi_core::{draft, flow, links};
@@ -45,6 +46,7 @@ struct W {
     /// What Claude was asked in the last round.
     asked: Vec<String>,
     links: Vec<PathBuf>,
+    session: Option<Result<Session, String>>,
 }
 
 fn column(name: &str) -> Column {
@@ -83,6 +85,7 @@ impl W {
             memory: Memory::default(),
             asked: Vec::new(),
             links: Vec::new(),
+            session: None,
         }
     }
 
@@ -786,4 +789,70 @@ fn area_level(w: &mut W, area: String, level: u32) {
 #[then(regex = r"^I have (\d+) weeks in a row$")]
 fn in_a_row(w: &mut W, weeks: u32) {
     assert_eq!(earned(w).weeks, weeks);
+}
+
+#[given(regex = r#"^"(.+)" is in (\w+) with the note "(.+)"$"#)]
+fn with_note(w: &mut W, title: String, name: String, notes: String) {
+    w.put(&Todo {
+        notes,
+        ..w.todo(&title, column(&name))
+    });
+}
+
+#[given(regex = r#"^a mail asked for "(.+)" with the note "(.+)"$"#)]
+fn mail_note(w: &mut W, title: String, notes: String) {
+    with_note(w, title, "ready".into(), notes);
+}
+
+#[given(regex = r#"^there is a project "(.+)" with the plan "(.+)"$"#)]
+fn project(w: &mut W, name: String, plan: String) {
+    some_file(w, format!("{name}/.git/HEAD"));
+    some_file(w, format!("{name}/{plan}"));
+}
+
+#[when(regex = r#"^a session is opened for "(.+)"$"#)]
+fn open_session(w: &mut W, title: String) {
+    let board = Board::read(&w.folder()).unwrap();
+    let id = board.cards.iter().find(|c| c.todo.title == title).map_or("gone", |c| &c.id);
+    w.session = Some(session(&board, &w.settings, id));
+}
+
+fn opened(w: &W) -> &Session {
+    w.session.as_ref().unwrap().as_ref().unwrap()
+}
+
+#[then(regex = r#"^it is asked about "(.+)"$"#)]
+fn asked_about(w: &mut W, title: String) {
+    assert!(opened(w).prompt.starts_with(&format!("Quest: {title}\n")));
+}
+
+#[then("it is told to read the todo's file")]
+fn told_file(w: &mut W) {
+    let file = w.folder().join(&w.file).display().to_string();
+    assert!(opened(w).prompt.contains(&file));
+}
+
+#[then(regex = r#"^it is not told "(.+)"$"#)]
+fn not_told(w: &mut W, text: String) {
+    assert!(!opened(w).prompt.contains(&text));
+}
+
+#[then("it starts in the todo folder")]
+fn starts_there(w: &mut W) {
+    assert_eq!(opened(w).folder, w.folder());
+}
+
+#[then(regex = r#"^it starts in "(.+)"$"#)]
+fn starts_in(w: &mut W, name: String) {
+    assert_eq!(opened(w).folder, w.tmp.path().join(name));
+}
+
+#[then("there is no session because of the client")]
+fn no_client_session(w: &mut W) {
+    assert!(w.session.as_ref().unwrap().as_ref().is_err_and(|e| e.contains("client")));
+}
+
+#[then("there is no session")]
+fn no_session(w: &mut W) {
+    assert!(w.session.as_ref().unwrap().is_err());
 }

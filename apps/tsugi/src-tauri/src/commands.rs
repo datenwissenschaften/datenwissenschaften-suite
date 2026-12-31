@@ -6,12 +6,13 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use suite_i18n::tr;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, Url};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tsugi_core::board::{self, Board, Refused, PLACES};
 use tsugi_core::links::{self, Link};
 use tsugi_core::quests::{quests, Quests};
+use tsugi_core::session::session;
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Size, Todo};
 
@@ -153,6 +154,20 @@ pub fn open_file(handle: AppHandle, tsugi: State<Tsugi>, text: String) -> Result
         opener.reveal_item_in_dir(path)
     }
     .map_err(|e| e.to_string())
+}
+
+/// Opens a new Claude session about a quest in the Claude app. The app only fills in the request; the person sends it.
+#[tauri::command(async)]
+pub fn open_session(handle: AppHandle, tsugi: State<Tsugi>, id: String) -> Result<(), String> {
+    let session = {
+        let mut inner = tsugi.lock();
+        inner.read("file");
+        session(&inner.board.clone().unwrap_or_default(), &inner.settings, &id)?
+    };
+    let folder = session.folder.display().to_string();
+    let link = Url::parse_with_params("claude://code/new", [("q", session.prompt.as_str()), ("folder", &folder)]).map_err(|e| e.to_string())?;
+    let failed = |e: tauri_plugin_opener::Error| tr!("The Claude app can't be opened: {error}", error = e);
+    handle.opener().open_url(link.as_str(), None::<&str>).map_err(failed)
 }
 
 #[tauri::command]

@@ -11,7 +11,7 @@ const names = { title: t('Title'), column: t('State'), who: t('Who'), area: t('A
 /** The todo that is open: { card, fields, approve, newer }; `newer` is its file when that changed while something was typed. */
 let open = null;
 let saved = () => {};
-/** Moves the open quest, given its card and what to change. */
+/** Moves the open quest, given its card, what to change (null: nothing) and whether Claude joins. */
 let move = () => {};
 
 export const onSaved = (fn) => (saved = fn);
@@ -124,13 +124,13 @@ async function showFiles(el, notes) {
   el.replaceChildren(...links.map(({ text, path }) => h('button', { class: 'link', type: 'button', title: path, onclick: () => api.openFile(text).catch((e) => toast(e, 'error')) }, text)));
 }
 
-/** What the state offers to do next: [words, change, whether it is the main one]. */
+/** What the state offers to do next: [words, change, whether it is the main one, whether Claude joins in a new session]. */
 const steps = {
   inbox: [[t('Accept'), { column: 'ready' }, true], [t('Reject'), { column: 'done', rejected: 'yes' }]],
-  ready: [[t('Do it today'), { column: 'today' }, true], [t('Complete'), { column: 'done' }]],
-  today: [[t('Start'), { column: 'doing' }, true], [t('Complete'), { column: 'done' }]],
-  doing: [[t('Complete'), { column: 'done' }, true]],
-  waiting: [[t('Take it up again'), { column: 'ready' }, true]],
+  ready: [[t('Do it today'), { column: 'today' }, true, true], [t('Complete'), { column: 'done' }]],
+  today: [[t('Start'), { column: 'doing' }, true], [t('Complete'), { column: 'done' }], [t('Talk to Claude'), null, false, true]],
+  doing: [[t('Complete'), { column: 'done' }, true], [t('Talk to Claude'), null, false, true]],
+  waiting: [[t('Take it up again'), { column: 'ready' }, true, true]],
   done: [[t('Open it again'), { column: 'ready' }]],
 };
 
@@ -184,7 +184,7 @@ export function edit(card, { column = card.todo.column, focus = 'title' } = {}) 
     h('form', { onsubmit: (e) => (e.preventDefault(), submit()) },
       h('div', { class: 'note', role: 'alert', hidden: true }),
       field('title'),
-      h('div', { class: 'actions' }, steps[todo.column].map(([words, change, main]) => h('button', { class: `btn ${main ? 'primary' : ''}`, type: 'button', onclick: () => move(open.card, change) }, words))),
+      h('div', { class: 'actions' }, steps[todo.column].map(([words, change, main, talk]) => h('button', { class: `btn ${main ? 'primary' : ''}`, type: 'button', onclick: () => move(open.card, change, talk || (todo.who === 'claude' && change?.column === 'doing')) }, words))),
       h('div', { class: 'row' }, field('column'), field('who'), field('area'), field('size')),
       field('waiting_for'),
       field('from'),

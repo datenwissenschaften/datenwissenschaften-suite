@@ -156,7 +156,7 @@ async function open(c) {
 }
 
 /** True when it was saved. */
-async function save(c, change) {
+async function save(c, change, talk = false) {
   if (editor.openId() === c.id) {
     if (!(await editor.store())) return false;
     c = find(c.id) ?? c;
@@ -165,10 +165,11 @@ async function save(c, change) {
     await editor.save(c, { ...c.todo, ...change });
     await reload();
     focus(c.id);
+    if (talk) await session(c.id);
     return true;
   } catch (refused) {
     await reload();
-    if (refused.kind === 'full') makeRoom(c, change);
+    if (refused.kind === 'full') makeRoom(c, change, talk);
     else if (refused.kind === 'reason') (await editor.store()) && (editor.edit(find(c.id) ?? c, { column: change.column }), mark());
     else if (refused.kind === 'changed') toast(t('This todo was changed meanwhile. Look at it and try again.'), 'error');
     else toast(refused.message ?? refused, 'error');
@@ -176,14 +177,24 @@ async function save(c, change) {
   }
 }
 
+/** A new Claude session about the quest. The quest is saved by then, whether or not this works. */
+async function session(id) {
+  try {
+    await api.openSession(id);
+    toast(t('Claude opens with this quest. Press Enter there to start.'));
+  } catch (e) {
+    toast(e, 'error');
+  }
+}
+
 const move = (c, name) => c.todo.column !== name && save(c, { column: name });
 
 /** Today is full: which todo goes back? */
-function makeRoom(c, change) {
+function makeRoom(c, change, talk) {
   const dialog = $('full');
   const back = async (other) => {
     dialog.close();
-    if (await save(other, { column: 'ready' })) await save(find(c.id) ?? c, change);
+    if (await save(other, { column: 'ready' })) await save(find(c.id) ?? c, change, talk);
   };
   dialog.replaceChildren(
     h('h3', {}, t('Today is full. Which one goes back to Available?')),
@@ -313,7 +324,7 @@ function start() {
   theme();
   document.addEventListener('keydown', keys);
   editor.onSaved(reload);
-  editor.onMove((c, change) => save(c, change));
+  editor.onMove(async (c, change, talk) => (change ? save(c, change, talk) : (await editor.store()) && session(c.id)));
   document.body.classList.add('is-ready');
   api.onRead(reload);
   reload();

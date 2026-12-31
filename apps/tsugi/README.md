@@ -20,6 +20,12 @@ one before. Each area has a level of its own for the person, and weeks in a row 
 
 All of it is worked out from the files: Tsugi writes `xp` when a todo becomes `done`. What was done before gives nothing.
 
+## With Claude
+
+*Do it today*, *Take it up again* and *Talk to Claude*, and *Start* for one of Claude's, open a new session in the Claude app, with a request to read the quest and
+what it links to, and then to interview you. You send it with Enter. It starts in the project of the first linked file, else in the
+todo folder. The request names the file and never quotes the notes. A quest that names a client gets no session.
+
 ## The files
 
 One Markdown file per todo, in a folder you choose. People, Claude and Tsugi all write there; the board follows at once.
