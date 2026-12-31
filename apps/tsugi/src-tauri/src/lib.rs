@@ -19,6 +19,7 @@ pub fn run() {
         // A second start (the Start menu entry) opens the window of the running Tsugi.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| window::show(app)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(suite_updater::init())
         .setup(|app| state::setup(app.handle()))
@@ -30,6 +31,8 @@ pub fn run() {
             commands::set_clients,
             commands::set_servers,
             commands::set_mail,
+            commands::links,
+            commands::open_file,
             commands::update_now,
         ])
         .build(tauri::generate_context!())

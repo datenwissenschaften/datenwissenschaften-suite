@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use suite_i18n::tr;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 use tsugi_core::board::{self, Board, Refused, PLACES};
+use tsugi_core::links::{self, Link};
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::Todo;
 
@@ -121,6 +123,29 @@ pub fn set_mail(handle: AppHandle, tsugi: State<Tsugi>, on: bool) -> Result<(), 
     tsugi.change_settings(settings)?;
     state::show(&handle);
     Ok(())
+}
+
+/// The files these notes name.
+#[tauri::command(async)]
+pub fn links(tsugi: State<Tsugi>, notes: String) -> Vec<Link> {
+    let folder = tsugi.lock().settings.folder.clone();
+    folder.map(|folder| links::links(&folder, &notes)).unwrap_or_default()
+}
+
+/// Opens a file as the notes name it; what is no document is shown in its folder.
+#[tauri::command(async)]
+pub fn open_file(handle: AppHandle, tsugi: State<Tsugi>, text: String) -> Result<(), String> {
+    let folder = tsugi.lock().settings.folder.clone();
+    let path = folder
+        .and_then(|folder| links::find(&folder, &text))
+        .ok_or_else(|| tr!("{file} is not there any more", file = text))?;
+    let opener = handle.opener();
+    if links::opens(&path) {
+        opener.open_path(path.display().to_string(), None::<&str>)
+    } else {
+        opener.reveal_item_in_dir(path)
+    }
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

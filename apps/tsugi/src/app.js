@@ -16,16 +16,31 @@ let dragged = null;
 const find = (id) => data?.board?.cards.find((c) => c.id === id);
 const place = (card) => ['today', 'doing'].includes(card.todo.column) && card.todo.who !== 'claude';
 
-/** Fetches and draws again, unless nothing changed or a card is being dragged. */
+/** The first of these is open when nothing else is. */
+const first = ['today', 'doing', 'ready', 'waiting', 'inbox', 'done'];
+
+/** Fetches and draws again, unless nothing changed or a card is being dragged. One todo is always open. */
 async function reload() {
   const fresh = await api.board();
   const text = JSON.stringify(fresh);
-  if (text === drawn || dragged) return;
-  drawn = text;
-  data = fresh;
-  draw();
-  const card = find(editor.openId());
-  if (card) editor.renew(card);
+  if (dragged) return;
+  if (text !== drawn) {
+    drawn = text;
+    data = fresh;
+    draw();
+  }
+  if (editor.renew(find(editor.openId()))) {
+    const cards = data.board?.cards ?? [];
+    const next = first.map((name) => cards.find((c) => c.todo.column === name)).find(Boolean);
+    if (next) editor.edit(next, { focus: null });
+    else editor.clear();
+  }
+  mark();
+}
+
+/** Shows on the board which todo is open. */
+function mark() {
+  for (const el of document.querySelectorAll('.card[data-id]')) el.setAttribute('aria-current', el.dataset.id === editor.openId());
 }
 
 function draw() {
@@ -82,8 +97,9 @@ function card(c) {
   const { todo } = c;
   const late = todo.due && todo.due <= data.today && todo.column !== 'done';
   const waits = todo.column === 'waiting';
+  const allowed = todo.approval === 'given' && todo.column !== 'done';
   const act = (fn) => (e) => (e.stopPropagation(), fn());
-  const el = h('article', { class: `card ${todo.rejected ? 'is-rejected' : ''}`, 'data-id': c.id, tabIndex: 0, draggable: true, onclick: () => open(c) },
+  const el = h('article', { class: `card ${todo.rejected ? 'is-rejected' : ''} ${allowed ? 'is-allowed' : ''}`, 'data-id': c.id, tabIndex: 0, draggable: true, onclick: () => open(c) },
     h('strong', {}, todo.title),
     h('p', { class: 'meta' },
       h('span', { class: `who is-${todo.who}` }, whos[todo.who]),
@@ -95,6 +111,7 @@ function card(c) {
       waits && todo.waiting_for && h('span', {}, t('for {whom}', { whom: todo.waiting_for })),
       waits && todo.from && h('span', {}, t('until {day}', { day: day(todo.from) })),
       todo.rejected && h('span', {}, t('rejected'))),
+    allowed && h('p', { class: 'allowed' }, '✓ ', t('Claude may do this')),
     todo.column === 'inbox' && h('div', { class: 'actions' },
       h('button', { class: 'btn', onclick: act(() => move(c, 'ready')) }, '✓ ', t('Accept')),
       h('button', { class: 'btn', onclick: act(() => save(c, { column: 'done', rejected: 'yes' })) }, '✗ ', t('Reject'))),
@@ -116,13 +133,15 @@ function card(c) {
 const focus = (id) => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus();
 
 async function open(c) {
-  if (editor.openId() !== c.id && (await editor.close(true))) editor.edit(find(c.id) ?? c);
+  if (editor.openId() === c.id || !(await editor.store())) return;
+  editor.edit(find(c.id) ?? c);
+  mark();
 }
 
 /** True when it was saved. */
 async function save(c, change) {
   if (editor.openId() === c.id) {
-    if (!(await editor.close())) return false;
+    if (!(await editor.store())) return false;
     c = find(c.id) ?? c;
   }
   try {
@@ -133,7 +152,7 @@ async function save(c, change) {
   } catch (refused) {
     await reload();
     if (refused.kind === 'full') makeRoom(c, change);
-    else if (refused.kind === 'reason') (await editor.close()) && editor.edit(c, change.column);
+    else if (refused.kind === 'reason') (await editor.store()) && (editor.edit(find(c.id) ?? c, { column: change.column }), mark());
     else if (refused.kind === 'changed') toast(t('This todo was changed meanwhile. Look at it and try again.'), 'error');
     else toast(refused.message ?? refused, 'error');
     return false;
@@ -158,7 +177,7 @@ function makeRoom(c, change) {
 
 async function pick() {
   try {
-    if ((await editor.close()) && (await api.pickFolder())) await reload();
+    if ((await editor.store()) && (await api.pickFolder())) await reload();
   } catch (e) {
     toast(e, 'error');
   }
@@ -230,7 +249,7 @@ async function add(e) {
 function keys(e) {
   if (e.key === 'Escape' && editor.openId() && !document.querySelector('dialog[open]')) {
     e.preventDefault();
-    return editor.close();
+    return editor.submit();
   }
   if (e.target.closest('input, select, textarea, dialog')) return;
   if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -276,17 +295,14 @@ function start() {
   $('btn-settings').addEventListener('click', settings);
   $('win-min').addEventListener('click', api.minimize);
   $('win-max').addEventListener('click', api.toggleMaximize);
-  $('win-close').addEventListener('click', async () => (await editor.close()) && api.close());
+  $('win-close').addEventListener('click', async () => (await editor.store()) && api.close());
   api.onResized(async () => document.body.classList.toggle('is-maximized', await api.isMaximized()));
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const theme = () => (document.documentElement.dataset.theme = dark.matches ? 'dark' : 'light');
   dark.addEventListener('change', theme);
   theme();
   document.addEventListener('keydown', keys);
-  editor.onSaved(async (id) => {
-    await reload();
-    focus(id);
-  });
+  editor.onSaved(reload);
   document.body.classList.add('is-ready');
   api.onRead(reload);
   reload();

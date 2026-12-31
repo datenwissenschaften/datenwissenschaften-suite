@@ -25,25 +25,26 @@ area: company            # company, private, server
 due: 2027-02-01          # optional, real deadlines only
 from: 2027-01-15         # optional, waits until this day
 waiting_for: the lawyer  # optional
-done_when: both signed   # optional
 approval: needed         # optional: needed, given
 source: note
 created: 2027-01-04
 ---
 
-Notes in Markdown.
+Notes in Markdown, also what should be there at the end.
 ```
 
 (The remarks after `#` explain the example; a real value runs to the end of its line.)
 
 - The file's name is the todo's name for good. Unknown keys are kept, `CLAUDE.md` is no todo.
+- A file or folder named in backticks in the notes, such as `` `Contracts\2027.pdf` ``, gets a link below them: by its full path, or
+  from the todo folder, the folder around it or one of that one's folders. Documents open; anything else is shown in its folder.
 - A file that can't be read shows in the Inbox with the reason and is never written.
 - Nothing is overwritten unseen: when a file changed meanwhile, both changes are kept, or the panel asks when they
   touch the same field.
 - `approval: needed` marks work that deletes, publishes, pays, sends or changes a server. Claude waits for *Allow*.
 - `log.jsonl` gets one line per change: when, who (`me`, `file` or `tsugi`), which todo and what.
 
-Keys: N new todo, arrows to move between cards, Ctrl+←/→ to move a card, Enter to open, Esc to save and close.
+Keys: N new todo, arrows to move between cards, Ctrl+←/→ to move a card, Enter to open, Esc to save. One todo is always open.
 
 ## Quick notes
 

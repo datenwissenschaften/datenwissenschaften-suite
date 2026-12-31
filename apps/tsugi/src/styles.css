@@ -112,6 +112,9 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 .cards { flex: 1; overflow-y: auto; padding: 2px 8px 12px; display: flex; flex-direction: column; gap: 8px; }
 .card { flex: none; display: grid; gap: 7px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); cursor: pointer; }
 .card:hover { border-color: var(--border-strong); }
+.card.is-allowed { background: color-mix(in srgb, var(--ok) 12%, var(--bg)); border-color: var(--ok); }
+.card[aria-current='true'] { box-shadow: 0 0 0 2px var(--accent); }
+.allowed { margin: 0; font-size: 12px; font-weight: 600; }
 .card strong { font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
 .card .btn { height: 26px; padding: 0 9px; }
 .card.is-broken { border-color: var(--error); cursor: default; }
@@ -131,6 +134,8 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
 #editor label.check { display: flex; align-items: center; gap: 8px; }
 #editor .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 #editor .title { font-size: 14px; font-weight: 600; }
+.files { display: grid; gap: 4px; justify-items: start; }
+.link { padding: 0; border: 0; background: none; color: var(--accent-text); text-align: left; text-decoration: underline; overflow-wrap: anywhere; cursor: pointer; }
 .note { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--warn); line-height: 1.5; user-select: text; }
 .note dl { margin: 6px 0 10px; }
 .note dt { font-size: 11.5px; color: var(--text-muted); }

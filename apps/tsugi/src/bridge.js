@@ -16,6 +16,9 @@ export const api = {
   /** Asks the log server once and saves only when that worked. An empty password keeps the stored one. */
   setServers: (url, user, password) => invoke('set_servers', { url, user, password }),
   setMail: (on) => invoke('set_mail', { on }),
+  /** The files that notes name in backticks: [{ text, path }]. */
+  links: (notes) => invoke('links', { notes }),
+  openFile: (text) => invoke('open_file', { text }),
   updateNow: () => invoke('update_now'),
   /** Called when a file changed, whoever changed it. */
   onRead: (fn) => listen('tsugi-read', fn),

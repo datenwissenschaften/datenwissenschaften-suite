@@ -138,20 +138,22 @@ impl Seen {
 
 impl Problem {
     fn todo(&self, today: NaiveDate) -> Todo {
-        let (title, done_when, notes) = match self.key.split_once('/') {
+        let (title, notes) = match self.key.split_once('/') {
             Some((server, unit)) => (
                 tr!(
                     "{service} keeps failing on {server}",
                     service = unit.trim_end_matches(".service"),
                     server = server
                 ),
-                tr!("a day without a failure"),
-                tr!("Log on {server}: `journalctl -u {unit}`", server = server, unit = unit),
+                tr!(
+                    "Done after a day without a failure. Log on {server}: `journalctl -u {unit}`",
+                    server = server,
+                    unit = unit
+                ),
             ),
             None => (
                 tr!("{server} sends no logs", server = self.key),
-                tr!("{server} sends logs again", server = self.key),
-                String::new(),
+                tr!("Done when {server} sends logs again.", server = self.key),
             ),
         };
         let mut todo = Todo {
@@ -164,7 +166,6 @@ impl Problem {
             due: None,
             from: None,
             waiting_for: None,
-            done_when: Some(done_when),
             approval: None,
             done: None,
             rejected: None,
