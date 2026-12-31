@@ -1,17 +1,21 @@
 // The panel for one todo, always open. What someone else changed meanwhile is shown and never overwritten unasked.
 
 import { api } from './bridge.js';
+import { add, goals, toggle } from './goals.js';
 import { t } from './i18n.js';
 import { merge } from './merge.js';
-import { areas, columns, day, h, options, toast, whos } from './ui.js';
+import { areas, columns, day, h, options, sizes, toast, whos } from './ui.js';
 
 const panel = document.getElementById('editor');
-const names = { title: t('Title'), column: t('Column'), who: t('Who'), area: t('Area'), due: t('Must be done by (optional)'), from: t('Bring it back on (optional)'), waiting_for: t('Who or what are you waiting for?'), notes: t('Notes') };
+const names = { title: t('Title'), column: t('State'), who: t('Who'), area: t('Area'), size: t('Size'), due: t('Must be done by (optional)'), from: t('Bring it back on (optional)'), waiting_for: t('Who or what are you waiting for?'), notes: t('Notes') };
 /** The todo that is open: { card, fields, approve, newer }; `newer` is its file when that changed while something was typed. */
 let open = null;
 let saved = () => {};
+/** Moves the open quest, given its card and what to change. */
+let move = () => {};
 
 export const onSaved = (fn) => (saved = fn);
+export const onMove = (fn) => (move = fn);
 export const openId = () => open?.card.id;
 
 function values() {
@@ -23,6 +27,8 @@ function values() {
   }
   todo.notes ??= '';
   todo.title ??= '';
+  // One without a size counts as medium; looking at it is no change.
+  if (!open.card.todo.size && todo.size === 'medium') delete todo.size;
   if (open.approve) todo.approval = open.approve.checked ? 'given' : 'needed';
   return todo;
 }
@@ -82,7 +88,7 @@ function explain(refused) {
   if (refused.kind === 'full') return note(t('Today is full. Move another todo back first.'));
   if (refused.kind !== 'changed') return note(refused.message ?? String(refused));
   const theirs = refused.current;
-  const words = (name) => ({ column: columns, who: whos, area: areas })[name]?.[theirs.todo[name]] ?? theirs.todo[name] ?? t('(empty)');
+  const words = (name) => ({ column: columns, who: whos, area: areas, size: sizes })[name]?.[theirs.todo[name]] ?? theirs.todo[name] ?? t('(empty)');
   note(
     t('This todo was changed meanwhile. The other version says:'),
     h('dl', {}, refused.clash.map((name) => [h('dt', {}, names[name] ?? name), h('dd', {}, words(name) || t('(empty)'))])),
@@ -118,6 +124,37 @@ async function showFiles(el, notes) {
   el.replaceChildren(...links.map(({ text, path }) => h('button', { class: 'link', type: 'button', title: path, onclick: () => api.openFile(text).catch((e) => toast(e, 'error')) }, text)));
 }
 
+/** What the state offers to do next: [words, change, whether it is the main one]. */
+const steps = {
+  inbox: [[t('Accept'), { column: 'ready' }, true], [t('Reject'), { column: 'done', rejected: 'yes' }]],
+  ready: [[t('Do it today'), { column: 'today' }, true], [t('Complete'), { column: 'done' }]],
+  today: [[t('Start'), { column: 'doing' }, true], [t('Complete'), { column: 'done' }]],
+  doing: [[t('Complete'), { column: 'done' }, true]],
+  waiting: [[t('Take it up again'), { column: 'ready' }, true]],
+  done: [[t('Open it again'), { column: 'ready' }]],
+};
+
+/** The goals in the notes, to tick off. Each tick is saved at once. */
+function showGoals(el, notes) {
+  const write = (text) => {
+    notes.value = text;
+    notes.dispatchEvent(new Event('input'));
+    return store();
+  };
+  const more = h('input', { placeholder: t('Add a goal'), 'aria-label': t('Add a goal') });
+  more.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!more.value.trim()) return;
+    await write(add(notes.value, more.value));
+    panel.querySelector('.goals > input')?.focus();
+  });
+  el.replaceChildren(
+    ...goals(notes.value).map(({ line, done, text }) =>
+      h('label', { class: `check ${done ? 'is-done' : ''}` }, h('input', { type: 'checkbox', checked: done, onchange: () => write(toggle(notes.value, line)) }), h('span', {}, text.replaceAll('`', '')))),
+    more);
+}
+
 /** `column`: where it was to go when it needed more words first. `focus`: the field to type in, none when nobody asked for this todo. */
 export function edit(card, { column = card.todo.column, focus = 'title' } = {}) {
   const { todo } = card;
@@ -126,6 +163,7 @@ export function edit(card, { column = card.todo.column, focus = 'title' } = {}) 
     column: h('select', {}, options(columns, column)),
     who: h('select', {}, options(whos, todo.who)),
     area: h('select', {}, options(areas, todo.area)),
+    size: h('select', {}, options(sizes, todo.size ?? 'medium')),
     due: h('input', { type: 'date' }),
     from: h('input', { type: 'date' }),
     waiting_for: h('input', { placeholder: t('e.g. a reply from the tax office') }),
@@ -137,25 +175,30 @@ export function edit(card, { column = card.todo.column, focus = 'title' } = {}) 
   const waits = () => [fields.from, fields.waiting_for].forEach((f) => (f.closest('label').hidden = fields.column.value !== 'waiting'));
   const field = (name) => h('label', {}, h('span', {}, names[name]), fields[name]);
   const files = h('div', { class: 'files', hidden: true });
-  fields.notes.addEventListener('input', () => showFiles(files, fields.notes));
-  showFiles(files, fields.notes);
+  const goal = h('div', { class: 'goals' });
+  const show = () => (showFiles(files, fields.notes), showGoals(goal, fields.notes));
+  fields.notes.addEventListener('input', show);
+  show();
   const approve = todo.approval && h('input', { type: 'checkbox', checked: todo.approval === 'given' });
   panel.replaceChildren(
     h('form', { onsubmit: (e) => (e.preventDefault(), submit()) },
       h('div', { class: 'note', role: 'alert', hidden: true }),
       field('title'),
-      h('div', { class: 'row' }, field('column'), field('who'), field('area')),
+      h('div', { class: 'actions' }, steps[todo.column].map(([words, change, main]) => h('button', { class: `btn ${main ? 'primary' : ''}`, type: 'button', onclick: () => move(open.card, change) }, words))),
+      h('div', { class: 'row' }, field('column'), field('who'), field('area'), field('size')),
       field('waiting_for'),
       field('from'),
       field('due'),
       approve && h('label', { class: 'check' }, approve, h('span', {}, t('Claude may do this'))),
       todo.original && h('p', { class: 'hint' }, t('Your words: {words}', { words: todo.original })),
+      h('h3', {}, t('Goals')),
+      goal,
       field('notes'),
       files,
       h('p', { class: 'hint' }, t('Created {day}', { day: day(todo.created) }), ' · ', h('span', { class: 'path' }, `${card.id}.md`)),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', title: 'Esc' }, t('Save')),
-        h('button', { class: 'btn', type: 'button', onclick: () => edit(open.newer ?? open.card) }, t('Discard changes')))));
+        h('button', { class: 'btn', title: 'Esc' }, t('Save')),
+        h('button', { class: 'btn quiet', type: 'button', onclick: () => edit(open.newer ?? open.card) }, t('Discard changes')))));
   open = { card, fields, approve };
   fields.column.addEventListener('change', waits);
   waits();

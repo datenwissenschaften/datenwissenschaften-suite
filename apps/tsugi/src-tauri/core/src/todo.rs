@@ -34,6 +34,28 @@ pub enum Area {
     Server,
 }
 
+/// How much work it is, and so how much experience it gives. Without one it counts as medium.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Size {
+    Small,
+    Medium,
+    Large,
+}
+
+impl Size {
+    pub fn xp(self) -> u32 {
+        match self {
+            Size::Small => 10,
+            Size::Medium => 30,
+            Size::Large => 80,
+        }
+    }
+}
+
+/// The key with the experience a done todo gave.
+const XP: &str = "xp";
+
 /// Work that deletes, publishes, pays, sends or changes a server: Claude prepares it and waits for `Given`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -48,6 +70,8 @@ pub struct Todo {
     pub column: Column,
     pub who: Who,
     pub area: Area,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<Size>,
     /// Where it came from, such as `note`, `draft`, `mail` or `server`.
     pub source: String,
     pub created: NaiveDate,
@@ -74,11 +98,12 @@ pub struct Todo {
 }
 
 /// The order in the file; other keys follow.
-const ORDER: [&str; 12] = [
+const ORDER: [&str; 13] = [
     "title",
     "column",
     "who",
     "area",
+    "size",
     "due",
     "from",
     "waiting_for",
@@ -142,11 +167,23 @@ impl Todo {
             self.from = None;
         }
         if self.column == Column::Done {
-            self.done.get_or_insert(today);
+            if self.done.is_none() {
+                self.done = Some(today);
+                if self.rejected.is_none() {
+                    self.other.insert(XP.into(), self.size.unwrap_or(Size::Medium).xp().to_string());
+                }
+            }
         } else {
             self.done = None;
             self.rejected = None;
+            self.other.remove(XP);
         }
+    }
+
+    /// The experience it gave. A file can't claim more than a large one gives.
+    pub fn xp(&self) -> u32 {
+        let given = self.other.get(XP).and_then(|xp| xp.parse().ok()).unwrap_or(0);
+        Size::Large.xp().min(given)
     }
 
     /// Whether it takes one of the person's places in Today, also once it is in progress. Claude's own work doesn't.

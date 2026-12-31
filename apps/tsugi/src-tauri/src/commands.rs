@@ -11,8 +11,9 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tsugi_core::board::{self, Board, Refused, PLACES};
 use tsugi_core::links::{self, Link};
+use tsugi_core::quests::{quests, Quests};
 use tsugi_core::settings::Settings;
-use tsugi_core::todo::Todo;
+use tsugi_core::todo::{Size, Todo};
 
 #[derive(Serialize)]
 pub struct Shown {
@@ -25,6 +26,10 @@ pub struct Shown {
     today: NaiveDate,
     places: usize,
     board: Option<Board>,
+    /// From every done todo, also those that left the board.
+    quests: Option<Quests>,
+    /// What a small, a medium and a large one gives.
+    rewards: [u32; 3],
     problem: Option<String>,
     /// The waiting version.
     update: Option<String>,
@@ -41,6 +46,8 @@ pub fn board(handle: AppHandle, tsugi: State<Tsugi>) -> Shown {
         today: today(),
         places: PLACES,
         board: inner.board.clone().map(|b| b.shown(today())),
+        quests: inner.board.as_ref().map(|b| quests(b, today())),
+        rewards: [Size::Small, Size::Medium, Size::Large].map(Size::xp),
         problem: inner.problem.clone(),
         update: suite_updater::waiting(&handle),
     }

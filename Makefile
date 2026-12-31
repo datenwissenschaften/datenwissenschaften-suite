@@ -51,6 +51,7 @@ test:           ## Gherkin acceptance suite, unit tests and the editor's table t
 	cargo test --workspace --locked
 	cd apps/sumi && node src/editor/tables.test.mjs
 	node apps/tsugi/src/merge.test.mjs
+	node apps/tsugi/src/goals.test.mjs
 	node shared/i18n.test.mjs
 
 fmt:            ## format the Rust code

@@ -163,6 +163,7 @@ impl Problem {
             area: Area::Server,
             source: "server".into(),
             created: today,
+            size: None,
             due: None,
             from: None,
             waiting_for: None,

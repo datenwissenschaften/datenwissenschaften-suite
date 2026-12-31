@@ -206,6 +206,7 @@ fn todo(title: String, area: Area, today: NaiveDate) -> Todo {
         area,
         source: "mail".into(),
         created: today,
+        size: None,
         due: None,
         from: None,
         waiting_for: None,
