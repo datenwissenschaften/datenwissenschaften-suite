@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
-use suite_machine_update::{in_use, manifest_url, offer, task_xml, verify, APPS, INSTALL_ARGS, PUBKEY, TASK};
+use suite_machine_update::{in_use, manifest_url, offer, suite_apps, task_xml, verify, INSTALL_ARGS, PUBKEY, TASK};
 use winreg::enums::HKEY_LOCAL_MACHINE;
 use winreg::RegKey;
 
@@ -41,10 +41,12 @@ fn run(dir: &Path, me: &Path) -> Result<(), String> {
         .build()
         .map_err(|e| e.to_string())?;
     let uninstall = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(UNINSTALL).map_err(|e| e.to_string())?;
-    for app in APPS {
-        // Not installed for all users: nothing to do (a per-user copy updates itself).
-        let Ok(key) = uninstall.open_subkey(app) else { continue };
-        if let Err(e) = update(app, &key, &http, dir, me, &old) {
+    // Only what is installed for all users: a per-user copy updates itself.
+    let publisher = |name: &String| uninstall.open_subkey(name).and_then(|key| key.get_value("Publisher")).unwrap_or_default();
+    let installed = uninstall.enum_keys().flatten().map(|name| (name.clone(), publisher(&name)));
+    for app in suite_apps(installed) {
+        let Ok(key) = uninstall.open_subkey(&app) else { continue };
+        if let Err(e) = update(&app, &key, &http, dir, me, &old) {
             log(dir, &format!("{app}: {e}"));
         }
     }

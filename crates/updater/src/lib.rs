@@ -7,10 +7,11 @@
 //!   so an update never interrupts work.
 //! - **Machine copy** (`%ProgramFiles%\<App>`): the app can't write there, so it installs nothing itself. On exit
 //!   it starts the SYSTEM task (`suite-machine-update`), which installs a newer release once the app is closed.
-//!   It looks for a newer release too, only to say so. At start it removes a leftover per-user copy of itself that isn't running.
+//!   A tray app would never exit: with no window open and nobody at the computer it closes for the update by itself
+//!   and is opened again (`reopen.ps1`). At start it removes a leftover per-user copy of itself that isn't running.
 //! - **Per-user copy beside a machine copy**: no update; it uninstalls itself on exit (settings stay).
 //!
-//! An app that stays open shows the waiting version ([`waiting`], announced by the event [`READY`]) and can
+//! Work that must not be cut off keeps the app open with [`hold`]. An app that stays open shows the waiting version ([`waiting`], announced by the event [`READY`]) and can
 //! restart into it ([`restart`]).
 //!
 //! Debug builds never update, so `tauri dev` can't replace the installed app.
@@ -18,13 +19,15 @@
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use suite_machine_update::{in_use, TASK};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use windows::Win32::System::SystemInformation::GetTickCount;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
@@ -37,12 +40,36 @@ pub const READY: &str = "suite-update-ready";
 /// As often as the SYSTEM task looks.
 const CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 
+/// How often a tray app looks whether it can close for a waiting version.
+const LOOK_EVERY: Duration = Duration::from_secs(5 * 60);
+/// Nobody has touched the computer for this long: nobody misses a tray app for a minute.
+const AWAY: Duration = Duration::from_secs(10 * 60);
+/// The version the app last closed for by itself. An install that failed must not close it again and again.
+const TRIED: &str = "SUITE_TRIED";
+static HOLDS: AtomicUsize = AtomicUsize::new(0);
+
+/// Keeps the app from closing by itself until dropped.
+pub struct Hold(());
+
+pub fn hold() -> Hold {
+    HOLDS.fetch_add(1, Ordering::SeqCst);
+    Hold(())
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        HOLDS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// An update waiting for the app to exit: per user with its downloaded, signature-checked installer, for all
 /// users without one.
 #[derive(Default)]
 struct Pending {
     update: Mutex<Option<(Update, Option<Vec<u8>>)>>,
     restart: AtomicBool,
+    /// Closed by itself, so it comes back without a window.
+    quiet: AtomicBool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -61,6 +88,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             app.manage(Pending::default());
             // Left over when an update restarted the app; what the app starts must not inherit it.
             std::env::remove_var(COMPAT_LAYER);
+            let tried = std::env::var(TRIED).ok();
+            std::env::remove_var(TRIED);
             if cfg!(debug_assertions) {
                 return Ok(());
             }
@@ -71,6 +100,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 Kind::Machine => {
                     std::thread::spawn(move || remove_user_copy(&product));
                     keep_checking(app.clone(), false);
+                    close_when_away(app.clone(), tried);
                 }
                 Kind::UserBesideMachine => {}
                 Kind::User => keep_checking(app.clone(), true),
@@ -80,6 +110,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .on_event(|app, event| {
             if matches!(event, RunEvent::Exit) {
                 match app.try_state::<Kind>().map(|c| *c) {
+                    Some(Kind::Machine) if app.state::<Pending>().restart.load(Ordering::Relaxed) => reopen(app),
                     Some(Kind::Machine) => start(Path::new("schtasks.exe"), &["/Run", "/TN", TASK]),
                     Some(Kind::UserBesideMachine) => {
                         if let Some(dir) = own_dir() {
@@ -148,6 +179,58 @@ fn keep_checking<R: Runtime>(app: AppHandle<R>, installs: bool) {
     });
 }
 
+/// Closes a tray app for the waiting version once nobody would notice, and opens it again.
+fn close_when_away<R: Runtime>(app: AppHandle<R>, tried: Option<String>) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(LOOK_EVERY);
+        let Some(version) = waiting(&app) else { continue };
+        let open = app.webview_windows().values().any(|w| w.is_visible().unwrap_or(true));
+        if may_close(open, HOLDS.load(Ordering::SeqCst), away(), tried.as_deref() == Some(&version)) {
+            app.state::<Pending>().quiet.store(true, Ordering::Relaxed);
+            restart(&app);
+            return;
+        }
+    });
+}
+
+fn may_close(open: bool, holds: usize, away: Duration, tried: bool) -> bool {
+    !open && holds == 0 && away >= AWAY && !tried
+}
+
+/// How long nobody has touched the keyboard or the mouse.
+fn away() -> Duration {
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: `last` is a valid struct with its size set.
+    if !unsafe { GetLastInputInfo(&mut last) }.as_bool() {
+        return Duration::ZERO;
+    }
+    let now = unsafe { GetTickCount() };
+    Duration::from_millis(now.wrapping_sub(last.dwTime).into())
+}
+
+/// Leaves a helper behind that has the task install the update and opens the app again.
+fn reopen<R: Runtime>(app: &AppHandle<R>) {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let pending = app.state::<Pending>();
+    let quiet = pending.quiet.load(Ordering::Relaxed);
+    let info = app.package_info();
+    let mut helper = Command::new("powershell.exe");
+    helper.args(["-NoProfile", "-NonInteractive", "-Command", include_str!("reopen.ps1")]);
+    helper
+        .env("SUITE_TASK", TASK)
+        .env("SUITE_APP", &info.name)
+        .env("SUITE_OLD", info.version.to_string());
+    helper.env("SUITE_EXE", exe).env("SUITE_HIDDEN", if quiet { "1" } else { "" });
+    helper.env(TRIED, waiting(app).unwrap_or_default());
+    if let Err(e) = helper.creation_flags(CREATE_NO_WINDOW).spawn() {
+        eprintln!("the app can't be opened again: {e}");
+        start(Path::new("schtasks.exe"), &["/Run", "/TN", TASK]);
+    }
+}
+
 /// Looks for a newer release and, where this copy `installs` it itself, downloads it.
 async fn check<R: Runtime>(app: &AppHandle<R>, installs: bool) -> tauri_plugin_updater::Result<()> {
     // The user closed the app, so it stays closed after the install. `/CurrentUser`: the installer can install
@@ -156,7 +239,7 @@ async fn check<R: Runtime>(app: &AppHandle<R>, installs: bool) -> tauri_plugin_u
     let Some(update) = updater.check().await? else {
         return Ok(());
     };
-    if waiting(app).is_some_and(|(version, _)| version == update.version) {
+    if waiting(app).is_some_and(|version| version == update.version) {
         return Ok(());
     }
     let bytes = if installs { Some(update.download(|_, _| {}, || {}).await?) } else { None };
@@ -168,11 +251,9 @@ fn lock(pending: &Pending) -> std::sync::MutexGuard<'_, Option<(Update, Option<V
     pending.update.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The newer version that is ready, and whether [`restart`] installs it (else only the SYSTEM task can).
-pub fn waiting<R: Runtime>(app: &AppHandle<R>) -> Option<(String, bool)> {
-    lock(app.state::<Pending>().inner())
-        .as_ref()
-        .map(|(update, bytes)| (update.version.clone(), bytes.is_some()))
+/// The newer version that is ready.
+pub fn waiting<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
+    lock(app.state::<Pending>().inner()).as_ref().map(|(update, _)| update.version.clone())
 }
 
 /// Exits the app, installs the waiting version and starts it again.
@@ -200,6 +281,15 @@ fn install<R: Runtime>(app: &AppHandle<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tray_app_closes_only_when_nobody_notices() {
+        assert!(may_close(false, 0, AWAY, false));
+        assert!(!may_close(true, 0, AWAY, false), "a window is open");
+        assert!(!may_close(false, 1, AWAY, false), "work is running");
+        assert!(!may_close(false, 0, AWAY - Duration::from_secs(1), false), "someone is there");
+        assert!(!may_close(false, 0, AWAY, true), "it was tried before");
+    }
 
     #[test]
     fn only_paths_inside_program_files_count_as_machine_copies() {

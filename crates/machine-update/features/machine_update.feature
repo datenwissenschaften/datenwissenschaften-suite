@@ -5,6 +5,15 @@ Feature: Updates for all users without the admin password
   Background:
     Given the test signing key
 
+  Scenario: Every installed app of the suite is updated, also one newer than the updater
+    Given these programs are installed for all users:
+      | Tomo   | Datenwissenschaften |
+      | Editor | Someone else        |
+      | Asa    | Datenwissenschaften |
+      | Zen    | Datenwissenschaften |
+      | ../Asa | Datenwissenschaften |
+    Then the updater looks after "Asa, Zen, Tomo" in that order
+
   Scenario: A newer stable release is offered
     Given Kami 9.9.8 is installed
     When the release manifest announces Kami 9.9.9

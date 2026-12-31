@@ -3,7 +3,7 @@
 
 use cucumber::{given, then, when, World};
 use std::path::PathBuf;
-use suite_machine_update::{in_use, offer, task_xml, verify, Offer, PUBKEY, RELEASES};
+use suite_machine_update::{in_use, offer, suite_apps, task_xml, verify, Offer, PUBKEY, RELEASES};
 
 #[derive(Debug, Default, World)]
 struct W {
@@ -13,6 +13,7 @@ struct W {
     bytes: Vec<u8>,
     exe: PathBuf,
     xml: String,
+    programs: Vec<(String, String)>,
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -44,6 +45,16 @@ impl W {
 #[given("the test signing key")]
 fn test_key(w: &mut W) {
     w.key = read("test.key.pub");
+}
+
+#[given("these programs are installed for all users:")]
+fn programs(w: &mut W, step: &cucumber::gherkin::Step) {
+    w.programs = step.table.as_ref().unwrap().rows.iter().map(|r| (r[0].clone(), r[1].clone())).collect();
+}
+
+#[then(expr = "the updater looks after {string} in that order")]
+fn looks_after(w: &mut W, apps: String) {
+    assert_eq!(suite_apps(w.programs.clone()).join(", "), apps);
 }
 
 #[given(expr = "Kami {word} is installed")]

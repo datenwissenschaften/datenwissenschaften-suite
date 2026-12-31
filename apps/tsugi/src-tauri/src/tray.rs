@@ -29,7 +29,7 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
         })
         .on_menu_event(|handle, event| match event.id.as_ref() {
             "open" => window::show(handle),
-            "update" => update_now(handle),
+            "update" => suite_updater::restart(handle),
             _ => handle.exit(0),
         })
         .build(handle)?;
@@ -47,23 +47,11 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(handle, id, text, true, None::<&str>);
     let menu = Menu::with_items(handle, &[&item("open", &tr!("Open Tsugi"))?, &item("quit", &tr!("Quit Tsugi"))?])?;
-    if let Some((version, restarts)) = suite_updater::waiting(handle) {
-        let text = if restarts {
-            tr!("Restart to update to {version}", version = version)
-        } else {
-            tr!("Quit to update to {version}", version = version)
-        };
+    if let Some(version) = suite_updater::waiting(handle) {
+        let text = tr!("Restart to update to {version}", version = version);
         menu.prepend(&item("update", &text)?)?;
     }
     Ok(menu)
-}
-
-/// Restarts into the waiting version; installed for all users, Tsugi only quits and the SYSTEM task installs it.
-pub fn update_now(handle: &AppHandle) {
-    match suite_updater::waiting(handle) {
-        Some((_, true)) => suite_updater::restart(handle),
-        _ => handle.exit(0),
-    }
 }
 
 pub fn show(handle: &AppHandle) {

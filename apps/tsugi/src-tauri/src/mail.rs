@@ -32,6 +32,7 @@ pub fn start(handle: &AppHandle) {
     }
     let handle = handle.clone();
     std::thread::spawn(move || {
+        let _hold = suite_updater::hold();
         let result = round(&handle);
         {
             let tsugi = handle.state::<Tsugi>();

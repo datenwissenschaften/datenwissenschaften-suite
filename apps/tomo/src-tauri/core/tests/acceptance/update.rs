@@ -9,12 +9,9 @@ fn none(w: &mut W) {
     w.waiting = None;
 }
 
-#[given(regex = r#"^version "(.+)" is waiting and (Tomo can install it itself|only the SYSTEM task can install it)$"#)]
-fn waiting(w: &mut W, version: String, who: String) {
-    w.waiting = Some(Waiting {
-        version,
-        restarts: who.starts_with("Tomo"),
-    });
+#[given(regex = r#"^version "(.+)" is waiting$"#)]
+fn waiting(w: &mut W, version: String) {
+    w.waiting = Some(Waiting { version });
 }
 
 #[then("the tray menu offers no restart")]

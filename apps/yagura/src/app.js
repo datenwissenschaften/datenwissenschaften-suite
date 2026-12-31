@@ -57,7 +57,7 @@ function chrome() {
   const { update, view } = ctx.data;
   const button = document.getElementById('btn-update');
   button.hidden = !update;
-  if (update) button.textContent = update[1] ? t('Restart to update to {version}', { version: update[0] }) : t('Quit to update to {version}', { version: update[0] });
+  if (update) button.textContent = t('Restart to update to {version}', { version: update });
   const counts = { overview: view?.attention.length, alerts: view?.all.alerts.filter((g) => g.new).length, advisories: view?.advisories.filter((a) => a.new).length };
   for (const b of document.querySelectorAll('#nav button')) b.querySelector('.count').textContent = counts[b.dataset.screen] || '';
 }

@@ -1,7 +1,6 @@
 //! The window's calls.
 
 use crate::state::{show, Yagura};
-use crate::tray;
 use chrono::Utc;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -26,8 +25,8 @@ pub struct Overview {
     /// What each of them is called.
     labels: BTreeMap<String, String>,
     problem: Option<String>,
-    /// The new version that waits: what to say, and whether Yagura can restart into it.
-    update: Option<(String, bool)>,
+    /// The new version that waits.
+    update: Option<String>,
 }
 
 #[tauri::command]
@@ -124,5 +123,5 @@ pub fn open_proof(handle: AppHandle, yagura: State<Yagura>, key: String) -> Res<
 
 #[tauri::command]
 pub fn update_now(handle: AppHandle) {
-    tray::update_now(&handle);
+    suite_updater::restart(&handle);
 }

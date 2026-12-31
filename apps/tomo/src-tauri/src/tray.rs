@@ -44,9 +44,9 @@ pub fn create(handle: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The new version that waits for Tomo to restart or quit.
+/// The new version that waits for Tomo to restart.
 pub fn waiting(handle: &AppHandle) -> Option<Waiting> {
-    suite_updater::waiting(handle).map(|(version, restarts)| Waiting { version, restarts })
+    suite_updater::waiting(handle).map(|version| Waiting { version })
 }
 
 fn show_waiting(handle: &AppHandle) {
@@ -54,14 +54,6 @@ fn show_waiting(handle: &AppHandle) {
     log::line(&format!("update: {} is ready", waiting.version));
     set_waiting(handle, waiting);
     refresh_menu(handle);
-}
-
-/// Restarts into the waiting version; installed for all users, Tomo only quits and the SYSTEM task installs it.
-pub fn update_now(handle: &AppHandle) {
-    match waiting(handle) {
-        Some(w) if w.restarts => suite_updater::restart(handle),
-        _ => handle.exit(0),
-    }
 }
 
 /// Windows 11 hides new tray icons in the overflow. Once Explorer has listed Tomo under
@@ -146,7 +138,7 @@ fn on_menu(handle: &AppHandle, id: &str) {
         "next" => tomo.kanade.send(Action::Next),
         "mute" => tomo.kanade.send(Action::ToggleMute),
         "update" => {
-            update_now(handle);
+            suite_updater::restart(handle);
             Ok(())
         }
         "quit" => {

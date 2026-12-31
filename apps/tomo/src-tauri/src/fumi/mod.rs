@@ -103,6 +103,7 @@ pub fn run_now(handle: &AppHandle) {
     *lock(&tomo.fumi.last) = Some(Instant::now());
     let handle = handle.clone();
     std::thread::spawn(move || {
+        let _hold = suite_updater::hold();
         let service = &handle.state::<Tomo>().fumi;
         let result = run_once(&handle);
         {
