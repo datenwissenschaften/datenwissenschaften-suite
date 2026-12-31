@@ -60,8 +60,6 @@ pub struct Todo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waiting_for: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub done_when: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approval: Option<Approval>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done: Option<NaiveDate>,
@@ -76,7 +74,7 @@ pub struct Todo {
 }
 
 /// The order in the file; other keys follow.
-const ORDER: [&str; 13] = [
+const ORDER: [&str; 12] = [
     "title",
     "column",
     "who",
@@ -84,7 +82,6 @@ const ORDER: [&str; 13] = [
     "due",
     "from",
     "waiting_for",
-    "done_when",
     "approval",
     "source",
     "created",

@@ -209,7 +209,6 @@ fn todo(title: String, area: Area, today: NaiveDate) -> Todo {
         due: None,
         from: None,
         waiting_for: None,
-        done_when: None,
         approval: None,
         done: None,
         rejected: None,

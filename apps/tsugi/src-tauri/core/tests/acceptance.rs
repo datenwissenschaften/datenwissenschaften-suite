@@ -9,7 +9,7 @@ use tsugi_core::mail::{Memory, Reader};
 use tsugi_core::servers::{self, Seen};
 use tsugi_core::settings::Settings;
 use tsugi_core::todo::{Area, Column, Todo, Who};
-use tsugi_core::{draft, flow};
+use tsugi_core::{draft, flow, links};
 
 fn main() {
     futures::executor::block_on(W::cucumber().fail_on_skipped().run_and_exit("tests/features"));
@@ -43,6 +43,7 @@ struct W {
     memory: Memory,
     /// What Claude was asked in the last round.
     asked: Vec<String>,
+    links: Vec<PathBuf>,
 }
 
 fn column(name: &str) -> Column {
@@ -80,6 +81,7 @@ impl W {
             own: Vec::new(),
             memory: Memory::default(),
             asked: Vec::new(),
+            links: Vec::new(),
         }
     }
 
@@ -98,7 +100,6 @@ impl W {
             due: None,
             from: None,
             waiting_for: None,
-            done_when: None,
             approval: None,
             done: None,
             rejected: None,
@@ -689,4 +690,33 @@ fn asked_nothing(w: &mut W) {
 #[then(regex = r#"^Claude (saw|did not see) "(.+)"$"#)]
 fn claude_saw(w: &mut W, saw: String, text: String) {
     assert_eq!((w.asked.len(), w.asked[0].contains(&text)), (1, saw == "saw"), "{:?}", w.asked);
+}
+
+#[given(regex = r#"^there is a file "(.+)"$"#)]
+fn some_file(w: &mut W, name: String) {
+    let path = w.tmp.path().join(name);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, "").unwrap();
+}
+
+#[when(regex = r#"^the notes say "(.+)"$"#)]
+fn notes_say(w: &mut W, notes: String) {
+    w.links = links::links(&w.folder(), &notes).into_iter().map(|l| l.path).collect();
+}
+
+#[when(regex = r#"^the notes name the full path of "(.+)"$"#)]
+fn notes_name(w: &mut W, name: String) {
+    let path = w.tmp.path().join(name);
+    notes_say(w, format!("See `{}`", path.display()));
+}
+
+#[then(regex = r"^they lead to (.+)$")]
+fn lead_to(w: &mut W, files: String) {
+    let expected: Vec<PathBuf> = files.split(' ').filter(|f| *f != "nothing").map(|f| w.tmp.path().join(f)).collect();
+    assert_eq!(w.links, expected);
+}
+
+#[then(regex = r#"^"(.+)" is (opened|shown)$"#)]
+fn is_opened(_: &mut W, file: String, how: String) {
+    assert_eq!(links::opens(&PathBuf::from(file)), how == "opened");
 }
