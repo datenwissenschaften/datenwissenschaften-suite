@@ -102,12 +102,9 @@ function group(name, board) {
   const broken = name === 'inbox' ? board.broken : [];
   // Only today says that it is empty.
   if (name !== 'today' && !cards.length && !broken.length) return '';
-  // What is in progress still takes its place in today.
-  const taken = name === 'today' ? board.cards.filter(place).length : 0;
-  const count = name === 'today' ? t('{count} of {places}', { count: taken, places: data.places }) : cards.length;
   const key = `open-${name}`;
   const el = h('details', { class: `group is-${name}`, open: (localStorage.getItem(key) ?? String(name !== 'done')) === 'true' },
-    h('summary', {}, columns[name], h('span', { class: `count ${taken > data.places ? 'is-over' : ''}` }, String(count))),
+    h('summary', {}, columns[name], h('span', { class: 'count' }, String(cards.length))),
     broken.map((b) => h('div', { class: 'card is-broken' }, h('strong', {}, t('{file} can’t be read', { file: b.file })), h('p', { class: 'meta' }, b.error))),
     cards.map(card),
     name === 'done' && cards.length > 0 && h('p', { class: 'hint' }, t('The last 7 days')));
@@ -203,7 +200,7 @@ function makeRoom(c, change, talk) {
     if (await save(other, { column: 'ready' })) await save(find(c.id) ?? c, change, talk);
   };
   dialog.replaceChildren(
-    h('h3', {}, t('Today is full. Which one goes back to Available?')),
+    h('h3', {}, t('Three quests are already planned for today or in progress. Which one goes back to Available?')),
     h('div', { class: 'choices' }, data.board.cards.filter(place).map((other) => h('button', { class: 'btn', onclick: () => back(other) }, other.todo.title))),
     h('button', { class: 'btn quiet', onclick: () => dialog.close() }, t('None, leave it')));
   dialog.showModal();
