@@ -5,6 +5,7 @@ Feature: A Claude session for a quest
     When a session is opened for "Harden the console"
     Then it is asked about "Harden the console"
     And it is told to read the todo's file
+    And it is told to stop when another session has claimed it
     And it starts in the todo folder
 
   Scenario: The notes stay in the file

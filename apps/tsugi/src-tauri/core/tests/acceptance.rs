@@ -856,3 +856,9 @@ fn no_client_session(w: &mut W) {
 fn no_session(w: &mut W) {
     assert!(w.session.as_ref().unwrap().is_err());
 }
+
+#[then("it is told to stop when another session has claimed it")]
+fn told_claim(w: &mut W) {
+    let prompt = &opened(w).prompt;
+    assert!(prompt.contains("`claimed` is less than 4 hours old") && prompt.contains("set `claimed`"));
+}
