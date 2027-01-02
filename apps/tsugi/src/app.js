@@ -165,7 +165,7 @@ async function save(c, change, talk = false) {
     await editor.save(c, { ...c.todo, ...change });
     await reload();
     focus(c.id);
-    if (talk) await session(c.id);
+    if (talk) await session(c.id, false);
     return true;
   } catch (refused) {
     await reload();
@@ -177,10 +177,16 @@ async function save(c, change, talk = false) {
   }
 }
 
-/** A new Claude session about the quest. The quest is saved by then, whether or not this works. */
-async function session(id) {
+/** How long a quest keeps the session it got: taking it up, doing it today and starting it are often clicked in a row. */
+const TALKS = 24 * 60 * 60 * 1000;
+
+/** A new Claude session about the quest; not `asked` for, only when it got none lately. The quest is saved by then, whether or not this works. */
+async function session(id, asked = true) {
+  const key = `talk:${id}`;
+  if (!asked && Date.now() - Number(localStorage.getItem(key)) < TALKS) return toast(t('This quest already has a Claude session. "Talk to Claude" opens another one.'));
   try {
     await api.openSession(id);
+    localStorage.setItem(key, Date.now());
     toast(t('Claude opens with this quest. Press Enter there to start.'));
   } catch (e) {
     toast(e, 'error');

@@ -24,7 +24,8 @@ All of it is worked out from the files: Tsugi writes `xp` when a todo becomes `d
 
 *Do it today*, *Take it up again* and *Talk to Claude*, and *Start* for one of Claude's, open a new session in the Claude app, with a request to read the quest and
 what it links to, and then to interview you. You send it with Enter. It starts in the project of the first linked file, else in the
-todo folder. The request names the file and never quotes the notes. A quest that names a client gets no session.
+todo folder. A quest gets one session a day by itself; *Talk to Claude* always opens another. The session claims the quest first and
+stops when another one has it. The request names the file and never quotes the notes. A quest that names a client gets no session.
 
 ## The files
 
