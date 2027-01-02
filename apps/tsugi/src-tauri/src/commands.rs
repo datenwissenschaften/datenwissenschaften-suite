@@ -9,7 +9,7 @@ use suite_i18n::tr;
 use tauri::{AppHandle, State, Url};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
-use tsugi_core::board::{self, Board, Refused, PLACES};
+use tsugi_core::board::{self, Board, Refused};
 use tsugi_core::links::{self, Link};
 use tsugi_core::quests::{quests, Quests};
 use tsugi_core::session::session;
@@ -25,7 +25,6 @@ pub struct Shown {
     /// Whether mail is read, and how the last round went.
     mail: (bool, servers::Checks),
     today: NaiveDate,
-    places: usize,
     board: Option<Board>,
     /// From every done todo, also those that left the board.
     quests: Option<Quests>,
@@ -45,7 +44,6 @@ pub fn board(handle: AppHandle, tsugi: State<Tsugi>) -> Shown {
         servers: (inner.settings.servers.url.clone(), servers::user(), inner.servers.clone()),
         mail: (inner.settings.mail.on, inner.mail.clone()),
         today: today(),
-        places: PLACES,
         board: inner.board.clone().map(|b| b.shown(today())),
         quests: inner.board.as_ref().map(|b| quests(b, today())),
         rewards: [Size::Small, Size::Medium, Size::Large].map(Size::xp),

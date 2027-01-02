@@ -85,7 +85,7 @@ function explain(refused) {
     note(t('Who or what does it wait for, or until when?'));
     return open.fields.waiting_for.focus();
   }
-  if (refused.kind === 'full') return note(t('Today is full. Move another todo back first.'));
+  if (refused.kind === 'full') return note(t('Three quests are already planned for today or in progress. Move another one back first.'));
   if (refused.kind !== 'changed') return note(refused.message ?? String(refused));
   const theirs = refused.current;
   const words = (name) => ({ column: columns, who: whos, area: areas, size: sizes })[name]?.[theirs.todo[name]] ?? theirs.todo[name] ?? t('(empty)');

@@ -7,7 +7,7 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{include_image, AppHandle, Listener, Manager, Wry};
-use tsugi_core::board::PLACES;
+use tsugi_core::todo::Column;
 
 const ID: &str = "tsugi";
 const ICON: Image = include_image!("icons/32x32.png");
@@ -56,12 +56,12 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 pub fn show(handle: &AppHandle) {
     let Some(tray) = handle.tray_by_id(ID) else { return };
-    let taken = handle
+    let today = handle
         .state::<Tsugi>()
         .lock()
         .board
         .as_ref()
-        .map(|b| b.cards.iter().filter(|c| c.todo.takes_a_place()).count());
-    let text = taken.map(|n| format!(": {}", tr!("{count} of {places} for today", count = n, places = PLACES)));
+        .map(|b| b.cards.iter().filter(|c| c.todo.column == Column::Today).count());
+    let text = today.map(|n| format!(": {}", tr!("{count} for today", count = n)));
     let _ = tray.set_tooltip(Some(format!("Tsugi{}", text.unwrap_or_default())));
 }
